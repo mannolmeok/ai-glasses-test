@@ -300,12 +300,13 @@ function drawResultHud(k, L, Rz, now, H) { // 결과 화면: 위에는 연동해
   const a = Math.min(1, (now - Rz.shownAt) / 0.35), e = 1 - (1 - a) * (1 - a), cw = 300, ch = 62, cx = W / 2 - (cw + side) / 2, cy = -ch + (ch + 16) * e;
   let gr = b.createLinearGradient(0, 0, 0, L.H); gr.addColorStop(0, 'rgba(0,0,0,0.28)'); gr.addColorStop(0.35, 'rgba(0,0,0,0)'); gr.addColorStop(0.65, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.6)'); b.fillStyle = gr; b.fillRect(0, 0, W, L.H);
   const rr = (x, y, w, h, r, col) => { b.fillStyle = col; b.beginPath(); if (b.roundRect) b.roundRect(x, y, w, h, r); else b.rect(x, y, w, h); b.fill(); };
+  if (!(window.BOTCARD && BOTCARD.draw(k, L, Rz, now, cx, cy, cw, ch))) { // 시안 ?botcard=1|2 (real-ui.js)
   rr(cx + 1, cy + 4, cw, ch, 12, 'rgba(0,0,0,0.35)'); rr(cx, cy, cw, ch, 12, 'rgba(28,30,38,0.94)'); rr(cx + 11, cy + 10, 24, 24, 6, '#5eb5f7');
   T('답안봇', cx + 45, cy + 14, 8.5, '#9aa3b4', 'left', 700); T('지금', cx + cw - 12, cy + 14, 8.5, '#9aa3b4', 'right', 700);
   const good = Rz.passed && !Rz.caught, col = Rz.caught ? '#ff8a8a' : good ? '#8dffa8' : '#ffcf7a';
   const head = Rz.caught ? '적발 · 퇴실' : Rz.audited ? '가채점은 합격인데...' : `가채점 ${Rz.score}점 · `, tail = Rz.caught || Rz.audited ? '' : Rz.passed ? '합격 예상' : '불합격 예상';
   const hw = k.TW(head, 14, 800); T(head, cx + 45, cy + 31, 14, Rz.caught ? col : '#ffffff', 'left', 800); if (tail) T(tail, cx + 45 + hw, cy + 31, 14, col, 'left', 800);
-  T(Rz.caught ? '이번 시험은 무효 처리돼요.' : `정답 ${+(+Rz.correct || 0).toFixed(1)}/${Rz.qn} · 합격선 ${Rz.pass}점. 통지표는 우편으로 갑니다.`, cx + 45, cy + 48, 9.5, '#c9d0dc', 'left', 700);
+  T(Rz.caught ? '이번 시험은 무효 처리돼요.' : `정답 ${+(+Rz.correct || 0).toFixed(1)}/${Rz.qn} · 합격선 ${Rz.pass}점. 통지표는 우편으로 갑니다.`, cx + 45, cy + 48, 9.5, '#c9d0dc', 'left', 700); }
   // 만점 상금 x3 표시 시안 비교용 (1: 답안봇 카드 옆 딱지 · 2: 아래 메뉴 위 한 줄 · 3: 1을 가늘게 줄인 딱지 · 4: 상자 없는 작은 금메달). 시험마다 첫 만점일 때만
   if (jk) { const a2 = Math.min(1, Math.max(0, (now - Rz.shownAt - 0.45) / 0.25)), pop = a2 < 1 ? 0.8 + 0.3 * Math.sin(a2 * Math.PI / 2) : 1;
     if (a2 > 0 && JX === '3') { const bw = 46, bh = ch, bx2 = cx + cw + 8, by2 = cy; b.save(); b.globalAlpha = a2; b.translate(bx2 + bw / 2, by2 + bh / 2); b.scale(pop, pop); b.translate(-bw / 2, -bh / 2);

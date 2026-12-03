@@ -5,7 +5,7 @@
 //  3) 일시정지 창: 계속하기 · 소리 · 타이틀로. 시험 중에 타이틀로 가려면 두 번 눌러야 하고, 그 시험은 포기(점수 없음, 낸 응시료는 그대로)
 //  4) 첫 시험 조작 안내는 안경 HUD 모양(초록 꺾쇠). 손가락이면 누를 자리, PC(키보드)면 키와 '어느 키' 힌트. ?guide=old 는 예전 흰 고리
 //  5) 자막은 넷플릭스(OTT) 모양: 흰 보통 굵기 글자 + 얇은 테두리 + 옅은 그림자. 글꼴(Pretendard Medium)을 게임에 넣어 기기마다 같게.
-//     주소에 ?sub=orig 를 붙이면 원래 자막, ?sub=film|docu|tv|vhs|scope 는 다른 시안 미리 보기
+//     주소에 ?sub=orig 를 붙이면 원래 자막, ?sub=film|docu|tv|vhs|scope|dot|line 는 다른 시안 미리 보기 (dot: 도트 글꼴, 12-02)
 'use strict';
 (function () {
   if (typeof scenes === 'undefined' || typeof makeKit !== 'function' || !scenes.pause) return;
@@ -20,8 +20,14 @@
     tv: { font: GOTHIC, w: 700, k: 0.92, fill: '#ffffff', box: 'rgba(0,0,0,0.66)', pad: [7, 3] }, // 방송 자막: 글자에 맞춘 반투명 검은 상자
     vhs: { font: GOTHIC, w: 800, k: 1.0, fill: '#ffe14d', stroke: 1.8, sCol: '#000000', sh: [1, 1.5, 0, 'rgba(0,0,0,0.85)'] }, // 비디오 자막: 노란 굵은 글자 + 검은 테두리
     scope: { font: GOTHIC, w: 500, k: 0.98, fill: '#f6f6f6', band: 'rgba(0,0,0,0.9)' }, // 레터박스: 화면 아래 검은 띠 안에 흰 글자
+    dot: { font: FONT_KO, w: 700, k: 0.86, fill: '#ffffff', ol: 'rgba(8,8,12,0.72)', sh: [0, 1, 0, 'rgba(0,0,0,0.45)'] },
+    line: { same: true, fill: '#d8d3e6' }, // 시안(12-02 3차): 시험 시작 안내 아랫줄('장비가 이 시험장을 앞선다 · …')과 똑같이. 같은 글자 함수(K.T)·갈무리11·굵기 700·색 #d8d3e6·크기 11(넘치면 줄임), 띠·테두리·그림자 없음 // 시안(12-02): 안경 HUD 아랫줄과 같은 도트 글꼴(갈무리11). 띠 없이, 밝은 바닥에서도 읽히게 도트 글자처럼 1칸 검은 테두리 + 1칸 그늘
   };
   const QSUB = Q.get('sub'), SUB = QSUB === 'orig' ? null : SUBS[QSUB] ? QSUB : 'ott';
+  const SUBSZ = Math.min(2, Math.max(1, Number(Q.get('subsz')) || 1)); // 시안(12-03 2): ?sub=line 자막 글씨만 키우기 (1.3·1.6배). 글꼴·색·자리는 그대로, 띠·테두리 없음
+  const SUBDIM = /^[12]$/.test(Q.get('subdim') || '') ? Number(Q.get('subdim')) : 0; // 시안(12-03 2): 자막이 떠 있는 동안 화면 아래쪽만 서서히 어둡게 (1 옅게 · 2 조금 더). 상자·띠 없이 아래로 갈수록 짙어지는 그늘
+  const DIM = { seen: false, a: 0, t: null };
+  const SUBBG = /^(box|ol|col)$/.test(Q.get('subbg') || '') ? Q.get('subbg') : null; // 시안(12-03): ?sub=line 자막 뒤 검은 상자(box) / 글자 테두리(ol) / 글씨 색만 노랗게(col)
   // 자막 글꼴 Pretendard Medium(자주 쓰는 한글 묶음, OFL)은 다 받은 '뒤에만' 쓴다. 아이폰(사파리)은 받는 중인 글꼴로 캔버스에 쓴 글자를
   // 빈칸으로 그리는데, 그 빈 그림이 글자 캐시에 남으면 그 문구가 계속 안 보인다. 받기 전에는 기기 글꼴로 그리고, 다 받으면 자막만 새로 그린다
   const SUBF = { ok: false };
@@ -45,6 +51,7 @@
     const run = (txt, x, f, c) => {
       setF(f);
       if (st.stroke) { g.strokeStyle = st.sCol; g.lineWidth = st.stroke * 2 * S; g.strokeText(txt, x, cy); }
+      if (st.ol) { g.fillStyle = st.ol; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) g.fillText(txt, x + ox * S, cy + oy * S); } // 도트 테두리: 8방향으로 1칸씩
       g.shadowColor = sh[3]; g.shadowOffsetX = sh[0] * S; g.shadowOffsetY = sh[1] * S; g.shadowBlur = sh[2] * S; g.fillStyle = c; g.fillText(txt, x, cy); if (st.twice) g.fillText(txt, x, cy);
       g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 0;
     };
@@ -58,6 +65,20 @@
     const orig = K.SUB, b = K.b, st = SUBS[SUB];
     K.SUB = function (str, x, y, size, col = '#ffffff', align = 'center') {
       if (CONFIG.sub_style !== 'film') return orig(str, x, y, size, col, align);
+      if (st.same) { // 그 줄을 그리는 코드와 같은 호출: T(줄, x, y, 크기, '#d8d3e6', 가운데, 700)
+        str = String(str); const W0 = b.canvas.width / (K.S || HUD_SCALE), c2 = /^#(fff|ffffff|f4f1e8|f2f5ee)$/i.test(col) ? st.fill : col;
+        const low = align === 'center' && y > (b.canvas.height / (K.S || HUD_SCALE)) * 0.55; // 화면 아래 가운데 자막만 (오른쪽 위 시계·문항 번호 같은 HUD 글씨는 그대로)
+        let s2 = Math.max(7, Math.round((size - 1) * (low ? SUBSZ : 1))); while (K.TW(str, s2, 700) > W0 - 40 && s2 > 8) s2--;
+        if (SUBDIM && low && String(str).trim()) DIM.seen = true; // 아래쪽 자막이 떴다 → 다음 그림부터 아래 그늘
+        if (SUBBG && align === 'center') { // 시안 ?subbg= (12-03): 밝은 책상·시험지 위에서도 읽히게. 글꼴·크기·자리는 그대로
+          let c3 = c2;
+          if (SUBBG === 'box') { const w = K.TW(str, s2, 700); b.save(); b.globalAlpha = 0.62; b.fillStyle = '#08080c'; b.beginPath(); if (b.roundRect) b.roundRect(x - w / 2 - 7, y - s2 * 0.95, w + 14, s2 * 1.9, 3); else b.rect(x - w / 2 - 7, y - s2 * 0.95, w + 14, s2 * 1.9); b.fill(); b.restore(); } // 글자에 맞춘 반투명 검은 상자
+          else if (SUBBG === 'ol') { for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) K.T(str, x + ox, y + oy, s2, '#0b0a10', align, 700); } // 도트 글자 둘레에 검은 테두리 1칸
+          else if (SUBBG === 'col' && c2 === st.fill) c3 = '#ffe27a'; // 색만: 연보라 → 노란빛
+          return K.T(str, x, y, s2, c3, align, 700);
+        }
+        return K.T(str, x, y, s2, c2, align, 700);
+      }
       str = String(str); size += 2;
       const S = K.S || HUD_SCALE, key = 'sub2|' + SUB + '|' + str + '|' + size + '|' + col + '|' + S;
       let c = TEXT_CACHE.get(key);
@@ -69,6 +90,17 @@
       return st.box ? tw + st.pad[0] * 2 : tw;
     };
     return K;
+  }
+  if (SUBDIM && typeof drawExamHud === 'function') { // 자막 아래 그늘: 3D 위·HUD 아래에 깐다. 자막이 뜨면 0.25초에 걸쳐 짙어지고, 사라지면 0.4초에 걸쳐 걷힌다
+    const dh0 = drawExamHud, PEAK = SUBDIM === 2 ? 0.68 : 0.5;
+    window.drawExamHud = function (k, L, E0, t) {
+      const dt = DIM.t == null ? 0 : Math.max(0, Math.min(0.1, t - DIM.t)); DIM.t = t;
+      const on = DIM.seen; DIM.seen = false; DIM.a = on ? Math.min(1, DIM.a + dt / 0.25) : Math.max(0, DIM.a - dt / 0.4); // 지난 그림에 아래 자막이 있었으면 짙어지고, 없었으면 걷힌다
+      if (DIM.a > 0.003) { const b = k.b, H = L.H, W = L.W, a = PEAK * DIM.a * DIM.a * (3 - 2 * DIM.a), y0 = H * 0.58, g = b.createLinearGradient(0, y0, 0, H); // 자막 줄(아래에서 26~94) 높이에서 다 짙어지고 바닥까지 그대로
+        g.addColorStop(0, 'rgba(6,5,9,0)'); g.addColorStop(0.3, `rgba(6,5,9,${(a * 0.55).toFixed(3)})`); g.addColorStop(0.55, `rgba(6,5,9,${a.toFixed(3)})`); g.addColorStop(1, `rgba(6,5,9,${a.toFixed(3)})`);
+        b.save(); b.globalAlpha = 1; b.fillStyle = g; b.fillRect(0, y0, W, H - y0); b.restore(); }
+      return dh0.apply(this, arguments);
+    };
   }
   const origMakeKit = makeKit;
   window.makeKit = function (b) { return styledSub(origMakeKit(b)); };

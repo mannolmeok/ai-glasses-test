@@ -9,7 +9,18 @@
 const WORLD = (() => {
   const LOOK_PIXEL = (new URLSearchParams(location.search).get('look') || CONFIG.look) === 'pixel'; // 3D는 그대로, 화면만 2D 픽셀 그림처럼
   const RW = LOOK_PIXEL ? 426 : 640, RH = LOOK_PIXEL ? 240 : 360; // 픽셀 그림 모드는 점을 더 크게
-  const W = { ok: false, RW, RH };
+  const Q3 = new URLSearchParams(location.search);
+  const RAW = Q3.get('raw') === '1' && !LOOK_PIXEL; // 시안 ?raw=1 (12-02 7차): '생으로' — 목각 걷기 테스트 페이지와 같은 방식(색 관리·sRGB 출력·중립 톤·환경광, 계단 없는 화면). 덧붙이는 효과(구석 그늘·가장자리 어둡게·채도·잡티·색 계단·벽 얼룩)는 하나도 없다
+  if (RAW) THREE.ColorManagement.enabled = true; // 색을 만들기 전에 켠다
+  const REAL = (Q3.get('psx') === '0' || RAW) && !LOOK_PIXEL; // 시안 ?psx=0: PSX 무드(저해상도 픽셀·정점 떨림·색 계단·잡티)를 빼고 선명하게. 부드러운 그림자·구석 그늘·매끈한 질감
+  const NOCONE = Q3.get('cone') === '0'; // 시안 ?cone=0 (12-02 6차): 감독관·CCTV 시선(붉은·흰 빛 뿔)을 그리지 않는다
+  // 시안 ?roomlook=a (12-03 8차, 승민이 고른 분위기 A '밝은 회벽'을 크레딧 없이 코드로): 보통 교실의 벽·천장을 무늬 없는 흰 칠로, 벽 아랫단 대신 낮은 나무 걸레받이.
+  //   ?roomlook=a2: 거기에 창틀도 나무색으로 (분위기 그림 A처럼). 우주·저승·평행우주·서버실·밤 법정 같은 특별한 방은 그대로
+  const ROOMLOOK = Q3.get('roomlook') || '', ROOMA = /^a2?$/.test(ROOMLOOK), ROOMA2 = ROOMLOOK === 'a2';
+  const WIDE = Q3.get('room') === 'wide'; // 시안 ?room=wide: 목각 감독관 몸집에 맞춘 넓은 시험장 (통로·줄 간격·천장·창문·책상·의자 다시)
+  // ?res=540|720: 3D를 그리는 해상도만 올린다 (화면 좌표·HUD·카메라 비율은 그대로 640x360 기준). 잡티·디더링·정점 떨림 격자도 같은 배율로 촘촘해진다
+  const RES = LOOK_PIXEL ? 1 : Math.max(1, Math.min(3, (Number(new URLSearchParams(location.search).get('res')) || 360) / 360)), DW = Math.round(RW * RES), DH = Math.round(RH * RES);
+  const W = { ok: false, RW, RH, DW, DH, REAL, RAW, WIDE };
   if (typeof THREE === 'undefined') return Object.assign(W, { init() { }, renderExam() { }, renderHub() { }, renderTitle() { }, renderFigures() { }, renderEnding() { }, renderTableau() { }, pickChoice: () => -1, pickHub: () => null, hubLabels: () => [], figureLabels: () => [], hubRect: () => null, hubUV: () => null, laptopCanvas: () => document.createElement('canvas') });
 
   let renderer = null, rt = null, post = null, postCam = null, postMat = null;
@@ -21,24 +32,53 @@ const WORLD = (() => {
   // ---------- 렌더러: 640x360 + 비네트·잡티·디더링 ----------
   function init(canvas) {
     try {
-      THREE.ColorManagement.enabled = false;
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-      renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-      renderer.setPixelRatio(1); renderer.setSize(RW, RH, false);
-      rt = new THREE.WebGLRenderTarget(RW, RH, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-      rt.depthTexture = new THREE.DepthTexture(RW, RH); // 픽셀 그림 모드의 외곽선용
+      THREE.ColorManagement.enabled = RAW;
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: RAW });
+      renderer.outputColorSpace = RAW ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
+      if (RAW) { renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Number(Q3.get('rawexp')) || 1; }
+      renderer.setPixelRatio(1); renderer.setSize(DW, DH, false);
+      if (REAL) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; canvas.style.imageRendering = 'auto'; }
+      rt = new THREE.WebGLRenderTarget(DW, DH, REAL ? { samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } : { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      rt.depthTexture = new THREE.DepthTexture(DW, DH); // 픽셀 그림 모드의 외곽선용
       post = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       postMat = new THREE.ShaderMaterial({
-        uniforms: { tex: { value: rt.texture }, dep: { value: rt.depthTexture }, res: { value: new THREE.Vector2(RW, RH) }, time: { value: 0 }, vig: { value: 1 }, pix: { value: LOOK_PIXEL ? 1 : 0 }, nf: { value: new THREE.Vector2(0.05, 30) } },
+        uniforms: { tex: { value: rt.texture }, dep: { value: rt.depthTexture }, res: { value: new THREE.Vector2(DW, DH) }, time: { value: 0 }, vig: { value: 1 }, pix: { value: LOOK_PIXEL ? 1 : 0 }, grain: { value: new URLSearchParams(location.search).get('grain') === '0' ? 0 : 1 }, nf: { value: new THREE.Vector2(0.05, 30) }, real: { value: REAL ? 1 : 0 }, fovT: { value: new THREE.Vector2(0.5, 0.3) } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: `uniform sampler2D tex; uniform sampler2D dep; uniform vec2 res; uniform vec2 nf; uniform float time; uniform float vig; uniform float pix; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D tex; uniform sampler2D dep; uniform vec2 res; uniform vec2 nf; uniform float time; uniform float vig; uniform float pix; uniform float grain; uniform float real; uniform vec2 fovT; varying vec2 vUv;
           const int PN = 36;
           float lin(vec2 uv){ float d = texture2D(dep, uv).x * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)); }
           vec3 nearestPal(vec3 c){ vec3 P[PN]; P[0]=vec3(0.090,0.082,0.110); P[1]=vec3(0.114,0.106,0.137); P[2]=vec3(0.141,0.133,0.169); P[3]=vec3(0.169,0.165,0.200); P[4]=vec3(0.204,0.192,0.235); P[5]=vec3(0.243,0.239,0.278); P[6]=vec3(0.298,0.290,0.337); P[7]=vec3(0.361,0.349,0.400); P[8]=vec3(0.435,0.420,0.471); P[9]=vec3(0.518,0.498,0.545); P[10]=vec3(0.608,0.584,0.631); P[11]=vec3(0.706,0.678,0.722); P[12]=vec3(0.812,0.784,0.820); P[13]=vec3(0.902,0.875,0.847); P[14]=vec3(0.957,0.933,0.902); P[15]=vec3(0.180,0.122,0.137); P[16]=vec3(0.329,0.086,0.141); P[17]=vec3(0.478,0.122,0.180); P[18]=vec3(0.659,0.188,0.247); P[19]=vec3(0.227,0.173,0.173); P[20]=vec3(0.310,0.239,0.227); P[21]=vec3(0.400,0.314,0.282); P[22]=vec3(0.502,0.400,0.353); P[23]=vec3(0.604,0.502,0.439); P[24]=vec3(0.490,0.373,0.376); P[25]=vec3(0.659,0.522,0.498); P[26]=vec3(0.788,0.655,0.612); P[27]=vec3(0.149,0.188,0.184); P[28]=vec3(0.200,0.259,0.239); P[29]=vec3(0.267,0.341,0.310); P[30]=vec3(0.145,0.165,0.239); P[31]=vec3(0.204,0.235,0.337); P[32]=vec3(0.286,0.329,0.478); P[33]=vec3(0.165,0.435,0.478); P[34]=vec3(0.247,0.722,0.769); P[35]=vec3(0.549,0.478,0.227);
             vec3 best = P[0]; float bd = 9.0; for (int i = 0; i < PN; i++) { vec3 d = (c - P[i]) * vec3(0.9, 1.1, 0.8); float e = dot(d, d); if (e < bd) { bd = e; best = P[i]; } } return best; }
           float b2(vec2 p){ return mod(2.0 * p.x + 3.0 * p.y, 4.0); }
           float bayer4(vec2 p){ vec2 q = mod(p, 4.0); return (4.0 * b2(mod(q, 2.0)) + b2(floor(q / 2.0))) / 16.0; }
+          vec3 vpos(vec2 uv, float d){ return vec3((uv * 2.0 - 1.0) * fovT * d, -d); }
+          vec3 realLook(){
+            vec2 uv = vUv, e = 1.0 / res; vec3 col = texture2D(tex, uv).rgb; float d0 = lin(uv);
+            if (d0 < nf.y * 0.6) {
+              float dr = lin(uv + vec2(e.x, 0.0)), dl = lin(uv - vec2(e.x, 0.0)), du = lin(uv + vec2(0.0, e.y)), dd = lin(uv - vec2(0.0, e.y));
+              vec3 P = vpos(uv, d0);
+              vec3 dx = abs(dr - d0) < abs(dl - d0) ? vpos(uv + vec2(e.x, 0.0), dr) - P : P - vpos(uv - vec2(e.x, 0.0), dl);
+              vec3 dy = abs(du - d0) < abs(dd - d0) ? vpos(uv + vec2(0.0, e.y), du) - P : P - vpos(uv - vec2(0.0, e.y), dd);
+              vec3 N = normalize(cross(dx, dy));
+              float R = 0.34 * clamp((d0 - 0.3) / 2.2, 0.12, 1.0); vec2 ruv = min(vec2(0.06), R / (2.0 * d0 * fovT)); // 가까운 책상 위는 그늘 반경을 줄인다
+              float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), occ = 0.0;
+              for (int i = 0; i < 16; i++) {
+                float fi = float(i), a = (fi + ign) * 2.39996, r = sqrt((fi + 0.5) / 16.0);
+                vec2 su = uv + vec2(cos(a), sin(a)) * r * ruv; if (su.x < 0.0 || su.y < 0.0 || su.x > 1.0 || su.y > 1.0) continue;
+                vec3 v = vpos(su, lin(su)) - P; float vv = dot(v, v);
+                occ += R * max(0.0, dot(v, N) - 0.004 * d0) / (vv + 0.02 * R * R) * smoothstep(R * R * 4.0, R * R, vv);
+              }
+              float ao = clamp(1.0 - occ * 0.1, 0.0, 1.0); ao = ao * ao;
+              col *= mix(1.0, ao, 0.8 * smoothstep(0.7, 1.6, d0)); // 눈앞 책상 위(손·펜)는 구석 그늘을 빼고 진짜 그림자만
+            }
+            float v = smoothstep(1.05, 0.3, length((vUv - 0.5) * vec2(1.25, 1.0)));
+            col *= mix(1.0 - 0.28 * vig, 1.0, v);
+            col = col * 1.03;
+            col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.94); // 채도는 살짝 낮춰 덜 장난감처럼
+            return col;
+          }
           void main(){
+            if (real > 0.5) { gl_FragColor = vec4(realLook(), 1.0); return; }
             vec2 px = floor(vUv * res);
             vec3 c = texture2D(tex, (px + 0.5) / res).rgb;
             if (pix > 0.5) { // 2D 픽셀 그림처럼: 밝고 따뜻하게, 정해진 색으로만, 물체 가장자리에 먹선
@@ -56,8 +96,8 @@ const WORLD = (() => {
             float v = smoothstep(0.95, 0.25, length((vUv - 0.5) * vec2(1.25, 1.0)));
             c *= mix(1.0 - 0.5 * vig, 1.0, v);
             float n = fract(sin(dot(px + floor(time * 12.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5453);
-            c += (n - 0.5) * 0.035;
-            c = floor(c * 22.0 + bayer4(px)) / 22.0;
+            c += (n - 0.5) * 0.035 * grain;
+            if (grain > 0.5) c = floor(c * 22.0 + bayer4(px)) / 22.0; // ?grain=0: 잡티와 색 계단(22단계)을 끈다
             gl_FragColor = vec4(c, 1.0);
           }`,
         depthTest: false, depthWrite: false,
@@ -69,13 +109,16 @@ const WORLD = (() => {
   function draw(scene, cam, now, vig = 1) {
     if (!W.ok) return;
     postMat.uniforms.time.value = now; postMat.uniforms.vig.value = vig; postMat.uniforms.nf.value.set(cam.near, cam.far);
+    if (RAW) { realPrep(scene); rawPrep(scene); renderer.setRenderTarget(null); renderer.render(scene, cam); return; } // 생으로: 뒤 처리 없이 바로
+    if (REAL) { realPrep(scene); const t = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1); postMat.uniforms.fovT.value.set(t * cam.aspect, t); }
     renderer.setRenderTarget(rt); renderer.render(scene, cam);
     renderer.setRenderTarget(null); renderer.render(post, postCam);
   }
 
   // ---------- 재질·상자·한 덩어리 묶음 ----------
-  const SNAP = new THREE.Vector2(RW / 2, RH / 2);
+  const SNAP = new THREE.Vector2(DW / 2, DH / 2);
   function psx(m) {
+    if (REAL) return m;
     m.onBeforeCompile = sh => {
       sh.uniforms.snapRes = { value: SNAP };
       sh.vertexShader = 'uniform vec2 snapRes;\n' + sh.vertexShader.replace('#include <project_vertex>',
@@ -85,6 +128,80 @@ const WORLD = (() => {
     return m;
   }
   const PXD = LOOK_PIXEL && window.PX ? window.PX : null, PXT = {};
+  // ---- 리얼 그림 도우미 ----
+  let GRAIN = null;
+  function grainTex() { // 칠한 벽·나무·쇠 위의 아주 옅은 얼룩과 결 (밝기 0.92~1.05)
+    if (GRAIN) return GRAIN;
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = seeded(5);
+    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) { const v = 200 + Math.floor(r() * 55); g.fillStyle = `rgba(${v},${v},${v},${0.05 + r() * 0.08})`; const w = 6 + r() * 40; g.fillRect(r() * 256, r() * 256, w, 2 + r() * 10); }
+    for (let i = 0; i < 2400; i++) { const v = Math.floor(r() * 255); g.fillStyle = `rgba(${v},${v},${v},0.05)`; g.fillRect(r() * 256, r() * 256, 1, 1); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (GRAIN = t);
+  }
+  function realDetail(m) {
+    if (RAW) return m; // 생으로: 벽·나무 얼룩을 얹지 않는다
+    const tex = grainTex();
+    m.onBeforeCompile = sh => {
+      sh.uniforms.grainMap = { value: tex };
+      sh.vertexShader = 'varying vec3 vWp; varying vec3 vWn;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normal;');
+      sh.fragmentShader = 'uniform sampler2D grainMap; varying vec3 vWp; varying vec3 vWn;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n  { vec3 an = abs(vWn); vec2 tuv = an.y > 0.5 ? vWp.xz : an.x > 0.5 ? vWp.zy : vWp.xy; diffuseColor.rgb *= texture2D(grainMap, tuv * 0.9).rgb * 1.04; }');
+    };
+    m.customProgramCacheKey = () => 'realgrain';
+    return m;
+  }
+  let RAWENV = null; const RAWSEEN = new WeakMap();
+  function rawPrep(scene) { // 생으로: 테스트 페이지와 같은 은은한 방 환경광(무광 나무에 부드럽게 비침) + 그림·글씨 텍스처를 sRGB로 읽게
+    if (!scene.environment) {
+      if (!RAWENV) { const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
+        es.add(new THREE.Mesh(new THREE.BoxGeometry(10, 6, 10), new THREE.MeshBasicMaterial({ color: 0x8e959a, side: THREE.BackSide })));
+        for (const [x, y, z, w, h, d, c] of [[0, 2.95, 0, 6, 0.05, 6, 0xffffff], [-4.95, 1.4, 0, 0.05, 2.2, 6, 0xdfe9f3], [4.95, 1.4, 1, 0.05, 1.6, 3, 0xfff0dc]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); es.add(m); }
+        RAWENV = pm.fromScene(es, 0.04).texture; pm.dispose(); }
+      scene.environment = RAWENV;
+    }
+    scene.traverse(o => { if (!o.material) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) { if (RAWSEEN.has(m) && RAWSEEN.get(m) === m.map) continue; RAWSEEN.set(m, m.map); // 매 장면 훑되, 이미 본 재질은 건너뛴다 (나중에 붙는 그림도 놓치지 않게)
+      for (const k of ['map', 'emissiveMap']) { const t = m[k]; if (t && !t.isRenderTargetTexture && !t.isDepthTexture && t.colorSpace !== THREE.SRGBColorSpace) { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; } } } });
+  }
+  let REALN = 0;
+  function realPrep(scene) { // 리얼: 물건마다 그림자를 드리우고 받게 한다 (빛나는 것·투명한 것·얇은 판은 드리우지 않는다). 새로 생긴 물건도 가끔 다시 훑는다
+    if (scene.userData.realAt && (++REALN % 20)) return; scene.userData.realAt = 1;
+    scene.traverse(o => {
+      if (!o.isMesh || o.userData.realOk) return; o.userData.realOk = 1;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m) return;
+      const basic = m.isMeshBasicMaterial || m.isPointsMaterial || m.isShaderMaterial, thin = o.geometry && o.geometry.type === 'PlaneGeometry';
+      o.receiveShadow = !basic && !m.transparent; o.castShadow = !basic && !m.transparent && !thin && !o.userData.noCast;
+    });
+  }
+  function shadowFit(light, box, size, pad = 0.5) { // 방 상자(바닥~천장) 전체가 그림자 카메라 안에 들어오게
+    const c = new THREE.Vector3((box.X0 + box.X1) / 2, 0, (box.Z0 + box.Z1) / 2), dir = light.position.clone().normalize();
+    light.target.position.copy(c); light.position.copy(c).addScaledVector(dir, 30); light.updateMatrixWorld(); light.target.updateMatrixWorld();
+    const cam = light.shadow.camera; cam.position.copy(light.position); cam.lookAt(c); cam.updateMatrixWorld(); const inv = cam.matrixWorldInverse;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const x of [box.X0, box.X1]) for (const y of [box.y0 == null ? 0 : box.y0, box.HY]) for (const z of [box.Z0, box.Z1]) { const p = new THREE.Vector3(x, y, z).applyMatrix4(inv); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); z0 = Math.min(z0, -p.z); z1 = Math.max(z1, -p.z); }
+    Object.assign(cam, { left: x0, right: x1, bottom: y0, top: y1, near: Math.max(0.1, z0 - pad), far: z1 + 0.5 }); cam.updateProjectionMatrix();
+    light.castShadow = true; light.shadow.mapSize.set(size, size); light.shadow.bias = -0.0004; light.shadow.normalBias = 0.02; light.shadow.radius = 3;
+  }
+  function realFloorTex(kind) { // 바닥: 고운 나무 마루·타일·쇠판 (1장 = 1.6m)
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), r = seeded(kind.length * 7 + 3);
+    if (kind === 'wood' || kind === 'darkwood') {
+      const base = kind === 'wood' ? [156, 110, 74] : [104, 72, 50];
+      for (let i = 0; i < 8; i++) { const off = Math.floor(r() * N);
+        for (const x0 of [off - N, off]) { const k = 0.9 + r() * 0.16, col = base.map(v => Math.round(v * k)); g.fillStyle = `rgb(${col})`; g.fillRect(x0, i * 64, N, 64);
+          for (let j = 0; j < 14; j++) { const y = i * 64 + 4 + r() * 56; g.strokeStyle = `rgba(${base.map(v => Math.round(v * 0.62))},${0.12 + r() * 0.16})`; g.lineWidth = 0.6 + r() * 1.4; g.beginPath(); g.moveTo(x0, y); for (let x = 0; x <= N; x += 24) g.lineTo(x0 + x, y + Math.sin((x + j * 40) * 0.013) * (1 + r() * 2.5)); g.stroke(); } }
+        g.fillStyle = 'rgba(40,26,16,.55)'; g.fillRect(0, i * 64 + 63, N, 1.5); g.fillRect(off, i * 64, 1.5, 64); }
+    } else if (kind === 'metal') {
+      g.fillStyle = '#5e6676'; g.fillRect(0, 0, N, N);
+      for (let i = 0; i < 1600; i++) { const v = 80 + r() * 60; g.fillStyle = `rgba(${v},${v + 6},${v + 16},.25)`; g.fillRect(r() * N, r() * N, 20 + r() * 80, 1); }
+      g.fillStyle = 'rgba(30,34,42,.8)'; g.fillRect(0, N / 2 - 2, N, 4); g.fillRect(N / 2 - 2, 0, 4, N);
+      g.fillStyle = '#9aa3b4'; for (const [x, y] of [[20, 20], [N / 2 - 20, 20], [20, N / 2 - 20], [N / 2 - 20, N / 2 - 20]]) for (const [ox, oy] of [[0, 0], [N / 2, 0], [0, N / 2], [N / 2, N / 2]]) { g.beginPath(); g.arc(x + ox, y + oy, 4, 0, 7); g.fill(); }
+    } else {
+      const dark = kind !== 'tile', a = dark ? [60, 64, 78] : [190, 195, 202];
+      for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) { const k = 0.95 + r() * 0.08; g.fillStyle = `rgb(${a.map(v => Math.round(v * k))})`; g.fillRect(tx * N / 2, ty * N / 2, N / 2, N / 2);
+        for (let i = 0; i < 260; i++) { const v = r() < 0.5 ? 0.88 : 1.08; g.fillStyle = `rgba(${a.map(x => Math.round(x * v))},.35)`; g.beginPath(); g.arc(tx * N / 2 + r() * N / 2, ty * N / 2 + r() * N / 2, 1 + r() * 5, 0, 7); g.fill(); } }
+      g.fillStyle = dark ? 'rgba(20,22,28,.9)' : 'rgba(120,124,132,.9)'; g.fillRect(0, 0, N, 3); g.fillRect(0, N / 2 - 1.5, N, 3); g.fillRect(0, 0, 3, N); g.fillRect(N / 2 - 1.5, 0, 3, N);
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  }
   function pxTex(src, rx = 1, ry = 1) { // data URL 그림을 점 그대로 보이는 텍스처로
     const key = src.length + ':' + src.slice(-24) + rx + ',' + ry; if (PXT[key]) return PXT[key];
     const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
@@ -135,12 +252,14 @@ const WORLD = (() => {
   function mat(color) { if (!MATS.has(color)) MATS.set(color, psx(new THREE.MeshLambertMaterial({ color, flatShading: true }))); return MATS.get(color); }
   function ownMat(color, extra) { return psx(new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true }, extra || {}))); }
   const glowMat = color => new THREE.MeshBasicMaterial({ color, fog: false });
+  let LAMPM = null;
   const UNIT = new THREE.BoxGeometry(1, 1, 1), UNI = UNIT.clone().toNonIndexed();
   function bx(parent, w, h, d, color, x, y, z, m) { const o = new THREE.Mesh(UNIT, m || mat(color)); o.scale.set(w, h, d); o.position.set(x, y, z); parent.add(o); return o; }
   const MOLE2 = !!new URLSearchParams(location.search).get('mole2'); // 시안: 앞자리 비밀 감독관 새 연출 (글씨 없이 의자째 떨다가 돌아본다)
   function pivot(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
-  function batch() {
+  const PLAINGLOW = Number('0x' + (Q3.get('wallglow') || '5c5b58')); // 리얼 그림의 흰 칠 벽: 방 안에서 되비친 빛만큼 스스로 밝게 (리얼 그림은 벽에 닿는 빛이 적어 흰 벽이 잿빛이 된다). ?wallglow=점검용
+  function batch(plain) { // plain: 리얼 그림에서도 얼룩(realDetail)을 얹지 않는다 (흰 칠 벽)
     const P = [], N = [], C = [];
     return {
       box(w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -155,11 +274,12 @@ const WORLD = (() => {
         g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
         g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
         g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-        return new THREE.Mesh(g, (PXD ? psxDetail : psx)(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+        return new THREE.Mesh(g, (PXD ? psxDetail : REAL && !plain ? realDetail : psx)(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: plain && REAL && !RAW ? PLAINGLOW : 0x000000 })));
       },
     };
   }
   function canvasTex(w, h, smooth) {
+    if (REAL) smooth = true; // 리얼: 그림판 글씨·그림도 부드럽게 늘린다
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const t = new THREE.CanvasTexture(c);
     t.magFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter;
@@ -525,9 +645,21 @@ const WORLD = (() => {
   const VIEWS_TABLE = { paper: { yaw: 0, pitch: -0.08, fov: 62 }, left: { yaw: 0, pitch: -0.08, fov: 62 }, right: { yaw: 0, pitch: -0.08, fov: 62 } };
   const VIEWS_HOLO = { paper: { yaw: 0, pitch: 0.02, fov: 60 }, left: { yaw: 0, pitch: 0.02, fov: 60 }, right: { yaw: 0, pitch: 0.02, fov: 60 } }; // [AI 대면 면접] 떠 있는 면접관 얼굴을 보도록
 
-  function lights(sc, S, sky) {
-    sc.add(new THREE.AmbientLight(S.amb[0], S.amb[1])); sc.add(new THREE.HemisphereLight(S.hemi[0], S.hemi[1], S.hemi[2]));
-    const sun = new THREE.DirectionalLight(S.sun[0], S.sun[1]); sun.position.set(sky === 'night' || sky === 'void' ? 0 : -6, 8, -1.5); sc.add(sun);
+  function lights(sc, S, sky, box) {
+    if (RAW && box) { // 생으로: 목각 걷기 테스트 페이지의 빛 그대로 — 차갑고 부드러운 바탕빛 + 흰 주광 하나(그림자) + 뒤쪽 푸른 테두리 빛
+      sc.add(new THREE.HemisphereLight(0xf2f5f8, 0xa29d95, 1.05));
+      const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-3, 6, 4.5); sc.add(key); sc.add(key.target); shadowFit(key, box, 2048);
+      const rim = new THREE.DirectionalLight(0xc6dcff, 0.5); rim.position.set(3, 2.5, -3); sc.add(rim);
+      return;
+    }
+    const R2 = REAL && box, dark = ['night', 'space', 'hell', 'glitch', 'void', 'storm'].includes(sky), LK = k => Number(Q3.get(k)) || 1; // LK: 밝기 맞추기용 (점검)
+    sc.add(new THREE.AmbientLight(S.amb[0], S.amb[1] * (R2 ? 0.75 * LK('la') : 1))); sc.add(new THREE.HemisphereLight(S.hemi[0], S.hemi[1], S.hemi[2] * (R2 ? 0.85 * LK('lh') : 1)));
+    const sun = new THREE.DirectionalLight(S.sun[0], S.sun[1] * (R2 ? (dark ? 0.8 : 2.0) * LK('ls') : 1)); sun.position.set(sky === 'night' || sky === 'void' ? 0 : -6, 8, -1.5); sc.add(sun); sc.add(sun.target);
+    if (R2) { // 리얼: 해는 창 쪽에서 낮게 들어와 창틀 모양 빛을 바닥·책상에 남기고, 천장 형광등이 바로 아래로 짧은 그림자를 만든다
+      if (!dark && sky !== 'white') { sun.position.set(-7, 4.6, -2.4); shadowFit(sun, box, 2048); } // 밤·우주처럼 해가 없는 방은 그림자 없는 고른 빛
+      const ceil = new THREE.DirectionalLight(sky === 'hell' ? 0xffb0a0 : 0xf4f6ff, S.sun[1] * (dark ? 1.2 : 1.0) * LK('lc')); ceil.position.set(0.003, 6, 0.004); sc.add(ceil); sc.add(ceil.target);
+      shadowFit(ceil, Object.assign({}, box, { HY: box.HY - 0.12 }), 2048, 0); // 형광등: 천장 바로 아래에서 곧게 내리비춘다 (천장 판은 그림자 카메라 뒤라 빛을 막지 않는다)
+    }
   }
   // 내 책상 위: 시험지(또는 태블릿), 수험표, 손, 사인펜, 스마트워치
   function myDesk(sc, MY, ti, device) {
@@ -661,14 +793,23 @@ const WORLD = (() => {
   }
   function buildClassroom(ti, tier, R) {
     const S = SKY[R.sky], big = !!R.hall, huge = !!R.huge, rnd = seeded(ti + 3), vd = !!R.void;
-    const X1 = huge ? 8.6 : big ? 6.4 : 4.6, X0 = -X1, Z0 = huge ? -9.6 : big ? -7.6 : -6, Z1 = huge ? 7.6 : big ? 6.2 : 4.6, HY = huge ? 4.4 : big ? 3.6 : 3;
-    const COLS = huge ? [-7.2, -5.4, -3.6, -1.2, 0.6, 2.4, 4.2, 6.0, 7.8] : big ? [-4.8, -3.0, -1.2, 0.6, 2.4, 4.2] : [-3.0, -1.2, 0.6, 2.4];
-    const ROWS = huge ? [-8.4, -7.0, -5.6, -4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2, 5.6] : big ? [-5.6, -4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2] : [-4.2, -2.8, -1.4, 0, 1.4, 2.8];
+    // ?room=wide: 줄 간격 2.4m(통로 1.7m)·앞뒤 1.75m·천장 3.3m 이상. 책상 수와 내 자리(앞에서 몇째 줄)는 그대로
+    const WD = !WIDE ? null : huge ? { X1: 11.6, Z0: -13.1, Z1: 9.2, HY: 5.0, COLS: [-9.0, -6.6, -4.2, -1.8, 0.6, 3.0, 5.4, 7.8, 10.2], ROWS: [-10.5, -8.75, -7.0, -5.25, -3.5, -1.75, 0, 1.75, 3.5, 5.25, 7.0] }
+      : big ? { X1: 8.4, Z0: -9.5, Z1: 7.4, HY: 4.0, COLS: [-6.6, -4.2, -1.8, 0.6, 3.0, 5.4], ROWS: [-7.0, -5.25, -3.5, -1.75, 0, 1.75, 3.5, 5.25] }
+      : { X1: 6.0, Z0: -7.5, Z1: 5.6, HY: 3.3, COLS: [-4.2, -1.8, 0.6, 3.0], ROWS: [-5.25, -3.5, -1.75, 0, 1.75, 3.5] };
+    const X1 = WD ? WD.X1 : huge ? 8.6 : big ? 6.4 : 4.6, X0 = -X1, Z0 = WD ? WD.Z0 : huge ? -9.6 : big ? -7.6 : -6, Z1 = WD ? WD.Z1 : huge ? 7.6 : big ? 6.2 : 4.6, HY = WD ? WD.HY : huge ? 4.4 : big ? 3.6 : 3;
+    const COLS = WD ? WD.COLS : huge ? [-7.2, -5.4, -3.6, -1.2, 0.6, 2.4, 4.2, 6.0, 7.8] : big ? [-4.8, -3.0, -1.2, 0.6, 2.4, 4.2] : [-3.0, -1.2, 0.6, 2.4];
+    const ROWS = WD ? WD.ROWS : huge ? [-8.4, -7.0, -5.6, -4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2, 5.6] : big ? [-5.6, -4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2] : [-4.2, -2.8, -1.4, 0, 1.4, 2.8];
+    const AIS = WD ? 1.2 : 0.9, FOGK = WD ? 1.35 : 1; // 내 자리에서 양옆 통로까지
+    const WIN = WD ? { w: 2.4, h: 1.75, y: 1.9, step: 3.0, z0: 2.0 } : { w: 2.0, h: 1.5, y: 1.85, step: 2.6, z0: 1.8 }; // 창문 (왼쪽 벽)
     const MY = { x: 0.6, z: 0 }, sc = new THREE.Scene(), B = batch();
+    const BS = null, BW = B; // (천장·벽도 그림자를 드리운다: 해는 창 구멍으로만 들어온다)
+    const AL = ROOMA && !vd && !R.candles && !R.racks && !['space', 'hell', 'glitch', 'night', 'white'].includes(R.sky); // ?roomlook=a: 이 방에 흰 칠을 쓰나
+    const BP = AL ? batch(true) : BW, WALL = AL ? 0xefebe3 : R.wall; // 흰 칠 벽·천장은 따로 묶어 얼룩 없이
     let clockKeep = null;
     const fogC = R.fogC || S.fog;
-    sc.background = new THREE.Color(fogC); sc.fog = new THREE.Fog(fogC, vd ? 6 : big ? 9 : 7, vd ? 40 : huge ? 30 : big ? 24 : 18);
-    lights(sc, S, R.sky);
+    sc.background = new THREE.Color(fogC); sc.fog = new THREE.Fog(fogC, (vd ? 6 : big ? 9 : 7) * FOGK, (vd ? 40 : huge ? 30 : big ? 24 : 18) * FOGK);
+    lights(sc, S, R.sky, vd ? null : { X0, X1, Z0, Z1, HY });
     if (R.redLight || R.board === 'screen' && R.sky === 'night') { const red = new THREE.PointLight(0xff2040, 6, 9, 1.5); red.position.set(0, 2.6, Z0 + 1.2); sc.add(red); }
     let candle = null, glowLamps = [];
     if (vd) { // 인류의 마지막 시험: 벽도 바닥도 없는 허공에 내 책상 하나
@@ -679,14 +820,23 @@ const WORLD = (() => {
       B.box(2.2, 0.06, 2.2, 0x1c1e2a, MY.x, -0.02, MY.z + 0.2);
     } else {
       const GENW = GEN_ROOM && window.FX && !R.candles && R.sky !== 'space'; // 벽·바닥도 생성 텍스처로
-      const ft = PXD ? pxTex(PXD.tex.floor, (X1 - X0) / 1.6, (Z1 - Z0) / 1.6) : GENW ? pxTex(window.FX.tex.floor, (X1 - X0) / 2.2, (Z1 - Z0) / 2.2) : floorTex(R.floor); if (!PXD && !GENW) ft.repeat.set((X1 - X0) / 1.3, (Z1 - Z0) / 1.3);
+      const ft = PXD ? pxTex(PXD.tex.floor, (X1 - X0) / 1.6, (Z1 - Z0) / 1.6) : GENW ? pxTex(window.FX.tex.floor, (X1 - X0) / 2.2, (Z1 - Z0) / 2.2) : REAL ? realFloorTex(R.floor) : floorTex(R.floor); if (!PXD && !GENW) ft.repeat.set((X1 - X0) / (REAL ? 1.6 : 1.3), (Z1 - Z0) / (REAL ? 1.6 : 1.3));
       plane(sc, X1 - X0, Z1 - Z0, psx(new THREE.MeshLambertMaterial({ map: ft })), 0, 0, (Z0 + Z1) / 2, -Math.PI / 2);
-      B.box(X1 - X0, 0.05, Z1 - Z0, R.ceil || (R.sky === 'night' ? 0x2a2f40 : 0xe8e4d8), 0, HY, (Z0 + Z1) / 2);
-      B.box(X1 - X0, HY, 0.1, R.wall, 0, HY / 2, Z0 - 0.05); B.box(X1 - X0, HY, 0.1, R.wall, 0, HY / 2, Z1 + 0.05);
-      B.box(0.1, HY, Z1 - Z0, R.wall, X0 - 0.05, HY / 2, (Z0 + Z1) / 2); B.box(0.1, HY, Z1 - Z0, R.wall, X1 + 0.05, HY / 2, (Z0 + Z1) / 2);
+      BP.box(X1 - X0, 0.05, Z1 - Z0, AL ? 0xf5f3ee : R.ceil || (R.sky === 'night' ? 0x2a2f40 : 0xe8e4d8), 0, HY, (Z0 + Z1) / 2);
+      BP.box(X1 - X0, HY, 0.1, WALL, 0, HY / 2, Z0 - 0.05); BP.box(X1 - X0, HY, 0.1, WALL, 0, HY / 2, Z1 + 0.05);
+      BP.box(0.1, HY, Z1 - Z0, WALL, X1 + 0.05, HY / 2, (Z0 + Z1) / 2);
+      if (!REAL) BP.box(0.1, HY, Z1 - Z0, WALL, X0 - 0.05, HY / 2, (Z0 + Z1) / 2);
+      else { // 리얼: 창 쪽 벽은 창 자리를 비워서 쌓는다 → 해가 창 모양으로만 들어온다
+        const wins = []; for (let z = Z0 + WIN.z0; z < Z1 - 1; z += WIN.step) wins.push(z);
+        const yb = WIN.y - WIN.h / 2 - 0.05, yt = WIN.y + WIN.h / 2 + 0.05, wx = X0 - 0.05;
+        BP.box(0.1, yb, Z1 - Z0, WALL, wx, yb / 2, (Z0 + Z1) / 2); BP.box(0.1, HY - yt, Z1 - Z0, WALL, wx, (HY + yt) / 2, (Z0 + Z1) / 2);
+        let zc = Z0; for (const z of wins) { const a = z - WIN.w / 2 - 0.05; if (a > zc) BP.box(0.1, yt - yb, a - zc, WALL, wx, (yb + yt) / 2, (zc + a) / 2); zc = z + WIN.w / 2 + 0.05; }
+        if (Z1 > zc) BP.box(0.1, yt - yb, Z1 - zc, WALL, wx, (yb + yt) / 2, (zc + Z1) / 2);
+      }
       for (const [w, d, x, z] of [[X1 - X0, 0.04, 0, Z0 + 0.02], [X1 - X0, 0.04, 0, Z1 - 0.02], [0.04, Z1 - Z0, X0 + 0.02, (Z0 + Z1) / 2], [0.04, Z1 - Z0, X1 - 0.02, (Z0 + Z1) / 2]]) {
         if (GENW) continue; // 벽 그림에 아랫단이 들어 있다
-        B.box(w, 0.95, d, R.wain, x, 0.475, z); B.box(w + 0.01, 0.05, d + 0.01, 0x5a4330, x, 0.97, z);
+        if (AL) { BW.box(w + 0.01, 0.12, d + 0.02, 0x8f6a46, x, 0.06, z); continue; } // 흰 칠: 아랫단 대신 낮은 나무 걸레받이
+        BW.box(w, 0.95, d, R.wain, x, 0.475, z); BW.box(w + 0.01, 0.05, d + 0.01, 0x5a4330, x, 0.97, z);
       }
       if (GENW) { // 네 벽 안쪽에 벽 그림을 붙인다
         const wm = n => psx(new THREE.MeshLambertMaterial({ map: pxTex(window.FX.tex.wall, n, 1) }));
@@ -697,23 +847,33 @@ const WORLD = (() => {
       if (!R.candles) for (let i = 0; i * 3 < Z1 - Z0 - 1; i++) for (let x = X0 + 2.2; x < X1 - 1; x += 2.4) {
         const lm = genProp && modelInst('light'); // 천장 형광등
         if (lm) { lm.scale.set(0.34, 0.12, 1.25); lm.position.set(x, HY - 0.085, Z0 + 2 + i * 3); sc.add(lm); }
+        else if (REAL) { BW.box(0.62, 0.05, 1.32, 0xd8dade, x, HY - 0.03, Z0 + 2 + i * 3); const lt = bx(sc, 0.5, 0.012, 1.2, 0, x, HY - 0.06, Z0 + 2 + i * 3, LAMPM || (LAMPM = glowMat(R.sky === 'glitch' ? 0xe8c8ff : 0xfffcf2))); lt.userData.noCast = true; } // 리얼: 형광등 판은 스스로 빛난다
         else B.box(0.5, 0.04, 1.2, R.sky === 'glitch' ? 0xd8a8ff : 0xfafaf4, x, HY - 0.03, Z0 + 2 + i * 3);
       }
       // 창문 (왼쪽 벽)
       const skyMat = new THREE.MeshBasicMaterial({ map: skyTex(R.sky), fog: false });
       const shine = new THREE.MeshBasicMaterial({ color: R.sky === 'dusk' ? 0xff9a50 : 0xffeab0, transparent: true, opacity: ['night', 'space', 'hell', 'glitch', 'void'].includes(R.sky) ? 0 : 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-      for (let z = Z0 + 1.8; z < Z1 - 1; z += 2.6) {
+      for (let z = Z0 + WIN.z0; z < Z1 - 1; z += WIN.step) {
+        if (WD) { // 넓은 시험장: 창이 더 크고, 창틀은 가운데 문설주로 두 짝
+          plane(sc, WIN.w, WIN.h, skyMat, X0 + 0.02, WIN.y, z, 0, Math.PI / 2);
+          const fr = AL && ROOMA2 ? 0x8a6442 : R.sky === 'space' ? 0x8a94a8 : R.candles ? 0x2a1010 : 0xf2efe6;
+          for (const dz of [-WIN.w / 2 - 0.04, 0, WIN.w / 2 + 0.04]) B.box(0.09, WIN.h + 0.12, 0.08, fr, X0 + 0.05, WIN.y, z + dz);
+          B.box(0.09, 0.08, WIN.w + 0.16, fr, X0 + 0.05, WIN.y + WIN.h / 2 + 0.04, z); B.box(0.2, 0.06, WIN.w + 0.16, fr, X0 + 0.1, WIN.y - WIN.h / 2 - 0.03, z);
+          B.box(0.05, 0.035, WIN.w, fr, X0 + 0.06, WIN.y + 0.18, z);
+          if (shine.opacity > 0 && !REAL) plane(sc, WIN.w - 0.1, 1.5, shine, X0 + 2.2, 0.012, z + 0.4, -Math.PI / 2);
+          continue;
+        }
         plane(sc, 2.0, 1.5, skyMat, X0 + 0.02, 1.85, z, 0, Math.PI / 2);
-        const fr = R.sky === 'space' ? 0x8a94a8 : R.candles ? 0x2a1010 : 0xf2efe6, wf = genProp && window.FX.sprites && window.FX.sprites.window;
+        const fr = AL && ROOMA2 ? 0x8a6442 : R.sky === 'space' ? 0x8a94a8 : R.candles ? 0x2a1010 : 0xf2efe6, wf = genProp && window.FX.sprites && window.FX.sprites.window;
         if (wf) plane(sc, wf.w, wf.h, GENWIN || (GENWIN = new THREE.MeshLambertMaterial({ map: pxTex(wf.src), alphaTest: 0.5, color: 0xe6e6e6 })), X0 + 0.06, wf.y, z, 0, Math.PI / 2); // 창틀 그림 한 장 (유리 자리는 뚫려 있어 창밖이 보인다)
         else { for (const dz of [-1.04, 0, 1.04]) B.box(0.08, 1.62, 0.08, fr, X0 + 0.05, 1.85, z + dz);
           B.box(0.08, 0.08, 2.16, fr, X0 + 0.05, 2.64, z); B.box(0.16, 0.06, 2.16, fr, X0 + 0.08, 1.07, z); }
-        if (shine.opacity > 0) plane(sc, 1.9, 1.3, shine, X0 + 2.0, 0.012, z + 0.4, -Math.PI / 2);
+        if (shine.opacity > 0 && !REAL) plane(sc, 1.9, 1.3, shine, X0 + 2.0, 0.012, z + 0.4, -Math.PI / 2); // 리얼: 바닥의 햇빛은 진짜 그림자로
       }
       // 앞: 칠판·시계, 오른쪽: 문·안내문, 뒤: 사물함
       if (R.board !== 'none') {
         const genBoard = GEN_ROOM && window.MODELS.board && R.board !== 'screen' && !R.candles && R.sky !== 'space'; // 생성 시험장: 칠판 틀·받침은 생성 모델이 맡는다 (proctor-gen.js)
-        if (!genBoard) B.box(5.6, 1.5, 0.08, R.board === 'screen' ? 0x0c0e16 : 0x6b4a30, 0, 1.6, Z0 + 0.06);
+        if (!genBoard) BW.box(5.6, 1.5, 0.08, R.board === 'screen' ? 0x0c0e16 : 0x6b4a30, 0, 1.6, Z0 + 0.06);
         plane(sc, 5.4, 1.32, psx(new THREE.MeshLambertMaterial({ map: boardTex(R.board, tier.lines.length ? tier.lines : [tier.name]), emissive: R.board === 'screen' ? 0x223344 : 0x000000 })), 0, 1.6, Z0 + 0.105);
         if (!genBoard) B.box(5.6, 0.05, 0.14, 0x6b4a30, 0, 0.84, Z0 + 0.12);
         else { const bd = modelInst('board'); bd.scale.set(5.92, 1.7, 0.2); bd.position.set(0, 1.565, Z0 + 0.045); sc.add(bd); } // 칠판 틀과 분필 받침: 글씨는 위의 판이 앞에서 그대로 보인다
@@ -736,7 +896,7 @@ const WORLD = (() => {
         const lit = plane(sc, 0.96, 2.06, new THREE.MeshBasicMaterial({ color: 0xfff1d6, fog: false }), X1 - 0.055, 1.03, Z0 + 1.4, 0, -Math.PI / 2);
         const hinge = pivot(sc, X1 - 0.04, 0, Z0 + 0.9); bx(hinge, 0.08, 2.1, 1.0, 0x8a6a4a, 0, 1.05, 0.5); bx(hinge, 0.1, 0.5, 0.36, 0xcfe8f5, -0.02, 1.55, 0.35);
         const glow = new THREE.PointLight(0xffe6b8, 0, 6, 1.4); glow.position.set(X1 - 0.7, 1.7, Z0 + 1.4); sc.add(glow); EX_DOOR = { hinge, lit, glow, sc }; }
-      else { B.box(0.08, 2.1, 1.0, 0x8a6a4a, X1 - 0.04, 1.05, Z0 + 1.4); B.box(0.1, 0.5, 0.36, 0xcfe8f5, X1 - 0.06, 1.55, Z0 + 1.25); }
+      else { BW.box(0.08, 2.1, 1.0, 0x8a6a4a, X1 - 0.04, 1.05, Z0 + 1.4); BW.box(0.1, 0.5, 0.36, 0xcfe8f5, X1 - 0.06, 1.55, Z0 + 1.25); }
       plane(sc, 0.64, 0.48, psx(new THREE.MeshLambertMaterial({ map: noteTex(tier.lines[tier.lines.length - 1] || tier.name) })), X1 - 0.02, 1.6, Z0 + 3.6, 0, -Math.PI / 2);
       B.box(0.3, 0.3, 0.2, 0x3a3a40, X1 - 0.12, HY - 0.4, Z0 + 4.6);
       const LK = R.lockers || [0x9aa0a8, 0x8d939c];
@@ -748,30 +908,47 @@ const WORLD = (() => {
       }
     }
     // 책상·의자·수험생
-    const TOP = R.floor === 'darktile' || R.floor === 'metal' ? 0x6a5a4a : R.candles ? 0x4a2a1a : 0xc89a64, METAL = 0x8c9099, SEAT = 0xb98a58;
+    const TOP = R.floor === 'darktile' || R.floor === 'metal' ? 0x6a5a4a : R.candles ? 0x4a2a1a : 0xc89a64, METAL = 0x8c9099, SEAT = 0xb98a58, DMET = 0x6a6e76;
     const CLOTH = R.sky === 'space' ? [0x6a8a5a, 0x5a6a9a, 0x8a5a9a, 0x4a8a8a] : R.candles ? [0xe8e4dc, 0xd8d4cc, 0xc8c4bc] : [0x3f4f78, 0x5a5f6b, 0x7a3b3b, 0x2f5d50, 0x4b4b4b, 0x6b5a46, 0x8a8f99, 0x3b3550, 0xb0a48c, 0x24324a];
     const SKINS = R.sky === 'space' ? [0x7ad06a, 0x6ac0d0, 0xb08ad0] : R.candles ? [0xd8d4cc] : [0xe2b48e];
     const HAIRS = [0x1f1a1c, 0x2b211c, 0x3a2a20, 0x161214, 0x4a3226];
     const GENR = GEN_ROOM && !R.candles && R.sky !== 'space' && !vd; // 사람이 치는 보통 시험장만 생성 모델로
     const put = (name, x, y, z, sx, sy, sz, ry) => { const m = modelInst(name); if (m) { m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry || 0; sc.add(m); } return m; };
     const desks = [], PXS = PXD && !R.candles && R.sky !== 'space'; // 사람 수험생만 그림으로 바꾼다
+    const SCB = WD && window.STU_CARVE && !R.candles && R.sky !== 'space' && !vd && !GENR && !PXS ? window.STU_CARVE.begin() : null; // 시안 ?stu3d=1: 목각 수험생·책상·의자 (stu-carve.js)
+    const FRONTZ = Math.max(...ROWS.filter(r => r < MY.z - 0.01), -99), MOLET = tier.mech.includes('mole'), BART = tier.id === 'bar';
     ROWS.forEach(z => COLS.forEach(x => {
       const mine = x === MY.x && z === MY.z;
       if (vd && !mine) return;
       const dz = z - 0.02, fy = R.floaty && !mine ? Math.sin(x * 3 + z * 2) * 0.06 : 0;
+      const F3 = x === MY.x && z === FRONTZ && (MOLET || BART), S3 = !SCB ? null : mine ? SCB.mine(x, dz) : SCB.seat(x, z, fy, F3 ? { kind: 'stu_man3', s: window.STU_CARVE.H, noStu: true, noChair: MOLET && !BART } : null);
       if (GENR) put('desk', x, fy, dz, 0.62, 0.741, 0.56, DESK_YAW); // 윗면이 시험지 바로 아래에 오게 높이를 맞춘다
-      else {
+      else if (WD && S3 && !S3.box) { /* 목각 책상은 stu-carve.js 가 한 번에 붙인다 (실사 ?stureal=1 은 box: 리얼 책상 그대로) */ }
+      else if (WD) { // 넓은 시험장 책상: 윗판(가장자리 띠) + 책 받침 + 네 다리 + 발 받침
+        const y = fy, EDGE = 0x3a3c42;
+        B.box(0.68, 0.03, 0.48, TOP, x, 0.725 + y, dz); B.box(0.69, 0.012, 0.49, EDGE, x, 0.704 + y, dz);
+        B.box(0.6, 0.012, 0.34, DMET, x, 0.6 + y, dz - 0.05); B.box(0.6, 0.1, 0.012, DMET, x, 0.65 + y, dz - 0.22); B.box(0.012, 0.1, 0.34, DMET, x - 0.3, 0.65 + y, dz - 0.05); B.box(0.012, 0.1, 0.34, DMET, x + 0.3, 0.65 + y, dz - 0.05);
+        for (const sx of [-0.31, 0.31]) for (const sz of [-0.2, 0.2]) B.box(0.028, 0.7, 0.028, METAL, x + sx, 0.35 + y, dz + sz);
+        for (const sx of [-0.31, 0.31]) { B.box(0.022, 0.022, 0.4, METAL, x + sx, 0.1 + y, dz); B.box(0.022, 0.03, 0.4, METAL, x + sx, 0.685 + y, dz); }
+        B.box(0.6, 0.022, 0.022, METAL, x, 0.1 + y, dz + 0.17);
+      } else {
         B.box(0.62, 0.04, 0.44, TOP, x, 0.72 + fy, dz); B.box(0.56, 0.08, 0.36, METAL, x, 0.64 + fy, dz);
         B.box(0.03, 0.62, 0.4, METAL, x - 0.28, 0.31 + fy, dz); B.box(0.03, 0.62, 0.4, METAL, x + 0.28, 0.31 + fy, dz);
       }
-      if (!(PXS || GENR) || mine) {
-        B.box(0.4, 0.03, 0.38, SEAT, x, 0.44, z + 0.42); B.box(0.4, 0.26, 0.03, SEAT, x, 0.72, z + 0.62);
-        B.box(0.03, 0.44, 0.36, METAL, x - 0.18, 0.22, z + 0.42); B.box(0.03, 0.44, 0.36, METAL, x + 0.18, 0.22, z + 0.42);
+      if ((!(PXS || GENR) || mine) && WD && !(S3 && !mine && !S3.box)) { // 넓은 시험장 의자: 나무 자리·등받이 + 쇠 다리 넷 + 등 기둥 둘
+        const cz = z + 0.45 + (mine && window.ME_CHAIR_BACK ? window.ME_CHAIR_BACK : 0);
+        B.box(0.42, 0.028, 0.4, SEAT, x, 0.45, cz); B.box(0.4, 0.2, 0.022, SEAT, x, 0.78, cz + 0.22, -0.1);
+        for (const sx of [-0.18, 0.18]) { for (const sz of [-0.17, 0.17]) B.box(0.024, 0.44, 0.024, METAL, x + sx, 0.22, cz + sz); B.box(0.024, 0.46, 0.024, METAL, x + sx, 0.66, cz + 0.2, -0.1); B.box(0.024, 0.024, 0.36, METAL, x + sx, 0.08, cz); }
+      } else if ((!(PXS || GENR) || mine) && !(S3 && !mine && !S3.box)) { // 목각 자리(?stu3d=1)는 목각 의자만 (예전엔 이 상자 의자의 등판이 목각 수험생 등을 뚫고 같이 보였다)
+        const cb = mine && window.ME_CHAIR_BACK ? window.ME_CHAIR_BACK : 0; // 시안 ?me3d=carve: 내 의자를 목각 주인공 엉덩이 자리로
+        B.box(0.4, 0.03, 0.38, SEAT, x, 0.44, z + 0.42 + cb); B.box(0.4, 0.26, 0.03, SEAT, x, 0.72, z + 0.62 + cb);
+        B.box(0.03, 0.44, 0.36, METAL, x - 0.18, 0.22, z + 0.42 + cb); B.box(0.03, 0.44, 0.36, METAL, x + 0.18, 0.22, z + 0.42 + cb);
       }
-      if (R.partitions) { B.box(0.02, 0.5, 0.5, 0xb8c0c8, x - 0.33, 0.98, dz); if (!(mine && (tier.mech.includes('mole') || tier.id === 'bar'))) B.box(0.62, 0.5, 0.02, 0xb8c0c8, x, 0.98, dz - 0.24); /* 앞자리에 암행 감독관이 있는 시험은 내 책상 앞 가림막이 없다 (가리면 안 보인다) */ if (!mine) { B.box(0.3, 0.2, 0.02, 0x1a1c22, x, 0.9, dz - 0.15); } }
+      if (R.partitions) { const py = S3 && !mine ? S3.top - 0.74 : 0, dz = S3 && !mine ? S3.deskZ : z - 0.02; B.box(0.02, 0.5, 0.5, 0xb8c0c8, x - 0.33, 0.98 + py, dz); if (!(mine && (tier.mech.includes('mole') || tier.id === 'bar'))) B.box(0.62, 0.5, 0.02, 0xb8c0c8, x, 0.98 + py, dz - 0.24); /* 앞자리에 암행 감독관이 있는 시험은 내 책상 앞 가림막이 없다 (가리면 안 보인다) */ if (!mine) { B.box(0.3, 0.2, 0.02, 0x1a1c22, x, 0.9 + py, dz - 0.15); } }
       if (PXS) plane(sc, 0.62, 0.44, PXDESK || (PXDESK = new THREE.MeshLambertMaterial({ map: pxTex(PXD.tex.desk, 1, 1) })), x, 0.7412 + fy, dz, -Math.PI / 2);
       if (mine) return;
       desks.push({ x, z });
+      if (S3) B.box(0.24, 0.004, 0.32, 0xf4f1e6, x - 0.04, S3.top + 0.008, S3.deskZ + 0.02, 0, 0.1); else
       B.box(0.24, 0.004, 0.32, R.candles ? 0xe8d8b0 : 0xf4f1e6, x - 0.04, 0.743 + fy, dz + 0.02, 0, 0.1);
       const cl = CLOTH[Math.floor(rnd() * CLOTH.length)], hr = HAIRS[Math.floor(rnd() * HAIRS.length)], lean = 0.18 + rnd() * 0.12, sk = SKINS[Math.floor(rnd() * SKINS.length)];
       const front = x === MY.x && z === Math.max(...ROWS.filter(r => r < MY.z - 0.01), -99), mole = m => { if (!front || !m || !(tier.mech.includes('mole') || tier.id === 'bar')) return; const eyes = pivot(sc, x, 1.02, z + 0.56); bx(eyes, 0.035, 0.025, 0.01, 0, -0.045, 0, 0, glowMat(0xff3048)); bx(eyes, 0.035, 0.025, 0.01, 0, 0.045, 0, 0, glowMat(0xff3048)); eyes.visible = false; MOLE = { obj: m, eyes, y0: m.position.y, ry0: m.rotation.y, sx: m.scale.x, sprite: !!m.isSprite || !!(m.material && m.material.map && !m.children.length), sc }; };
@@ -784,11 +961,15 @@ const WORLD = (() => {
         sc.add(sp); mole(sp); return;
       }
       if (front && tier.id === 'bar') { const st = makeHuman({ top: cl, sleeve: cl, leg: 0x2b2f3d, shirt: 0xe8e8e8, hairC: hr, skin: sk }); sc.add(st.root); EVS = { m: st, x, z: z + 0.42, sc, plan: null }; return; }
+      if (S3 && !F3) return; // 시안 ?stu3d=1: 목각 수험생은 stu-carve.js 가 앉혔다
       const moleSeat = front && tier.mech.includes('mole'), seat = moleSeat ? pivot(sc, x, 0, z) : null; // 앞자리 비밀 감독관의 의자는 따로 떼어 둔다 (들썩일 때 같이 흔들리게)
-      if (seat) { seat.userData.x0 = x; bx(seat, 0.34, 0.14, 0.36, 0x2b2f3d, 0, 0.52, 0.3); bx(seat, 0.12, 0.42, 0.12, 0x2b2f3d, -0.08, 0.22, 0.12); bx(seat, 0.12, 0.42, 0.12, 0x2b2f3d, 0.08, 0.22, 0.12); }
-      else { B.box(0.34, 0.14, 0.36, 0x2b2f3d, x, 0.52, z + 0.3);
+      if (seat && S3) { seat.userData.x0 = x; } // 목각: 의자를 이 판에 넣어 같이 흔들리게 (아래 STU_CARVE.mole)
+      else if (seat) { seat.userData.x0 = x; bx(seat, 0.34, 0.14, 0.36, 0x2b2f3d, 0, 0.52, 0.3); bx(seat, 0.12, 0.42, 0.12, 0x2b2f3d, -0.08, 0.22, 0.12); bx(seat, 0.12, 0.42, 0.12, 0x2b2f3d, 0.08, 0.22, 0.12); }
+      else if (!S3) { B.box(0.34, 0.14, 0.36, 0x2b2f3d, x, 0.52, z + 0.3);
       B.box(0.12, 0.42, 0.12, 0x2b2f3d, x - 0.08, 0.22, z + 0.12); B.box(0.12, 0.42, 0.12, 0x2b2f3d, x + 0.08, 0.22, z + 0.12); }
       if (front && (tier.mech.includes('mole') || tier.id === 'bar')) { // 앞자리 비밀 감독관(또는 변호사시험에서 끌려 나가는 수험생): 윗몸을 따로 만들어 움직일 수 있게 한다
+        if (S3) { const g = pivot(sc, x, 0, z + 0.4), m3 = window.STU_CARVE.mole(g, seat, fy), eyes = pivot(g, 0, m3.eyeY, m3.eyeZ); bx(eyes, 0.035, 0.022, 0.01, 0, -0.045, 0, 0, glowMat(0xff3048)); bx(eyes, 0.035, 0.022, 0.01, 0, 0.045, 0, 0, glowMat(0xff3048)); eyes.visible = false;
+          MOLE = { obj: g, eyes, y0: 0, ry0: 0, sx: 1, sprite: false, sc, seat, x0: g.position.x, z0: g.position.z }; return; } // 시안 ?stu3d=1: 목각 남학생 모습의 비밀 감독관
         const g = pivot(sc, x, 0, z + 0.4); bx(g, 0.36, 0.46, 0.2, cl, 0, 0.8, 0.04); bx(g, 0.09, 0.1, 0.3, cl, -0.17, 0.79, -0.2); bx(g, 0.09, 0.1, 0.3, cl, 0.17, 0.79, -0.2);
         bx(g, 0.19, 0.22, 0.2, sk, 0, 1.08, -0.05); bx(g, 0.2, 0.09, 0.21, hr, 0, 1.19, -0.04); bx(g, 0.2, 0.17, 0.06, hr, 0, 1.11, 0.06);
         bx(g, 0.16, 0.035, 0.012, 0x15161c, 0, 1.1, -0.156); bx(g, 0.07, 0.012, 0.012, 0x5a2a22, 0, 1.02, -0.156); // 선글라스 같은 검은 안경과 굳게 다문 입
@@ -801,7 +982,7 @@ const WORLD = (() => {
       else if (R.sky !== 'space') { B.box(0.2, 0.09, 0.21, hr, x, 1.19, z + 0.34, -lean * 0.6); B.box(0.2, 0.17, 0.06, hr, x, 1.11, z + 0.44, -lean * 0.6); if (rnd() < 0.3) B.box(0.1, 0.1, 0.08, hr, x, 1.12, z + 0.5); }
       else { B.box(0.02, 0.12, 0.02, 0x4a7a3a, x, 1.25, z + 0.33); }
     }));
-    sc.add(B.mesh());
+    sc.add(B.mesh()); if (BP !== BW) sc.add(BP.mesh()); if (BS) { const ms = BS.mesh(); ms.userData.noCast = true; sc.add(ms); } if (SCB) SCB.flush(sc);
     const D = myDesk(sc, MY, ti, tier.device);
     if (R.candles) { // 내 책상 촛불: 저승사자가 가까이 오면 흔들린다
       const g = pivot(sc, MY.x + 0.27, 0.744, MY.z - 0.2); bx(g, 0.035, 0.09, 0.035, 0xf4efe0, 0, 0.045, 0);
@@ -819,13 +1000,13 @@ const WORLD = (() => {
     const cam = new THREE.PerspectiveCamera(40, RW / RH, 0.03, 80); cam.rotation.order = 'YXZ';
     const eye = new THREE.Vector3(MY.x, 1.2, MY.z + 0.42); cam.position.copy(eye);
     Object.assign(EX, { scene: sc, tier: ti, paper: D.paper, paperTex: D.paperTex, paperSig: '', staff, ...dev, cam, eye, watch: D.watch, pen: D.pen, gadget: D.gadget, clock: clockKeep, clockSec: -1,
-      AL: MY.x - 0.9, AR: MY.x + 0.9, zFront: ROWS[0] - 0.75, zBack: ROWS[ROWS.length - 1] + 0.75, my: MY, desks, raise, candle, lamps: glowLamps, views: vd ? VIEWS_VOID : VIEWS_ROOM,
-      layout: 'room', floaty: !!R.floaty, glasses: null, X0, frontZ: ROWS[0], door: { x: X1 - 0.4, z: Z0 + 1.4 } });
+      AL: MY.x - AIS, AR: MY.x + AIS, zFront: ROWS[0] - (WD ? 0.9 : 0.75), zBack: ROWS[ROWS.length - 1] + (WD ? 0.9 : 0.75), my: MY, desks, raise, candle, lamps: glowLamps, views: vd ? VIEWS_VOID : VIEWS_ROOM,
+      layout: 'room', floaty: !!R.floaty, glasses: null, X0, X1, frontZ: ROWS[0], door: { x: X1 - 0.4, z: Z0 + 1.4 } });
   }
   function buildTable(ti, tier, R) { // 마주 앉는 방: 면접관·심사위원이 테이블 건너편에
     const S = SKY[R.sky], sc = new THREE.Scene(), B = batch();
     sc.background = new THREE.Color(S.fog); sc.fog = new THREE.Fog(S.fog, 4, 12);
-    lights(sc, S, R.sky);
+    lights(sc, S, R.sky, REAL ? { X0: -2.6, X1: 2.6, Z0: -2.4, Z1: 2.2, HY: 2.8 } : null);
     const warm = new THREE.PointLight(R.holo ? 0x6fe8d8 : 0xffd8a0, R.holo ? 1.6 : 2.4, 6, 1.5); warm.position.set(0, R.holo ? 1.5 : 2.4, R.holo ? -0.55 : -0.4); sc.add(warm); // 홀로그램 면접실: 빛은 면접관(홀로그램)에서 나온다
     const X1 = 2.6, X0 = -2.6, Z0 = -2.4, Z1 = 2.2, HY = 2.8;
     const ft = floorTex(R.floor); ft.repeat.set(4, 4);
@@ -946,7 +1127,14 @@ const WORLD = (() => {
       return { x: -1.8, z: EX.frontZ - 1.55, yaw: toMe(-1.8), moving: false, headPitch: pitch, seated: true };
     }
     let x = s.side === 'L' ? EX.AL : EX.AR, z = zOf(s.u), yaw, moving = s.phase === 'walk', headPitch = 0;
-    if (s.phase === 'cross') { // 앞이나 뒤 끝으로 가서 반대편 통로로 건너간다
+    if (s.phase === 'cross' && WIDE) { // 넓은 방 시안(12-02 4차): 책상 줄을 다 지난 끝(맨 뒤·맨 앞 줄 너머)에서 건너고, 새 통로로 조금 들어와 선다 — 수험생·책상을 뚫지 않게
+      const k = clamp(s.t / s.dur, 0, 1), fromX = s.from === 'L' ? EX.AL : EX.AR, toX = s.from === 'L' ? EX.AR : EX.AL, back = s.crossEnd === 'back';
+      const z0 = zOf(s.u), zE = zOf(back ? 0 : 1), z2 = zOf(back ? 0.06 : 0.94), d1 = Math.abs(zE - z0), d2 = Math.abs(toX - fromX), d3 = Math.abs(z2 - zE), d = k * (d1 + d2 + d3);
+      if (d < d1) { x = fromX; z = z0 + Math.sign(zE - z0) * d; yaw = zE < z0 ? Math.PI : 0; }
+      else if (d < d1 + d2) { x = fromX + Math.sign(toX - fromX) * (d - d1); z = zE; yaw = toX > fromX ? Math.PI / 2 : -Math.PI / 2; }
+      else { x = toX; z = zE + Math.sign(z2 - zE) * (d - d1 - d2); yaw = z2 < zE ? Math.PI : 0; }
+      moving = true;
+    } else if (s.phase === 'cross') { // 앞이나 뒤 끝으로 가서 반대편 통로로 건너간다
       const k = clamp(s.t / s.dur, 0, 1), fromX = s.from === 'L' ? EX.AL : EX.AR, toX = s.from === 'L' ? EX.AR : EX.AL;
       const endZ = zOf(s.crossEnd === 'back' ? 0.06 : 0.94), z0 = zOf(s.u), sp = clamp(s.crossSplit == null ? 0.35 : s.crossSplit, 0.05, 0.95);
       z = lerp(z0, endZ, clamp(k / sp, 0, 1)); x = lerp(fromX, toX, clamp((k - sp) / (1 - sp), 0, 1));
@@ -961,7 +1149,13 @@ const WORLD = (() => {
       return { x: EX.my.x - 0.39, y: -1.1 + up * 0.28, z: EX.my.z + 0.04, yaw: 0.75, moving: false, headPitch: -0.7, hiddenNow: s.peek.stage !== 'stare' };
     } else if (s.phase === 'check' && s.check) { // 내 책상 앞으로 와서 수험표·계산기를 본다
       const ax = s.side === 'L' ? EX.AL : EX.AR, az = zOf(s.check.u0), tx = EX.my.x + (s.side === 'L' ? -0.3 : 0.3), tz = EX.my.z - 0.62, k = ease(clamp(s.check.k, 0, 1));
-      x = lerp(ax, tx, k); z = lerp(az, tz, k); yaw = Math.atan2(EX.eye.x - x, EX.eye.z - z); moving = s.check.stage !== 'at'; headPitch = s.check.stage === 'at' ? 0.5 : 0;
+      if (WIDE) { // 넓은 방 시안: 통로를 따라 내 앞줄 사이까지 간 뒤 옆으로 들어온다 (대각선으로 남의 책상을 뚫지 않게). 갈 땐 가는 쪽, 돌아갈 땐 돌아가는 쪽을 본다
+        const d1 = Math.abs(tz - az), d2 = Math.abs(tx - ax), d = k * (d1 + d2), ret = s.check.stage === 'back';
+        if (d < d1) { x = ax; z = az + Math.sign(tz - az) * d; yaw = (tz < az) !== ret ? Math.PI : 0; }
+        else { x = ax + Math.sign(tx - ax) * (d - d1); z = tz; yaw = (tx > ax) !== ret ? Math.PI / 2 : -Math.PI / 2; }
+        moving = s.check.stage !== 'at'; if (!moving) yaw = Math.atan2(EX.eye.x - x, EX.eye.z - z); headPitch = s.check.stage === 'at' ? 0.5 : 0;
+      } else {
+      x = lerp(ax, tx, k); z = lerp(az, tz, k); yaw = Math.atan2(EX.eye.x - x, EX.eye.z - z); moving = s.check.stage !== 'at'; headPitch = s.check.stage === 'at' ? 0.5 : 0; }
     } else yaw = Math.atan2(EX.eye.x - x, EX.eye.z - z);
     return { x, z, yaw, moving, headPitch };
   }
@@ -1057,7 +1251,7 @@ const WORLD = (() => {
       if (m.robot) empArm(m, s, E, now, p); // [변호사시험 3교시] AI 감독관의 EMP 총
       if (frisk) { const W2 = EX.gadget.wand, mt = E.intro.t; if (W2.parent !== m.arms[1]) { m.arms[1].add(W2); W2.position.set(0, -1.02, 0.1); W2.rotation.set(Math.PI / 2, 0, 0); W2.scale.setScalar(0.9); }
         m.arms[1].rotation.set(-1.17 + Math.sin(mt * 4.2) * 0.05, 0, 0); m.arms[0].rotation.set(0, 0, 0); W2.visible = true; }
-      if (window.PROCTOR_GEN && window.PROCTOR_GEN.pose(m, { p, s, now, scene: EX.scene, snap: SNAP, frisk, hold })) { /* 시험판(?proctor=gen): proctor-gen.js가 생성 모델을 세웠다 */ } else
+      if (window.PROCTOR_GEN && window.PROCTOR_GEN.pose(m, { p, s, now, scene: EX.scene, snap: REAL ? null : SNAP, frisk, hold, real: REAL })) { /* 시험판(?proctor=gen): proctor-gen.js가 생성 모델을 세웠다 */ } else
       if (GEN_ROOM && !m.robot && m.type !== 'omega') { // 상자 몸 대신 걷는 동작이 들어간 생성 모델
         if (!m.gen) { m.gen = animMesh('proctorWalk'); if (m.gen) { m.gen.scale.setScalar(1.76); EX.scene.add(m.gen); } }
         if (m.gen) { const shown = m.root.visible; m.root.visible = false; m.gen.visible = shown;
@@ -1108,7 +1302,7 @@ const WORLD = (() => {
       const c = EX.cctv, on = E.cctv && E.cctv.on, jammed = E.gear.cctvjam >= 3;
       c.body.rotation.y = c.base + (E.cctv ? E.cctv.a : 0) * 0.9;
       c.led.color.setHex(on && !jammed ? (Math.floor(now * 4) % 2 ? 0xff3048 : 0xff9a9a) : 0x6b2a2a);
-      c.cone.visible = predict; c.cone.material.color.setHex(on && !jammed ? 0xff3040 : 0xff8080); c.cone.material.opacity = on && !jammed ? 0.16 : 0.05; c.cone.scale.set(6, 6, 7);
+      c.cone.visible = predict && !NOCONE; c.cone.material.color.setHex(on && !jammed ? 0xff3040 : 0xff8080); c.cone.material.opacity = on && !jammed ? 0.16 : 0.05; c.cone.scale.set(6, 6, 7);
     }
     if (EX.pulse && E.pulse) {
       const p = EX.pulse, warn = E.pulse.warn > 0 && Math.floor(now * 8) % 2 === 0;
@@ -1164,6 +1358,8 @@ const WORLD = (() => {
     }
     if (window.HAZ3D) HAZ3D(E, now, bossApi()); // 외계 시험의 방해 요소를 시험장에 그린다 (haz3d.js)
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
+    if (NOCONE) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false;
+    if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)
     draw(EX.scene, cam, now);
   }
   let BAPI = null;

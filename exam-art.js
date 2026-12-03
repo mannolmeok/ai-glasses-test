@@ -472,6 +472,7 @@ function choiceConf(q) { // 보기 네 개의 확신도 (고른 보기는 q.conf
   const rest = 100 - q.conf, w = [0, 1, 2, 3].map(i => i === q.aiPick ? 0 : (q.elim.includes(i) ? 1 : 3) + ((i * 7 + q.aiPick * 3) % 3)), sum = w.reduce((a, b) => a + b, 0) || 1;
   const out = w.map(v => Math.floor(rest * v / sum)); out[q.aiPick] = q.conf; return out;
 }
+const BARE = /^[12]$/.test(new URLSearchParams(location.search).get('bare') || '') ? new URLSearchParams(location.search).get('bare') : ''; // 시안(12-03): 안경을 사기 전(맨눈: 필통 폰·지우개 액정)에는 안경 화면에 뜨던 것을 띄우지 않는다. 1 후방 창·낌새 경고 빛(노랑·빨강) 끔 / 2 의심 오를 때 붉어지는 가장자리까지 끔. 장비 효과(낌새 시간 늘리기)는 그대로
 const MOLE2 = !!new URLSearchParams(location.search).get('mole2'); // 시안: 앞자리 비밀 감독관 새 연출 — 글씨 없이 의자째 떨다 돌아보고, 예측 HUD는 텔레그램 조력자의 '앞자리 감지 업데이트'를 사야 뜬다
 const BRAIN_FRAME = new URLSearchParams(location.search).get('brainframe') || ''; // 시안: 뉴럴링크의 둥근 테 = 뇌가 시야에 덧씌우는 '신경막'. 그 막이 남은 시간만큼 빛나고, 오른쪽 위 마디에서 시간·문제를 읽는다 (1 숫자 · 2 시냅스 고리)
 let BRAIN_EDGE = null;
@@ -1049,7 +1050,7 @@ function drawExamHud(k, L, E, now, H) {
   const q = E.qs[Math.min(E.qi, E.qs.length - 1)];
   const ST0 = hudStage(E), away = E.intro && E.intro.kind === 'water' && E.intro.t > 1.0 && E.intro.t < 3.9, deadHud = !!E.dead && ['used', 'proto', 'mil', 'contact', 'brain'].includes(ST0); // 안경을 뺏긴 동안은 맨눈
   const ST = away ? 'none' : ST0, INK = HUD_INK[ST] || H.c;
-  if (ST === 'used' || ST === 'mil' || ST === 'proto') { k.b.globalAlpha = ST === 'used' ? 0.1 : ST === 'mil' ? 0.07 : 0.03; for (let y = 1; y < L.H; y += 3) R(0, y, L.W, 1, INK); k.b.globalAlpha = 1; } // 렌즈 스캔라인: 싼 안경일수록 짙다
+  if ((ST === 'used' || ST === 'mil' || ST === 'proto') && !(window.HUDTONE && HUDTONE.on)) { k.b.globalAlpha = ST === 'used' ? 0.1 : ST === 'mil' ? 0.07 : 0.03; for (let y = 1; y < L.H; y += 3) R(0, y, L.W, 1, INK); k.b.globalAlpha = 1; } // 렌즈 스캔라인: 싼 안경일수록 짙다
   if (E.pulse && (E.pulse.warn > 0 || E.pulse.active > 0) && E.pulseCut > 0) { // 탐지 전파·드론: 렌즈에 잡음
     const strong = E.pulse.active > 0, n = strong ? 26 : 9;
     for (let i = 0; i < n; i++) {
@@ -1061,7 +1062,8 @@ function drawExamHud(k, L, E, now, H) {
   }
   drawLabFx(k, L, E, now, live);
   const pl = (E.omegaDown || 0) >= 2 ? 0 : E.gear.predict; // 시선 예측 (Ω는 중반부터 이것도 끈다): 그쪽 렌즈 가장자리가 경고 (3단계부터 쳐다볼 때도 빨갛게)
-  if (pl >= 3 && live && E.layout === 'room' && ST0 !== 'contact') { // 후방 카메라: 등 뒤 감독관을 위쪽 작은 화면에 (콘택트렌즈는 위 호의 마디로 따로 그린다)
+  const bareEye = BARE && (ST0 === 'case' || ST0 === 'eraser');
+  if (pl >= 3 && live && E.layout === 'room' && ST0 !== 'contact' && !bareEye && !(window.HUDX && HUDX.on(E, ST0))) { // 후방 카메라: 등 뒤 감독관을 위쪽 작은 화면에 (콘택트렌즈는 위 호의 마디로 따로 그린다)
     const back = E.staff.filter(s => !s.fixed && !s.out && !(s.blink > 0) && s.phase !== 'help' && s.u < 0.37), bx = L.W / 2 - 46, by = ST0 === 'mil' ? 36 : ST0 === 'brain' ? 58 : ST0 === 'contact' ? 11 : 8;
     if (ST0 === 'brain') { const w0 = back.find(x => x.phase === 'watch') || back.find(x => x.phase === 'tell') || back[0]; if (w0) k.SUB(w0.phase === 'watch' ? `등 뒤 ${w0.side === 'L' ? '왼쪽' : '오른쪽'}에서 보고 있다는 느낌` : `등 뒤 ${w0.side === 'L' ? '왼쪽' : '오른쪽'}에 인기척`, 22, 20, 10, w0.phase === 'watch' ? '#ff9a9a' : w0.phase === 'tell' ? '#ffcf5a' : '#f0ece2', 'left'); } else {
     if (ST0 === 'contact') hudDraw(k, c => { rrect(c, bx, by, 92, 18, 9); c.fillStyle = 'rgba(8,10,14,0.92)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.5; c.stroke(); }); // 콘택트렌즈: 위 호의 한가운데에 얹힌 둥근 마디처럼
@@ -1073,7 +1075,7 @@ function drawExamHud(k, L, E, now, H) {
     if (o > 0) { const beat = 0.8 + 0.2 * Math.sin(now * 12.6), reach = L.W * (0.16 + 0.26 * o) * beat, x0 = sd === 'L' ? 0 : L.W;
       hudDraw(k, c => { const g = c.createLinearGradient(x0, 0, sd === 'L' ? reach : L.W - reach, 0); g.addColorStop(0, `rgba(150,8,30,${(0.35 + 0.5 * o) * beat})`); g.addColorStop(0.55, `rgba(150,8,30,${0.22 * o})`); g.addColorStop(1, 'rgba(150,8,30,0)'); c.fillStyle = g; c.fillRect(sd === 'L' ? 0 : L.W - reach, 0, reach, L.H); });
       k.b.globalAlpha = 0.3 + 0.7 * o; k.b.drawImage(lensGlow(sd, '#ff3a52'), 0, 0); k.b.globalAlpha = 1; } }
-  if (pl > 0 && live && E.layout === 'room') {
+  if (pl > 0 && live && E.layout === 'room' && !bareEye) {
     for (const sd of ['L', 'R']) {
       const st = E.staff.filter(s => s.side === sd && s.phase !== 'cross' && !s.out && !(s.blink > 0) && !s.fixed);
       if (pl >= 3 && st.some(s => s.phase === 'watch')) { k.b.globalAlpha = 0.75; k.b.drawImage(lensGlow(sd, C.bad), 0, 0); }
@@ -1084,7 +1086,7 @@ function drawExamHud(k, L, E, now, H) {
     if (fx.some(s => s.phase === 'tell')) { k.b.globalAlpha = Math.floor(now * 6) % 2 ? 0.8 : 0.4; k.b.drawImage(lensGlow('T', C.warn), 0, 0); k.b.globalAlpha = 1; }
   }
   const sv = E.T.mech.includes('eyeline') ? Math.max(0, (0.75 - (E.eye == null ? 1 : E.eye)) / 0.75) : E.sus; // [AI 대면 면접] 시선 게이지가 차면 렌즈 둘레가 붉어진다
-  if (sv > 0.02 || E.rising) { // 의심도: 렌즈 둘레가 붉어지고, 보는 중에 스캔하면 깜빡인다
+  if ((sv > 0.02 || E.rising) && !(bareEye && BARE === '2')) { // 의심도: 렌즈 둘레가 붉어지고, 보는 중에 스캔하면 깜빡인다
     const base = Math.min(0.85, 0.12 + sv * 0.9), a = E.rising ? Math.min(1, base + 0.35 + 0.3 * Math.sin(now * 16)) : base;
     k.b.globalAlpha = Math.max(0, a); k.b.drawImage(lensGlow('A', C.bad), 0, 0); k.b.globalAlpha = 1;
   }
@@ -1100,7 +1102,7 @@ function drawExamHud(k, L, E, now, H) {
     k.b.globalAlpha = 1;
     if (E.ai && Math.floor(now * 3) % 2) T('ERR: 응답자 확인 불가', L.W / 2 + Math.round(Math.sin(now * 40) * 3), 52, 11, '#ff3a8a', 'center', 800);
   }
-  if (E.ar && ST !== 'brain' && ST !== 'mil' && E.layout !== 'table' && live && (onPaper || E.layout !== 'room') && E.scan > 0 && !E.ai && !E.fb) { // 스캔 진행 막대 (1/3, 2/3 눈금)
+  if (E.ar && ST !== 'brain' && ST !== 'mil' && E.layout !== 'table' && !(window.HUDX && HUDX.on(E, ST)) && live && (onPaper || E.layout !== 'room') && E.scan > 0 && !E.ai && !E.fb) { // 스캔 진행 막대 (1/3, 2/3 눈금)
     const thin = ST === 'proto' || ST === 'contact', bw = thin ? 160 : 240, bx = L.W / 2 - bw / 2, by = 76, bh = thin ? 2 : 3;
     k.b.globalAlpha = 0.45; R(bx - 1, by - 1, bw + 2, bh + 2, '#0a0c0e'); k.b.globalAlpha = 1; R(bx, by, Math.round(bw * E.scan), bh, INK);
     for (const f of [1 / 3, 2 / 3]) R(bx + Math.round(bw * f) - 1, by - 2, 1, bh + 4, '#f4f1e8');
@@ -1132,7 +1134,7 @@ function drawExamHud(k, L, E, now, H) {
   if (live && E.staff.some(s => s.phase === 'peek' && s.peek.stage === 'sneak') && E.gear.predict >= 2) { k.b.globalAlpha = Math.floor(now * 8) % 2 ? 0.9 : 0.4; TO('발소리가 사라졌다…', L.W / 2, 96, 12, C.warn); k.b.globalAlpha = 1; }
   if (live && E.mole && E.mole.phase === 'tell' && !MOLE2) { k.b.globalAlpha = Math.floor(now * 8) % 2 ? 0.9 : 0.4; TO('앞자리 의자가 들썩인다…', L.W / 2, 96, 12, C.warn); k.b.globalAlpha = 1; } // 비밀 감독관이 돌아보기 직전
   if (live && E.mole && MOLE2 && tgHas('molekit')) drawMoleFx(k, L, E, now); // 시안: 떨기 시작하면 앞자리 의자 위에 분석 창이 뜬다
-  else if (live && E.mole && !MOLE2 && E.gear.predict >= 4 && WORLD.moleRect) { const r0 = WORLD.moleRect(), r = r0 && r0.h > 30 && r0.y + r0.h > 20 && r0.y < L.H - 20 ? r0 : null, m = E.mole; // 감독관 동선 AI: 들썩인 뒤 언제 돌아볼지를 센다. 앞을 볼 때는 앞자리 사람에게 붙고, 시험지를 볼 때는 화면 위쪽에 붙는다
+  else if (live && E.mole && !MOLE2 && E.gear.predict >= 4 && WORLD.moleRect && !(window.HUDX && HUDX.on(E, hudStage(E)))) { const r0 = WORLD.moleRect(), r = r0 && r0.h > 30 && r0.y + r0.h > 20 && r0.y < L.H - 20 ? r0 : null, m = E.mole; // 감독관 동선 AI: 들썩인 뒤 언제 돌아볼지를 센다. 앞을 볼 때는 앞자리 사람에게 붙고, 시험지를 볼 때는 화면 위쪽에 붙는다
     const col = m.phase === 'look' ? '#ff5a5a' : m.phase === 'tell' ? '#ffcf5a' : '#7fe9ff', txt = m.phase === 'look' ? '주시 중' : m.phase === 'tell' ? `돌아봄까지 ${Math.max(0, m.t).toFixed(1)}초` : '움직임 없음', f = m.phase === 'tell' ? clamp(1 - m.t / (m.tell || 2), 0, 1) : m.phase === 'look' ? 1 : 0;
     if (r) { const lx = Math.max(8, r.x - 120), ly = r.y + 4, q0 = 9;
       hudDraw(k, c => { c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); for (const [cx, cy, dx, dy] of [[r.x, r.y, 1, 1], [r.x + r.w, r.y, -1, 1], [r.x, r.y + r.h, 1, -1], [r.x + r.w, r.y + r.h, -1, -1]]) { c.moveTo(cx + dx * q0, cy); c.lineTo(cx, cy); c.lineTo(cx, cy + dy * q0); } c.stroke();

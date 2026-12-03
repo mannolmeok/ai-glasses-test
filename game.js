@@ -191,8 +191,8 @@ const NETOLD = { rows: null, total: 0, at: 0, busy: false, err: false }; // 지�
 function netLoadOld() { const t = Date.now() / 1000; if (!netOn() || NETOLD.busy || (NETOLD.rows && t - NETOLD.at < NET_TTL)) return; NETOLD.busy = true;
   netRpc('top_records_s', { p_limit: 100, p_season: 1 }).then(d => { NETOLD.rows = (d.rows || []).filter(x => x && x.t > 0).map(x => ({ name: [...String(x.name || '익명')].slice(0, 8).join(''), t: Number(x.t) })); NETOLD.total = Math.max(Number(d.total) || 0, NETOLD.rows.length); NETOLD.at = t; NETOLD.err = false; }).catch(() => { NETOLD.err = true; NETOLD.at = t - NET_TTL + 60; if (!NETOLD.rows) NETOLD.rows = []; }).finally(() => { NETOLD.busy = false; }); }
 function netOn() { const o = CONFIG.online; return !!(o && o.url && o.key); }
-const TESTSITE = /\/ai-glasses-test(\/|$)/.test(location.pathname); // 테스트용 사이트: 석차표는 보기만 하고, 기록·응시자 수·응시 횟수는 서버에 보내지 않는다
-function netRpc(fn, body) { const o = CONFIG.online; if (TESTSITE && fn !== 'top_records_s' && fn !== 'rank_of_s') return Promise.resolve(fn === 'submit_record' ? { rank: 0, name: body.p_name } : fn === 'count_runs' ? body.p_n : 1); return fetch(`${o.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${o.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => { if (!r.ok) return r.json().catch(() => ({})).then(j => { const e = new Error('net ' + r.status); e.bad = r.status === 400 && /^bad /.test(String(j && j.message || '')); throw e; }); return r.json(); }); } /* bad: 서버가 기록 자체를 거절함(다시 내도 소용없음) */
+const TESTSITE = !!window.TESTSITE_FORCE || /\/ai-glasses-test(\/|$)/.test(location.pathname); // 테스트용 사이트: 석차표는 보기만 하고, 기록·응시자 수·응시 횟수는 서버에 보내지 않는다
+function netRpc(fn, body) { const o = CONFIG.online; if ((TESTSITE || !/(^|\.)aiglass\.lol$/.test(location.hostname)) && fn !== 'top_records_s' && fn !== 'rank_of_s') return Promise.resolve(fn === 'submit_record' ? { rank: 0, name: body.p_name } : fn === 'count_runs' ? body.p_n : 1); return fetch(`${o.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${o.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => { if (!r.ok) return r.json().catch(() => ({})).then(j => { const e = new Error('net ' + r.status); e.bad = r.status === 400 && /^bad /.test(String(j && j.message || '')); throw e; }); return r.json(); }); } /* bad: 서버가 기록 자체를 거절함(다시 내도 소용없음) */
 function netCache() { if (NET.rows || !netOn()) return; try { const c = JSON.parse(localStorage.getItem(NET_KEY) || 'null'); if (c && Array.isArray(c.rows)) { NET.rows = c.rows; NET.total = c.total || c.rows.length; NET.plays = c.plays || 0; NET.runs = c.runs || 0; NET.at = c.at || 0; NET.n = c.n || c.rows.length; } } catch (_) { } }
 function netLoad(n, force) { // n등까지 받는다. 이미 그만큼 받았고 10분이 안 지났으면 받지 않는다
   netCache(); const t = Date.now() / 1000; if (!netOn() || NET.busy || (!force && NET.rows && NET.n >= n && t - NET.at < NET_TTL)) return; NET.busy = true;
@@ -569,7 +569,9 @@ function newStaff(d, i, T, extra) {
   if (s.type === 'webcam') s.dur = between(tune.webcam_off_min, tune.webcam_off_max);
   return s;
 }
-function makeStaff(T, ti) { const a = T.staff.map((d, i) => newStaff(d, i, T)); if (ti === 0) a[0].dur += 1.5; return a; }
+function makeStaff(T, ti) { const a = T.staff.map((d, i) => newStaff(d, i, T)); if (ti === 0) a[0].dur += 1.5;
+  if (new URLSearchParams(location.search).get('room') === 'wide') for (const side of ['L', 'R']) { const g = a.filter(s => s.side === side && !s.fixed); g.forEach((s, k) => { if (g.length > 1) s.u = 0.15 + 0.7 * k / (g.length - 1); }); } // 넓은 방 시안: 같은 통로 감독관은 띄워서 시작
+  return a; }
 function flash(text, col) { if (E) E.flash = { text, t: 0, col }; }
 function say(text, col) { if (E) E.say = { text, t: 0, col }; } // 화면 아래 자막으로 뜨는 사건 알림 (재난문자·교시 강화·면접 점수 등)
 function assignAI(qs, firstEver) { // AI의 판단: 맞으면 정답, 틀리면 오답 하나. 스캔 중에 지우는 두 보기는 언제나 오답
@@ -690,6 +692,10 @@ function stepFixed(s, T, dt) { // 앞에 앉은 면접관·심사위원·염라�
   else if (s.phase === 'tell') { if (r < T.feint) setPhase(s, 'stand', procDur(T.stand) * 0.6); else setPhase(s, 'watch', T.watch); }
   else { setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; }
 }
+// 시안(12-02 4차, ?room=wide 넓은 방에서만): 감독관끼리 같은 통로에서 겹치지 않게. 사람이 있는 통로로는 건너가지 않고, 같은 통로에서 앞사람과 가까워지면 돌아선다
+const WIDE_PATHS = new URLSearchParams(location.search).get('room') === 'wide';
+const aisleMates = s => E.staff.filter(o => o !== s && !o.fixed && !o.out && !o.bossCtl && o.blink <= 0);
+const aisleBusy = (s, side) => aisleMates(s).some(o => o.side === side || (o.phase === 'cross' && o.from && o.from !== side));
 function stepStaff(s, T, dt) {
   if (E.evict && E.evict.arrive && E.evict.t < E.evict.arrive[E.staff.indexOf(s)]) return; // 앞자리를 데리고 나갔다가 걸어 들어오는 중: 자리에 닿을 때까지는 아무것도 보지 않는다
   if (s.blink > 0) { s.blink -= dt; return; }
@@ -741,6 +747,7 @@ function stepStaff(s, T, dt) {
     if (s.phase === 'walk') {
       s.u += s.dir * T.speed * tune.proctor_speed * dt;
       if (s.u < 0.06) { s.u = 0.06; s.dir = 1; } else if (s.u > 0.94) { s.u = 0.94; s.dir = -1; }
+      if (WIDE_PATHS) for (const o of aisleMates(s)) if (o.side === s.side && o.phase !== 'cross' && Math.sign(o.u - s.u) === s.dir && Math.abs(o.u - s.u) < 0.16) { s.dir = -s.dir; break; }
     }
     if (s.stepT >= tune.footstep_gap) { s.stepT = 0; footstep(s); }
   }
@@ -750,12 +757,12 @@ function stepStaff(s, T, dt) {
   if (s.phase === 'stand') {
     if (pre != null ? pre : r < 0.38) setPhase(s, 'tell', tell);
     else if (warp) teleport(s, T);
-    else if (r < 0.38 + 0.62 * T.cross) { // 가까운 끝(앞·뒤)까지 걸어가서 반대편 통로로 건너간다
+    else if (r < 0.38 + 0.62 * T.cross && !(WIDE_PATHS && aisleBusy(s, s.side === 'L' ? 'R' : 'L'))) { // 가까운 끝(앞·뒤)까지 걸어가서 반대편 통로로 건너간다
       s.from = s.side; s.crossEnd = s.u > 0.42 ? 'front' : 'back';
       const along = Math.abs((s.crossEnd === 'front' ? 0.94 : 0.06) - s.u), across = 0.22;
       s.crossSplit = along / (along + across); setPhase(s, 'cross', (along + across) / Math.max(0.05, T.speed * tune.proctor_speed));
     }
-    else { setPhase(s, 'walk', procDur(T.walk)); if (rng() < 0.5) s.dir *= -1; }
+    else { setPhase(s, 'walk', procDur(T.walk)); if (rng() < 0.5) s.dir *= -1; if (WIDE_PATHS && aisleMates(s).some(o => o.side === s.side && Math.sign(o.u - s.u) === s.dir && Math.abs(o.u - s.u) < 0.22)) s.dir = -s.dir; }
   } else if (s.phase === 'walk') {
     if (pre != null ? pre : r < 0.5) setPhase(s, 'tell', tell);
     else { setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; }
@@ -1855,7 +1862,7 @@ window.game = {
 
 reset();
 G = (params.get('fresh') === '1' || params.get('scene')) ? newGame() : (load() || newGame());
-const CAN_JUMP = /\/ai-glasses-test(\/|$)/.test(location.pathname) || location.protocol === 'file:'; // 단계 건너뛰기는 테스트 사이트에서만
+const CAN_JUMP = !!window.TESTSITE_FORCE || /\/ai-glasses-test(\/|$)/.test(location.pathname) || location.protocol === 'file:'; // 단계 건너뛰기는 테스트 사이트에서만
 function jumpTo(J, lean) { // J번 시험 바로 앞까지 깬 상태로 만든다. 그때까지 나온 장비·모델·조력자 물건을 다 가진 채로, 돈은 그 시험 응시료의 세 배
   if (!CAN_JUMP || !(J >= 1 && J <= TIERS.length)) return; backupSave(); const n = J - 1, opts = G && G.opts; G = newGame(); if (opts) G.opts = opts;
   G.cleared = TIERS.map((_, i) => i < n); G.unlocked = J; if (n > 0) { G.flags.cam = true; G.flags.sold = true; G.hints = Object.assign(G.hints || {}, { scan: true, look: true }); }
