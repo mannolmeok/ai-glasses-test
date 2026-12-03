@@ -164,7 +164,7 @@ BOSS.ibank = (() => {
       if (g.ph === 'watch') { P.heldBad += dt; if (P.heldBad > 0.16) { P.heldBad = -0.7; P.win = { who: t }; expose(); P.win = null; if (E.caught) return; } } // 보는 사람의 서류를 훔쳐봤다
       else { P.heldBad = Math.min(0, P.heldBad + dt); if (Q.prog[t] < 1) { const b4 = Q.prog[t]; Q.prog[t] = Math.min(1, Q.prog[t] + dt / tune.ib2_scan); if (Math.floor(Q.prog[t] * 4) > Math.floor(b4 * 4)) sfx.scan(); if (Q.prog[t] >= 1) { S.read(); P.fx.push({ k: 'got', who: t, t: 0 }); } } } }
     else P.heldBad = Math.min(0, P.heldBad + dt);
-    for (let i = 0; i < 3; i++) if (i !== t && Q.prog[i] < 1 && Q.prog[i] > 0) Q.prog[i] = Math.max(0, Q.prog[i] - dt * 2.2); /* 손을 떼면 읽던 것이 금방 날아간다: 한 번에 끝까지 */
+    for (let i = 0; i < 3; i++) if (i !== t && Q.prog[i] < 1 && Q.prog[i] > 0) Q.prog[i] = Math.max(0, Q.prog[i] - dt * tune.ib2_fade); /* 손을 떼면 읽던 것이 천천히 줄어든다: 상대가 봐서 끊겨도 이어 읽을 수 있다 (12-03, 예전엔 0.45초 만에 날아감) */
     if (Q.prog.every(v => v >= 1)) { P.done++; P.said = { text: Q.fr.join(' · ') + '입니다.', t: 0 }; S.sent(); P.gapT = 1.1; }
     else if (P.qt >= Q.life) { P.lost++; P.said = { text: '"…확인해 보겠습니다."', t: 0, bad: true }; S.lapse(); B.flash = 0.3; P.gapT = 1.1; }
   }
