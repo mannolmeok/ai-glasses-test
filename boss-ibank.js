@@ -2,7 +2,7 @@
 // Question: 감독관 눈치를 보며 AI 안경으로 스캔하는 긴장감이, 장비와 시험이 함께 커지는 성장과 맞물려 엔딩까지 재밌나?
 // Date: 2026-11-23
 // 해외 마지막 시험(월가 투자은행 최종 면접)의 3페이즈 보스전. 렌즈 화면·규칙·3D 연출을 이 파일이 맡는다.
-//   1페이즈 프롬프터 속사: 면접관이 고개를 숙인 틈에 길게 눌러 답변 한 문장(블록 8~12개)을 스캔해 채우고(못 읽은 건 ?), 나를 볼 때 와다다 말한다(?는 셋 중 찍기). 보는 중에 스캔을 쥐고 있으면 들킨다
+//   1페이즈 프롬프터 속사: 면접관이 고개를 숙인 틈에 길게 눌러 답변 한 문장(블록 8~12개)을 스캔해 채우고(못 읽은 건 ?), 잠깐 숨을 고른 뒤(쉬는 텀) 나를 볼 때 와다다 말한다(?는 셋 중 찍기). 말하는 중에 스캔을 쥐고 있으면 들킨다
 //   전환: 전무가 일어나 "숫자로 얘기해 보죠." → 조명이 죽고 벽이 시세판으로 켜지며 카메라가 옆으로 빠진다
 //   2페이즈 서류 훔쳐보기: 전무가 숫자를 묻고, 답 조각은 세 면접관 앞 서류에 하나씩. 지금 나를 안 보는 사람의 서류를 골라 길게 스캔해 셋을 모은다. 보는 사람을 스캔하면 들킨다
 //   전환: 음악이 끊기고 내가 일어나 발표 화면 앞에 선다 → 카메라가 면접관들 등 뒤로 돈다
@@ -69,7 +69,7 @@ BOSS.ibank = (() => {
   // ---- 1페이즈: 프롬프터 속사 ----
   // 틈(면접관이 고개를 숙임): 길게 눌러 스캔 → 안경이 답변 블록을 왼쪽부터 하나씩 읽어 낸다. 시간 안에 못 읽은 블록은 ?로 남는다.
   // 본다(면접관이 나를 봄): 그 문장을 와다다 말한다(블록마다 왼쪽·가운데·오른쪽). ?는 셋 중 하나를 찍어야 한다. 시간 안에 못 말한 블록은 말이 끊긴 것.
-  // 보는 동안 스캔을 누르고 있으면 들킨다. gz.ph: idle(틈·스캔) → tell(고개 드는 중) → watch(말하기)
+  // 보는 동안 스캔을 누르고 있으면 들킨다. gz.ph: idle(틈·스캔) → tell(고개 드는 중) → ready(쉬는 텀: 스캔은 멈추고, 손을 떼고 숨을 고른다. 아직 안 들킨다) → watch(말하기)
   const TELL1 = 0.45, LANE_C = ['#ffb23a', '#7fe9ff', '#74ff8e']; // 왼쪽 호박 · 가운데 하늘 · 오른쪽 연두 (이 게임 렌즈 화면의 세 가지 색)
   function newP1(E) {
     const NS = Math.round(tune.ib1_sent), pool = [].concat(...E.qs.filter(q => q.lines).map(q => q.lines.join(' ').split(' '))); if (!pool.length) pool.push('…');
@@ -84,7 +84,7 @@ BOSS.ibank = (() => {
   }
   function acc1(P) { return P.hit / Math.max(1, P.hit + P.miss + P.drop + 3 * P.seen); }
   function openLine(P) { const g = P.gz; P.si++; P.line = P.sents[P.si]; P.stack = []; P.read = 0; P.scan = 0; P.said = []; P.cut = 0; g.ph = 'idle'; g.t = 0;
-    g.dur = Math.max(0.5, P.line.length * tune.ib1_scan * lerp(1.12, 0.8, P.si / Math.max(1, P.NS - 1)) + 0.25 - TELL1); P.gap = g.dur + TELL1; S.pop(); } // 뒤로 갈수록 다 읽기 전에 고개를 든다
+    g.dur = Math.max(0.5, (P.line.length * tune.ib1_scan * lerp(1.12, 0.8, P.si / Math.max(1, P.NS - 1)) + 0.25) * tune.ib1_look - TELL1); P.gap = g.dur + TELL1; S.pop(); } // 뒤로 갈수록 빠듯해진다
   function lanesPressed(taps, zones) {
     const out = []; for (let l = 0; l < 3; l++) if (KEYS[l].some(c => pressed(c))) out.push(l);
     for (const [x, y] of taps) { const z = zones.find(z => x >= z.x0 && x < z.x1 && y >= z.y0 && y <= z.y1); if (z) out.push(z.i); }
@@ -97,14 +97,16 @@ BOSS.ibank = (() => {
     E.sus = cl(P.strikes / tune.ib_strikes, 0, 1);
     if (P.strikes >= tune.ib_strikes) { E.sus = 1; E.staff.forEach((s, i) => { s.phase = i === Math.max(0, who) ? 'watch' : 'stand'; }); getCaught(); }
   }
+  function speakP1(P) { const g = P.gz; g.ph = 'watch'; g.t = 0; P.stack = P.line.slice(); P.blind += P.line.length - P.read; P.heldW = 0; P.carry = P.hold;
+    g.dur = P.line.length * tune.ib1_rate * lerp(1, 0.82, P.si / P.NS) + 0.5; P.gap = g.dur; } // 이제 말할 차례
   function stepP1(dt, taps) {
     const B = E.B, P = B.p1, g = P.gz; P.t += dt; g.t += dt; E.timeLeft = E.timeTotal; P.hold = down.has('Space') || ptrs.size > 0; // 스캔: 스페이스 또는 화면 아무 데나 길게
     if (P.si < 0) { if (g.t >= g.dur) openLine(P); return; }
     if (g.ph === 'idle' || g.ph === 'tell') { // 틈: 누르고 있는 동안 왼쪽부터 한 블록씩 읽는다
       if (P.hold && P.read < P.line.length) { P.scan += dt / tune.ib1_scan; while (P.scan >= 1 && P.read < P.line.length) { P.scan -= 1; P.line[P.read++].known = true; S.read(); } }
       if (g.ph === 'idle' && g.t >= g.dur) { g.ph = 'tell'; g.t = 0; g.dur = TELL1; g.who = (g.who + 1 + Math.floor(rng() * 2)) % 3; }
-      else if (g.ph === 'tell' && g.t >= g.dur) { g.ph = 'watch'; g.t = 0; P.stack = P.line.slice(); P.blind += P.line.length - P.read; P.heldW = 0; P.carry = P.hold;
-        g.dur = P.line.length * tune.ib1_rate * lerp(1, 0.82, P.si / P.NS) + 0.5; P.gap = g.dur; } } // 이제 말할 차례
+      else if (g.ph === 'tell' && g.t >= g.dur) { if (tune.ib1_gap > 0) { g.ph = 'ready'; g.t = 0; g.dur = tune.ib1_gap; } else speakP1(P); } } // 스캔 끝: 쉬는 텀 뒤에 말할 차례
+    else if (g.ph === 'ready') { if (g.t >= g.dur) speakP1(P); } // 쉬는 텀: 더 읽지 않고, 쥐고 있어도 아직 안 들킨다
     else { // 본다: 말한다. 스캔을 계속 누르고 있으면 들킨다
       if (!P.hold) P.carry = false; if (P.carry) { P.heldW += dt; if (P.heldW > 0.22) { P.heldW = -0.6; expose(); if (E.caught) return; } } // 스캔하던 손을 안 뗐다
       for (const l of lanesPressed(taps, B.zones)) { const cur = P.stack[0]; if (!cur) continue;
@@ -113,7 +115,7 @@ BOSS.ibank = (() => {
       if (!P.stack.length && g.dur - g.t > 0.3) g.t = g.dur - 0.3;
       if (g.t >= g.dur) { if (P.stack.length) { P.drop += P.stack.length; P.combo = 0; P.cut = 1.2; P.stack = []; S.drop(); }
         if (P.si + 1 >= P.NS) { endPhase(0, acc1(P), 0.5); return; } openLine(P); } }
-    E.staff.forEach((s, i) => { const on = g.ph === 'watch' || (g.ph === 'tell' && i === g.who); s.phase = on ? g.ph : 'stand'; s.t = on ? g.t : 0; s.dur = on ? g.dur : 1; });
+    E.staff.forEach((s, i) => { const ph = g.ph === 'ready' ? 'watch' : g.ph, on = ph === 'watch' || (ph === 'tell' && i === g.who); s.phase = on ? ph : 'stand'; s.t = on ? g.t : 0; s.dur = on ? g.dur : 1; }); // 쉬는 텀에는 셋 다 나를 보며 말을 기다린다
     P.slide = Math.max(0, P.slide - dt / 0.07); P.shake = Math.max(0, P.shake - dt); P.saidT += dt; P.cut = Math.max(0, P.cut - dt);
     P.fx = P.fx.filter(f => (f.t += dt) < 0.5);
   }
@@ -324,7 +326,7 @@ BOSS.ibank = (() => {
     const showFront = B.ph === 2 || (B.tr && B.tr.kind === 23 && B.tr.t > 0.4); W3.front.visible = W3.screen.visible = !!showFront;
     if (showFront) { const P = B.p3, n = !P || P.t >= P.intro - 0.5 ? 3 : Math.min(2, Math.floor(P.t / 1.5)); if (n !== W3.slideN) { W3.slideN = n; slideTex(W3.slide.g, n); W3.slide.t.needsUpdate = true; }
       const drop = B.tr && B.tr.kind === 23 ? 1 - ez(cl((B.tr.t - 0.6) / 1.4, 0, 1)) : 0; W3.screen.position.y = 1.72 + drop * 1.4; W3.sl.intensity = 1.4 * (1 - drop); } else W3.sl.intensity = 0;
-    if (stage > 0 || (B.p1 && B.p1.gz.ph === 'watch')) EX.staff.forEach(m => { if (m && m.cone) m.cone.visible = false; }); // 말하는 동안은 셋 다 나를 본다: 시선 원뿔은 감춘다
+    if (stage > 0 || (B.p1 && (B.p1.gz.ph === 'watch' || B.p1.gz.ph === 'ready'))) EX.staff.forEach(m => { if (m && m.cone) m.cone.visible = false; }); // 말하는 동안은 셋 다 나를 본다: 시선 원뿔은 감춘다
     if (EX.chairs) EX.chairs.forEach(ch => { const lo = B.ph === 2 || (B.tr && B.tr.kind === 23 && B.tr.t > 1.2) ? 0.42 : 1; ch.scale.y = 0.9 * lo; ch.position.y = 0.45 + 0.45 * lo; }); // 3페이즈: 등 뒤에서 머리가 보이게 등받이를 낮춘다
     // 면접관 머리(와 3페이즈의 내 머리)가 화면에서 있는 자리: 렌즈 화면이 표적을 그린다
     cam.updateMatrixWorld(); EX.scene.updateMatrixWorld();
@@ -359,7 +361,7 @@ BOSS.ibank = (() => {
       k.M(w ? 'EYES ON' : 'TURNING', h.x, h.y - r - 7, 6.5, cc, 'center', 700); });
   }
   function hudP1(k, L, E, now, col) { // 프롬프터: 안경이 눈앞에 띄운 대본 한 줄. 틈에는 스캔으로 채우고, 볼 때는 맨 왼쪽부터 말한다
-    const B = E.B, P = B.p1, c = k.b, g = P.gz, speak = g.ph === 'watch', live = E.start <= 0 && !E.over && !E.caught, tch = !!STATE.touchUI;
+    const B = E.B, P = B.p1, c = k.b, g = P.gz, speak = g.ph === 'watch', ready = g.ph === 'ready', live = E.start <= 0 && !E.over && !E.caught, tch = !!STATE.touchUI;
     const X0 = 70, X1 = 570, Y = 244, CH = 24, CX = X0 + 26, lc = speak ? WH : col, list = speak ? P.stack : P.line;
     B.zones = [{ i: 0, x0: 0, x1: 640 / 3, y0: 0, y1: 360 }, { i: 1, x0: 640 / 3, x1: 1280 / 3, y0: 0, y1: 360 }, { i: 2, x0: 1280 / 3, x1: 640, y0: 0, y1: 360 }];
     head(k, E, 0, col); meter(k, 24, 52, 118, P.hit + P.miss + P.drop + P.seen ? acc1(P) : null, tune.ib1_acc, col, 'ACC');
@@ -375,16 +377,16 @@ BOSS.ibank = (() => {
         c.fillStyle = kn ? rgba(LANE_C[ch.b.lane], cur ? 0.38 : 0.2) : 'rgba(255,255,255,0.06)'; c.fillRect(ch.x, Y, ch.w, CH); c.strokeStyle = cur ? WH : lcol; c.lineWidth = cur ? 1.6 : 1; if (!kn) c.setLineDash([2, 2]); c.strokeRect(ch.x + 0.5, Y + 0.5, ch.w - 1, CH - 1); c.setLineDash([]);
         if (kn) for (let l = 0; l < 3; l++) { const dx = ch.x + ch.w / 2 - 14 + l * 10; if (l === ch.b.lane) { c.fillStyle = LANE_C[l]; c.fillRect(dx, Y - 11, 8, 6); } else { c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 0.8; c.strokeRect(dx + 0.5, Y - 10.5, 7, 5); } } // 어느 칸인가: 자리 + 색
         c.globalAlpha = 1; }
-      if (!speak && P.hold && P.read < chips.length) { const ch = chips[P.read], sx = ch.x + ch.w * cl(P.scan, 0, 1); c.fillStyle = rgba(col, 0.3); c.fillRect(ch.x, Y, sx - ch.x, CH); c.fillStyle = col; c.fillRect(sx, Y - 3, 1.5, CH + 6); } // 스캔 줄
-      if (P.si >= 0) { const left = speak ? g.dur - g.t : g.ph === 'tell' ? g.dur - g.t : g.dur - g.t + TELL1, kx = cl(left / P.gap, 0, 1), hot = g.ph === 'tell' || (speak && left < 0.6);
-        c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(X0, Y + CH + 12, X1 - X0, 2); c.fillStyle = hot ? (Math.floor(now * 12) % 2 ? RED : AMB) : speak ? WH : col; c.fillRect(X0, Y + CH + 12, (X1 - X0) * kx, 2); }
-      for (let i = 0; i < 3; i++) { const zx = 640 / 3 * i + 640 / 6, f = P.fx.find(f => f.lane === i && f.t < 0.16), on = speak; c.globalAlpha = on ? 1 : 0.3; // 누를 자리 셋: 색이 다르다
+      if (!speak && !ready && P.hold && P.read < chips.length) { const ch = chips[P.read], sx = ch.x + ch.w * cl(P.scan, 0, 1); c.fillStyle = rgba(col, 0.3); c.fillRect(ch.x, Y, sx - ch.x, CH); c.fillStyle = col; c.fillRect(sx, Y - 3, 1.5, CH + 6); } // 스캔 줄
+      if (P.si >= 0) { const left = speak || ready || g.ph === 'tell' ? g.dur - g.t : g.dur - g.t + TELL1, kx = cl(left / (ready ? g.dur : P.gap), 0, 1), hot = g.ph === 'tell' || (speak && left < 0.6); // 쉬는 텀에는 말하기까지 남은 시간
+        c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(X0, Y + CH + 12, X1 - X0, 2); c.fillStyle = hot ? (Math.floor(now * 12) % 2 ? RED : AMB) : speak ? WH : ready ? rgba(WH, 0.6) : col; c.fillRect(X0, Y + CH + 12, (X1 - X0) * kx, 2); }
+      for (let i = 0; i < 3; i++) { const zx = 640 / 3 * i + 640 / 6, f = P.fx.find(f => f.lane === i && f.t < 0.16), on = speak; c.globalAlpha = on ? 1 : ready ? 0.6 : 0.3; // 누를 자리 셋: 색이 다르다
         c.fillStyle = rgba(LANE_C[i], f ? 0.9 : 0.3); c.fillRect(zx - 26, 328, 52, 14); c.strokeStyle = f && f.k === 'bad' ? RED : LANE_C[i]; c.lineWidth = 1.2; c.strokeRect(zx - 25.5, 328.5, 51, 13); c.globalAlpha = 1; }
     });
     for (const ch of chips) { const cur = speak && ch.i === 0; k.b.globalAlpha = !speak ? 1 : cur ? 1 : Math.max(0.45, 0.92 - ch.i * 0.06); if (ch.b.known) k.T(ch.b.w, ch.x + ch.w / 2, Y + CH / 2 + 0.5, 9, WH, 'center', 700); else k.M('?', ch.x + ch.w / 2, Y + CH / 2 + 0.5, 10, rgba(WH, 0.7), 'center', 700); } k.b.globalAlpha = 1;
     if (!tch) for (let i = 0; i < 3; i++) k.M('ASD'[i], 640 / 3 * i + 640 / 6, 335, 7.5, speak ? '#0a1016' : rgba(WH, 0.5), 'center', 800);
-    if (live && P.si >= 0) k.M(speak ? 'SPEAK' : P.hold ? 'SCAN' : tch ? 'SCAN · 길게 누르기' : 'SCAN · SPACE 길게', X0 + 2, Y - 29, 7, speak ? WH : col, 'left', 700);
-    if (live && speak && P.carry && Math.floor(now * 10) % 2) k.M('스캔에서 손 떼기', (X0 + X1) / 2, Y - 29, 8, RED, 'center', 700);
+    if (live && P.si >= 0) k.M(speak ? 'SPEAK' : ready ? 'READY' : P.hold ? 'SCAN' : tch ? 'SCAN · 길게 누르기' : 'SCAN · SPACE 길게', X0 + 2, Y - 29, 7, speak ? WH : col, 'left', 700);
+    if (live && ((speak && P.carry) || (ready && P.hold)) && Math.floor(now * 10) % 2) k.M('스캔에서 손 떼기', (X0 + X1) / 2, Y - 29, 8, RED, 'center', 700);
     if (live) eyesOn(k, E, now, col);
     if (live && P.cut > 0) k.SUB('"어… 그러니까…"', L.W / 2, 198, 11, '#ffd0d0', 'center');
     else if (live && P.said.length && P.saidT < 1.6) k.SUB(P.said.slice(-7).join(' '), L.W / 2, 198, 11, '#ffffff', 'center');
