@@ -7,7 +7,7 @@
 'use strict';
 
 const HUBUI = (() => {
-  const SHOP_TABS = [['glass', '안경'], ['aux', '보조 장비'], ['cover', '위장'], ['model', 'AI 모델']];
+  const SHOP_TABS = [['items', '상품'], ['mine', '내 장비'], ['glass', '안경'], ['model', 'AI 모델']]; // [새 틀 3단계] 상품·내 장비는 items.js 가 그린다. 안경 탭엔 4단계까지 예전 세 줄(안경·보조 장비·위장)
   const GEAR_ICON = { lens: 0, aux: 9, cover: 20 }, ICON_IMG = new Image(); ICON_IMG.src = 'assets/gear-icons.jpg'; const MODEL_IMG = new Image(); MODEL_IMG.src = 'assets/model-icons.jpg'; /* AI 모델 15종 그림 (96px 격자, 4칸씩) */ // 힉스필드로 뽑은 제품 그림 (96px 격자, 8칸씩)
   function gearIcon(k, id, lv, x, y, s) { const n = GEAR_ICON[id] + Math.max(1, lv) - 1; if (GEAR_ICON[id] == null || !ICON_IMG.complete || !ICON_IMG.naturalWidth) return false; k.b.drawImage(ICON_IMG, (n % 8) * 96, Math.floor(n / 8) * 96, 96, 96, x, y, s, s); return true; }
   const PHONE_TABS = [['news', '알림'], ['log', '기록'], ['set', '설정']];
@@ -43,7 +43,7 @@ const HUBUI = (() => {
       btn(k, LW / 2 - 62, LH - 24, 34, 20, '<', pg > 0 ? pkey + ':-1' : null, { off: pg <= 0, bg: '#1d2433', col: '#4a5a6a', fg: '#ffffff', size: 13 });
       k.T(`${pg + 1} / ${pages}`, LW / 2, LH - 14, 12, '#5a6474', 'center', 800);
       btn(k, LW / 2 + 28, LH - 24, 34, 20, '>', pg < pages - 1 ? pkey + ':1' : null, { off: pg >= pages - 1, bg: '#1d2433', col: '#4a5a6a', fg: '#ffffff', size: 13 }); }
-    const n = hv.order.length; if (n) k.T(`주문 ${n}건 · 방에 택배 옴`, LW - 8, LH - 14, 11, '#c0392b', 'right', 800);
+    const n = hv.order.length; if (n && !(hv.app === 'shop' && hv.tab === 'items')) k.T(`주문 ${n}건 · 방에 택배 옴`, LW - 8, LH - 14, 11, '#c0392b', 'right', 800);
   }
   function drawDesk(k, hv, now) {
     const { R, T } = k, C = PAL;
@@ -115,12 +115,13 @@ const HUBUI = (() => {
     R(0, 0, LW, LH, '#f3f4f7'); lapHead(k, 'AI마켓', C.hud, '#0f1722');
     const fresh = shopNewCount(), tw = Math.floor((LW - 12) / 4);
     SHOP_TABS.forEach(([key, name], i) => {
-      const on = hv.tab === key, bx = 6 + i * tw, label = name + (key !== 'model' && G.fresh[{ glass: 'lens', aux: 'aux', cover: 'cover' }[key]] || (key === 'model' && G.fresh.model) ? ' ●' : '');
+      const dot = key === 'items' ? ITEMS.fresh() : key === 'glass' ? !!(G.fresh.lens || G.fresh.aux || G.fresh.cover) : key === 'model' ? !!G.fresh.model : false, on = hv.tab === key, bx = 6 + i * tw, label = name + (dot ? ' ●' : '');
       R(bx, 30, tw - 4, 22, on ? '#ffffff' : '#dfe3ea'); if (on) R(bx, 30, tw - 4, 3, '#e8453e');
       T(label, bx + (tw - 4) / 2, 42, 13, on ? '#1d2433' : '#5a6474', 'center', 800);
       btns.push({ x: bx, y: 30, w: tw - 4, h: 22, key: 'tab:' + key });
     });
-    const list = shopItems(hv.tab), per = 2, pages = Math.max(1, Math.ceil(list.length / per)); hv.page = Math.max(0, Math.min(pages - 1, hv.page));
+    if (hv.tab === 'items' || hv.tab === 'mine') { const pages = ITEMS.drawCards(k, hv, now, btns, hover, LW, LH); lapFoot(k, hv, '< 바탕화면', '#e3e6ec', pages, 'page'); ITEMS.drawShopOver(k, hv, now, btns, hover, LW, LH); return; }
+    const list = hv.tab === 'glass' ? [].concat(...['glass', 'aux', 'cover'].map(g => shopItems(g).slice(0, 2))) : shopItems(hv.tab), per = 2, pages = Math.max(1, Math.ceil(list.length / per)); hv.page = Math.max(0, Math.min(pages - 1, hv.page));
     const items = list.slice(hv.page * per, hv.page * per + per), top = 58, cw = 190, ch = 150;
     if (!list.length) { T(hv.tab === 'new' ? '새로 들어온 상품이 없어요' : '아직 입고된 상품이 없어요', LW / 2, 120, 15, '#5a6474', 'center', 800); T('시험에 처음 합격하면 신상이 들어와요', LW / 2, 144, 11, '#8a94a4', 'center', 700); }
     items.forEach((it, i) => {

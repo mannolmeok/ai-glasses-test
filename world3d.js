@@ -1485,7 +1485,7 @@ const WORLD = (() => {
     if (TH.extra) TH.extra(B, sc, { X0, X1, Z0, Z1, HY });
     sc.add(B.mesh());
     // 누르는 물건들 (각자 재질을 따로 둬서 마우스를 올리면 밝아진다)
-    const hot = { exams: [], gear: [], log: [], go: [], parcel: [], tv: [] }, hm = (key, color, extra) => { const m = ownMat(color, extra); hot[key].push(m); return m; };
+    const hot = { exams: [], gear: [], log: [], go: [], parcel: [], tv: [], bag: [] }, hm = (key, color, extra) => { const m = ownMat(color, extra); hot[key].push(m); return m; };
     const cork = canvasTex(256, 176, false), boardT = HUB_KEEP.boardT || (HUB_KEEP.boardT = canvasTex(800, 534, true)); // boardT: 다가갔을 때의 진짜 일정표
     const board = pivot(sc, -0.74, 1.12, Z0 + 0.012); bx(board, 0.72, 0.5, 0.02, 0, 0, 0, 0, genProps ? hm('exams', 0xb89a80, { map: genTex('wood', 1, 1), flatShading: false }) : hm('exams', 0x8a6a46));
     const corkFace = plane(board, 0.66, 0.44, hm('exams', 0xffffff, { map: cork.t }), 0, 0, 0.012);
@@ -1505,6 +1505,55 @@ const WORLD = (() => {
     const door = pivot(sc, 0.84, 1.03, Z0 + 0.03);
     bx(door, 0.82, 2.06, 0.05, 0, 0, 0, 0, genProps ? hm('go', 0xffffff, { map: genTex('door', 1, 1), flatShading: false }) : hm('go', TH.door || 0x7a5a3c)); bx(door, 0.06, 0.06, 0.08, 0, -0.3, -0.02, 0.05, hm('go', 0xd4b25a));
     const sign = canvasTex(128, 96, false); plane(door, 0.36, 0.27, hm('go', 0xffffff, { map: sign.t }), 0.05, 0.35, 0.03);
+    if (typeof ITEMS !== 'undefined') { // [새 틀 3단계] 문고리에 건 가방 (12-05 상점·가방 해 보기 시안의 목각 가방 모델). 누르면 다가가 열린 가방 안에 장비를 담는다
+      // 모델 불러오기: 목각 수험생과 같은 형식 (assets/gear/*.json + jpg). 가장 긴 변 1, 바닥 y=0
+      const GP = {}, GW = [], gb64 = s2 => { const t = atob(s2), a2 = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a2[i] = t.charCodeAt(i); return a2.buffer; };
+      const gpLoad = name => fetch('assets/gear/' + name + '.json?v=g1').then(r => r.json()).then(m => {
+        const buf = gb64(m.data); let o = 0; const take = n2 => { const a2 = buf.slice(o, o + n2); o += n2; return a2; };
+        const q = new Int16Array(take(m.n * 6)), P = new Float32Array(m.n * 3); for (let i = 0; i < P.length; i++) P[i] = q[i] / m.q;
+        const uv = new Float32Array(take(m.n * 8)), ix = new Uint16Array(take(m.tris * 6)), g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+        const t = new THREE.Texture(), img = new Image(); t.flipY = false; t.anisotropy = 4;
+        img.onload = () => { t.image = img; t.needsUpdate = true; GP[name] = { geo: g, map: t }; for (let i = GW.length - 1; i >= 0; i--) if (GW[i][0] === name) GW.splice(i, 1)[0][1](GP[name]); };
+        img.src = 'assets/gear/' + name + '.jpg?v=g1';
+      }).catch(e => console.warn('gear model', name, e));
+      const gpWhen = (name, fn) => { if (GP[name]) fn(GP[name]); else { if (!GW.some(w => w[0] === name)) gpLoad(name); GW.push([name, fn]); } };
+      // 가방: 손잡이 고리를 문고리에 건다. 다가가면 조금 커지며(가까이 보는 느낌) 열린 입구 안이 보인다
+      const KNOB = new THREE.Vector3(0.54, 1.0, Z0 + 0.1), LOOP = [-0.04, 0.99, -0.3], S0 = 0.46, S1 = 0.8; // LOOP: 가방 안에서 손잡이 고리 자리(크기 1 기준)
+      let sNow = S0; const bagG = pivot(sc, 0, 0, 0), place = s2 => { sNow = s2; bagG.scale.setScalar(s2); bagG.position.set(KNOB.x - LOOP[0] * s2, KNOB.y - LOOP[1] * s2, KNOB.z - LOOP[2] * s2); }; place(S0); bagG.userData.action = 'bag';
+      HUB.bagKnob = (x, y, z) => { const dx = x - KNOB.x, dy = y - KNOB.y, dz = z - KNOB.z, P2 = HUB.poses && HUB.poses.bag; KNOB.set(x, y, z); place(sNow); if (P2) { P2.pos.x += dx; P2.pos.y += dy; P2.pos.z += dz; P2.look.x += dx; P2.look.y += dy; P2.look.z += dz; } const an = (HUB.anchors || []).find(a2 => a2[0] === 'bag'); if (an) an[1].add(new THREE.Vector3(dx, dy, dz)); }; // 목각 문(손잡이 자리가 다름)이면 hub-carve 뒤에 옮긴다 (다가간 카메라도 같이)
+      const pickM = new THREE.MeshBasicMaterial({ visible: false }); bx(bagG, 0.8, 0.62, 0.6, 0, 0, 0.31, 0, pickM); // 누르는 자리 (모델이 오기 전에도 눌린다)
+      const bagMat = new THREE.MeshLambertMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide }); hot.bag.push(bagMat);
+      gpWhen('g_bag', d => { bagMat.map = d.map; bagMat.needsUpdate = true; const m = new THREE.Mesh(d.geo, bagMat); m.rotation.y = -Math.PI / 2; bagG.add(m); }); // 모델 앞면(+x)을 방 쪽(+z)으로
+      HUB.bagHang = bagG;
+      // 가방 속(크기 1 기준): 바닥 y 0.31, 가로 x -0.2..0.16, 앞뒤 z -0.16..0.14
+      const FLOOR = 0.315, CX = -0.02, CZ = 0.0, TS0 = 0.07, BM = c => new THREE.MeshBasicMaterial({ color: c }); let TS = TS0, gap = 0.085;
+      const slotM = [], tiles = {}, tileGeo = new THREE.BoxGeometry(1, 1, 1);
+      for (let i = 0; i < 10; i++) { const s2 = pivot(bagG, 0, FLOOR, 0); bx(s2, TS + 0.006, 0.002, TS + 0.006, 0, 0, 0, 0, new THREE.MeshBasicMaterial({ color: 0x5f86b8, transparent: true, opacity: 0.5 })); s2.visible = false; slotM.push(s2); }
+      const FIT = { g_watch: [0.072, -Math.PI / 2 + 0.25, 0], g_pen: [0.075, 0.2, 0], g_eraser: [0.08, 0.5, 0] }; // 모델마다 [크기, 돌림, 띄움]
+      const tmp = new THREE.Vector3(), _bp = new THREE.Vector3();
+      W.bagSync = o => { // o: { items: [{ n, s, m(모델 이름), draw(g) }] (담은 것만), cap, z, full }
+        const k = ease(clamp((o.z - 0.15) / 0.85, 0, 1)); place(S0 + (S1 - S0) * k); const on = o.z > 0.3;
+        const n = o.cap, rows = n > 2 ? 2 : 1; let cols = Math.ceil(n / rows); if (rows === 2 && cols % 2 && n % 2 === 0) cols++; // 두 칸짜리가 늘 한 줄에 들어가게 줄 길이를 맞춘다
+        gap = Math.min(0.15, 0.36 / cols, 0.29 / rows); TS = gap * 0.9; const KS = gap / 0.085, len = [Math.min(cols, n), Math.max(0, n - cols)], cell = (r, c) => [CX + (c - (len[r] - 1) / 2) * gap, CZ + (r - (rows - 1) / 2) * gap + (rows === 1 ? 0.02 : -0.02)], slotPos = i => i < cols ? cell(0, i) : cell(1, i - cols);
+        const occ = [[], []], spot = {}; for (const it of o.items.slice().sort((a2, b2) => b2.s - a2.s)) { let done = false; for (let r = 0; r < rows && !done; r++) for (let c = 0; c + it.s <= len[r] && !done; c++) if (!occ[r][c] && (it.s < 2 || !occ[r][c + 1])) { occ[r][c] = 1; if (it.s === 2) occ[r][c + 1] = 1; spot[it.n] = cell(r, c); done = true; } if (!done) spot[it.n] = cell(0, 0); }
+        slotM.forEach((s2, i) => { s2.visible = on && i < n; if (i < n) { const [sx, sz] = slotPos(i); s2.position.set(sx, FLOOR, sz); s2.scale.setScalar(TS / TS0); s2.children[0].material.color.setHex(o.full ? 0xc04a56 : 0x5f86b8); } });
+        if (!on) { for (const nm in tiles) tiles[nm].visible = false; return []; }
+        const out = [], seen = {};
+        for (const it of o.items) { if (!spot[it.n]) continue; seen[it.n] = 1; let t = tiles[it.n]; /* 칸이 모자라 자리가 없는 건 안 그린다 (점검 주소로 칸보다 많이 넣었을 때) */
+          if (!t) { t = tiles[it.n] = new THREE.Group(); bagG.add(t);
+            if (it.m && FIT[it.m]) { const f = FIT[it.m]; gpWhen(it.m, d => { const m = new THREE.Mesh(d.geo, new THREE.MeshLambertMaterial({ map: d.map, color: 0xf4f4f4 })); m.scale.setScalar(f[0]); m.rotation.y = f[1]; m.position.y = f[2]; t.add(m); }); }
+            else { const w2 = it.s === 2, ct = canvasTex(w2 ? 192 : 96, 96, true); if (w2) { ct.g.fillStyle = '#eef1f6'; ct.g.fillRect(0, 0, 192, 96); ct.g.translate(48, 0); } it.draw(ct.g); ct.t.needsUpdate = true; const top = new THREE.Mesh(tileGeo, [BM(0xd9dde6), BM(0xd9dde6), new THREE.MeshBasicMaterial({ map: ct.t }), BM(0x8a94a4), BM(0xb9c0cc), BM(0xb9c0cc)]); top.scale.set(TS0 * 0.92, 0.02, TS0 * 0.92); top.position.y = 0.011; t.add(top); t.userData.top = top; } }
+          const wide = it.s === 2 ? 1 : 0, [sx, sz] = spot[it.n], tx = sx + (wide ? gap / 2 : 0), ty = FLOOR + 0.002, tz = sz;
+          if (!t.visible || !t.userData.bp) t.userData.bp = new THREE.Vector3(tx * 0.5, 0.75, 0.42); // 내 손에서: 위쪽 앞에서 떨어져 들어간다
+          const bp = t.userData.bp; t.scale.setScalar(KS); if (t.userData.top) t.userData.top.scale.x = (TS * 0.86 + wide * gap) / KS; tmp.set(tx, ty, tz); bp.lerp(tmp, 0.2); t.position.copy(bp); t.visible = true;
+          const hh = t.userData.top ? 0.02 : 0.08 * KS, pr = (dx, dy, dz) => { _bp.set(t.position.x + dx, t.position.y + dy, t.position.z + dz); bagG.localToWorld(_bp); _bp.project(HUB.cam); return [(_bp.x + 1) / 2 * RW, (1 - _bp.y) / 2 * RH]; };
+          const hw = TS / 2 + wide * gap / 2, pts = [pr(-hw, 0, -TS / 2), pr(hw, 0, TS / 2), pr(hw, 0, -TS / 2), pr(-hw, 0, TS / 2), pr(-hw, hh, -TS / 2), pr(hw, hh, -TS / 2)], xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+          out.push({ n: it.n, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }); }
+        for (const nm in tiles) if (!seen[nm]) tiles[nm].visible = false;
+        return out;
+      };
+    }
     // 택배 상자 (문 앞)
     const parcel = pivot(sc, 0.22, 0.94, -0.5); parcel.rotation.y = 0.2; parcel.scale.setScalar(0.8); // 수험서 더미 위에 올려 둔 택배
     bx(parcel, 0.32, 0.2, 0.24, 0, 0, 0.1, 0, genProps ? hm('parcel', 0xffffff, { map: genTex('card', 1, 1), flatShading: false }) : hm('parcel', 0xb98a56)); bx(parcel, 0.33, 0.012, 0.05, 0xd8c8a0, 0, 0.205, 0);
@@ -1568,8 +1617,10 @@ const WORLD = (() => {
     const poseAt = (obj, dist, lift = 0) => { obj.updateMatrixWorld(true); obj.getWorldPosition(c); obj.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); const p = c.clone().addScaledVector(n, dist); p.y += lift; return { pos: p, look: c.clone() }; };
     sc.updateMatrixWorld(true);
     HUB.pickables.push(mail, tv, choco);
-    HUB.poses = { tv: (() => { const p = poseAt(tvFace, 0.36, 0); p.pos.y -= 0.075; p.look.y -= 0.022; return p; })(), mail: { pos: new THREE.Vector3(-0.56, 1.1, 0.26), look: new THREE.Vector3(-0.62, 0.76, -0.02) }, laptop: poseAt(shopFace, 0.24, 0.0), board: (() => { const p = poseAt(corkFace, 0.5, 0.0); return { pos: new THREE.Vector3(p.look.x + 0.07, p.look.y + 0.015, p.look.z + 0.52), look: p.look }; })(), phone: { pos: new THREE.Vector3(0.0, 1.12, 0.22), look: new THREE.Vector3(0.05, 0.77, -0.2) } };
+    if (HUB.bagHang) { HUB.anchors.push(['bag', new THREE.Vector3(0.56, 0.9, Z0 + 0.3)]); HUB.pickables.push(HUB.bagHang); }
+    HUB.poses = { bag: { pos: new THREE.Vector3(0.556, 0.97, -0.09), look: new THREE.Vector3(0.556, 0.38, -0.345) }, tv: (() => { const p = poseAt(tvFace, 0.36, 0); p.pos.y -= 0.075; p.look.y -= 0.022; return p; })(), mail: { pos: new THREE.Vector3(-0.56, 1.1, 0.26), look: new THREE.Vector3(-0.62, 0.76, -0.02) }, laptop: poseAt(shopFace, 0.24, 0.0), board: (() => { const p = poseAt(corkFace, 0.5, 0.0); return { pos: new THREE.Vector3(p.look.x + 0.07, p.look.y + 0.015, p.look.z + 0.52), look: p.look }; })(), phone: { pos: new THREE.Vector3(0.0, 1.12, 0.22), look: new THREE.Vector3(0.05, 0.77, -0.2) } };
     if (window.HUB_CARVE) window.HUB_CARVE.build(HUB, sc, { X0, X1, Z0, Z1, HY, ROOM_POSE, poseAt }); // 시안 ?hubcarve=1: 고시원 방 물건을 목각 모델로 (hub-carve.js)
+    if (HUB.carve && HUB.bagKnob) HUB.bagKnob(0.687, 1.0, Z0 + 0.16); // 목각 문의 둥근 손잡이 (door.json 손잡이: x 0.62~0.76 · y 0.95~1.10 · z 벽+0.14~0.23)
   }
   function drawCork(G) { // 방에서 보이는 일정표: 이번 막에서 합격한 시험과 다음 시험만
     const g = HUB.cork.g, nt = nextTierIndex(G), act = CONFIG.tiers[nt].act;
