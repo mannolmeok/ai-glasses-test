@@ -34,7 +34,7 @@
   addEventListener('pagehide', send);
 
   function tierProps(ti) { var T = TIERS[ti] || {}; return { tier: ti, exam: T.id || '', exam_name: T.name || '', act: T.act || 0 }; }
-  function gearProps() { var g = (typeof G !== 'undefined' && G && G.gear) || {}; return { lens: g.lens || 0, model: g.model || 0, money: Math.round((G && G.money) || 0), exams_done: (G && G.stats && G.stats.exams) || 0 }; }
+  function gearProps() { var g = (typeof G !== 'undefined' && G && G.gear) || {}; return { lens: g.lens || 0, model: g.model || 0, money: Math.round((G && G.cr) || 0), credits: Math.round((G && G.cr) || 0), stars: (G && G.stars || []).reduce(function (n, v) { return n + (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1); }, 0), exams_done: (G && G.stats && G.stats.exams) || 0 }; }
   function merge(a, b) { for (var k in b) a[k] = b[k]; return a; }
 
   // 게임이 이미 남기는 사건 목록(events)에 얹는다
@@ -48,11 +48,12 @@
           if (e.final) track('ending', gearProps());
           else {
             var E0 = (typeof E !== 'undefined' && E) || {};
-            track('exam_end', merge(merge(tierProps(E0.tier), gearProps()), { passed: !!e.passed, perfect: !!e.perfect, caught: !!e.caught, caught_how: e.caught ? lastHow : '', correct: e.correct, questions: (E0.qs && E0.qs.length) || 0, reward: e.reward || 0 }));
+            track('exam_end', merge(merge(tierProps(E0.tier), gearProps()), { passed: !!e.passed, perfect: !!e.perfect, caught: !!e.caught, caught_how: e.caught ? lastHow : '', correct: e.correct, questions: (E0.qs && E0.qs.length) || 0, reward: e.reward || 0, stars: e.stars || 0, gain: e.gain || 0 }));
             lastHow = '';
           }
         }
         else if (e.type === 'buy') track('buy', merge({ item: e.id, lv: e.lv, at_tier: (G.unlocked || 1) - 1 }, gearProps()));
+        else if (e.type === 'sell') track('sell', merge({ item: e.id, lv: e.lv, value: e.v, at_tier: (G.unlocked || 1) - 1 }, gearProps()));
       }
     } catch (_) { }
     return push(e);
@@ -68,7 +69,7 @@
     var ep = endProbe;
     endProbe = function () {
       var P = STATE.probe, t = P ? P.tier : -1, c = P ? P.correct : 0, r = ep.apply(this, arguments);
-      try { track('probe_end', merge(merge(tierProps(t), gearProps()), { passed: c >= 3, correct: c })); } catch (_) { }
+      try { track('probe_end', merge(merge(tierProps(t), gearProps()), { passed: c >= ((P && P.qs && P.qs.length) || 5), correct: c })); } catch (_) { }
       return r;
     };
   } catch (_) { }

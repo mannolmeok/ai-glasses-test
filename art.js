@@ -293,10 +293,17 @@ function plate(k, x, y, w, h, H) {
 function drawCrown(b, x, y, w, col, edge) { // 작은 왕관 (만점 상금을 받은 표시): 가운데 뾰족한 세 봉우리 + 아래 띠
   const h = w * 0.72; b.save(); b.fillStyle = col; b.beginPath(); b.moveTo(x, y + h); b.lineTo(x, y + h * 0.28); b.lineTo(x + w * 0.27, y + h * 0.58); b.lineTo(x + w * 0.5, y); b.lineTo(x + w * 0.73, y + h * 0.58); b.lineTo(x + w, y + h * 0.28); b.lineTo(x + w, y + h); b.closePath(); b.fill();
   if (edge) { b.strokeStyle = edge; b.lineWidth = Math.max(0.8, w / 14); b.stroke(); } b.fillStyle = edge || col; b.fillRect(x, y + h * 0.8, w, h * 0.2); b.restore(); }
+function drawStar(b, x, y, r, fill, edge) { // 별 (합격·미션 표시): 다섯 꼭짓점
+  b.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.46 : r; b.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } b.closePath();
+  if (fill) { b.fillStyle = fill; b.fill(); } if (edge) { b.strokeStyle = edge; b.lineWidth = Math.max(0.8, r / 6); b.stroke(); } }
+function drawCoin(b, x, y, r, bad) { // 크레딧 동전 (상점 해 보기 시안과 같은 그림)
+  b.fillStyle = bad ? '#e8453e' : '#b8860b'; b.beginPath(); b.arc(x, y + r * 0.12, r, 0, 7); b.fill(); b.fillStyle = bad ? '#ff8a80' : '#f5cc4a'; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill();
+  b.fillStyle = bad ? '#e8453e' : '#d9a520'; b.beginPath(); b.arc(x, y, r * 0.62, 0, 7); b.fill(); b.fillStyle = bad ? '#ffd0cc' : '#fff1b8'; b.fillRect(x - r * 0.12, y - r * 0.38, r * 0.24, r * 0.76); }
+function drawStars(b, x, y, r, st, st0, gap) { for (let i = 0; i < 3; i++) { const on = !!(st & (1 << i)), nw = on && !(st0 & (1 << i)); drawStar(b, x + i * (gap || r * 2.4), y, r, on ? '#ffd678' : null, on ? (nw ? '#fff3c4' : '#b8902e') : 'rgba(150,150,160,0.8)'); } } // 별 셋: 합격 · 미션 1 · 미션 2
 function drawResultHud(k, L, Rz, now, H) { // 결과 화면: 위에는 연동해 둔 AI(답안봇)의 문자 알림, 아래에는 자막 글씨의 다음 할 일
   const { R, T } = k, C = PAL, b = k.b, W = L.W, blink = Math.floor(now * 2) % 2 === 0;
   if (Rz.shownAt == null || now < Rz.shownAt) Rz.shownAt = now;
-  const JX = new URLSearchParams(location.search).get('jackx') || '3', jk = !!(JX !== '0' && Rz.jack && !Rz.caught && !Rz.audited), side = jk && JX === '3' ? 54 : jk && JX === '4' ? 50 : 0; // 3·4: 옆 딱지를 작게 + 카드와 묶어 가운데 정렬 // t88: 3(가는 딱지)을 기본으로 · ?jackx=1|2|4 로 다른 안, 0 이면 끔
+  const JX = '0', jk = false, sb = !!(Rz.stars != null && Rz.passed && !Rz.caught && !Rz.audited), side = sb ? 74 : 0; // [새 틀 2단계] 만점 상금 x3 딱지 대신, 카드 옆에 이 시험의 별 셋과 새로 받은 크레딧
   const a = Math.min(1, (now - Rz.shownAt) / 0.35), e = 1 - (1 - a) * (1 - a), cw = 300, ch = 62, cx = W / 2 - (cw + side) / 2, cy = -ch + (ch + 16) * e;
   let gr = b.createLinearGradient(0, 0, 0, L.H); gr.addColorStop(0, 'rgba(0,0,0,0.28)'); gr.addColorStop(0.35, 'rgba(0,0,0,0)'); gr.addColorStop(0.65, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.6)'); b.fillStyle = gr; b.fillRect(0, 0, W, L.H);
   const rr = (x, y, w, h, r, col) => { b.fillStyle = col; b.beginPath(); if (b.roundRect) b.roundRect(x, y, w, h, r); else b.rect(x, y, w, h); b.fill(); };
@@ -319,9 +326,25 @@ function drawResultHud(k, L, Rz, now, H) { // 결과 화면: 위에는 연동해
       rr(1, 4, bw, bh, 12, 'rgba(0,0,0,0.35)'); rr(0, 0, bw, bh, 12, 'rgba(28,30,38,0.94)'); b.strokeStyle = '#ffd678'; b.lineWidth = 1.5; b.beginPath(); if (b.roundRect) b.roundRect(0.75, 0.75, bw - 1.5, bh - 1.5, 11); else b.rect(0.75, 0.75, bw - 1.5, bh - 1.5); b.stroke();
       drawCrown(b, bw / 2 - 9, 8, 18, '#ffd678'); b.restore(); b.save(); b.globalAlpha = a2; T('×3', bx2 + bw / 2, by2 + 37, 15, '#ffd678', 'center', 800); T('만점 상금', bx2 + bw / 2, by2 + 52, 8, '#c9d0dc', 'center', 700); b.restore(); }
     if (a2 > 0 && JX === '2') { b.save(); b.globalAlpha = a2; const s1 = '만점 상금 ×3', tw1 = k.TW(s1, 13, 800), x1 = W / 2 - (tw1 + 20) / 2; drawCrown(b, x1, L.H - 66, 15, '#ffd678', '#7a5a10'); k.SUB(s1, x1 + 20 + tw1 / 2, L.H - 60, 13, '#ffd678', 'center'); b.restore(); } }
+  if (sb) { const a2 = Math.min(1, Math.max(0, (now - Rz.shownAt - 0.45) / 0.25)), pop = a2 < 1 ? 0.8 + 0.3 * Math.sin(a2 * Math.PI / 2) : 1, bw = 66, bh = ch, bx2 = cx + cw + 8, by2 = cy;
+    if (a2 > 0) { b.save(); b.globalAlpha = a2; b.translate(bx2 + bw / 2, by2 + bh / 2); b.scale(pop, pop); b.translate(-bw / 2, -bh / 2);
+      rr(1, 4, bw, bh, 12, 'rgba(0,0,0,0.35)'); rr(0, 0, bw, bh, 12, 'rgba(28,30,38,0.94)');
+      if (Rz.reward > 0) { b.strokeStyle = 'rgba(255,214,120,0.85)'; b.lineWidth = 1.2; b.beginPath(); if (b.roundRect) b.roundRect(0.6, 0.6, bw - 1.2, bh - 1.2, 11.5); else b.rect(0.6, 0.6, bw - 1.2, bh - 1.2); b.stroke(); }
+      drawStars(b, bw / 2 - 17, 16, 7, Rz.stars, Rz.stars0 || 0, 17);
+      const s = `+${Rz.reward || 0}`, tw = k.TW(s, 14, 800); drawCoin(b, bw / 2 - (tw + 16) / 2 + 6, 36, 6, false); T(s, bw / 2 - (tw + 16) / 2 + 16, 36, 14, Rz.reward > 0 ? '#ffd678' : '#9aa3b4', 'left', 800);
+      T(Rz.reward > 0 ? '크레딧' : '새 별 없음', bw / 2, 52, 7, '#9aa3b4', 'center', 700); b.restore(); }
+    // 카드 아래: 별 하나하나가 무엇이었나 (합격 · 미션 둘)
+    if (Rz.ms && Rz.ms.length && a2 > 0) { const px = cx, pw = cw + side, rows = [{ text: '합격', ok: true, had: !!((Rz.stars0 || 0) & 1) }].concat(Rz.ms), ph = rows.length * 15 + 8, py = cy + ch + 8; b.save(); b.globalAlpha = a2;
+      rr(px, py, pw, ph, 9, 'rgba(18,20,26,0.82)');
+      rows.forEach((m, i) => { const y = py + 11 + i * 15, on = m.ok || m.had; drawStar(b, px + 14, y, 5, on ? '#ffd678' : null, on ? '#b8902e' : 'rgba(150,150,160,0.8)');
+        const tag = m.had ? '받은 별' : m.ok ? '+1' : '못 함', tw2 = k.TW(tag, 9, 800);
+        let fs = 9.5; while (k.TW(m.text, fs, 700) > pw - 44 - tw2 && fs > 7.5) fs -= 0.5; T(m.text, px + 26, y, fs, on ? '#f1eee4' : '#a7a3b4', 'left', 700);
+        if (!m.had && m.ok) { drawCoin(b, px + pw - 12 - tw2 - 8, y, 4.5, false); }
+        T(tag, px + pw - 10, y, 9, m.had ? '#8f8a9f' : m.ok ? '#ffd678' : '#c98a8a', 'right', 800); });
+      b.restore(); } }
   // 아래: 다음에 할 일 (자막 글씨)
-  const defs = [[Rz.canRetry ? '재응시' : '응시료 부족', 'R', 'retry', Rz.canRetry]];
-  if (Rz.next != null) defs.push([Rz.final ? '엔딩' : Rz.canNext ? '다음 시험' : '응시료 부족', 'N', 'next', Rz.final || Rz.canNext]);
+  const defs = [['재응시', 'R', 'retry', Rz.canRetry !== false]];
+  if (Rz.next != null) defs.push([Rz.final ? '엔딩' : '다음 시험', 'N', 'next', Rz.final || Rz.canNext !== false]);
   defs.push(['귀가', 'Enter', 'hub', true]);
   const btns = [], gap = 118, x0 = W / 2 - gap * (defs.length - 1) / 2, y = L.H - 30;
   defs.forEach(([label, keyName, key, ok], i) => { const x = x0 + i * gap, focus = ok && key === Rz.focus;
@@ -350,8 +373,7 @@ function drawResults(k, L, Rz, now, H) {
   });
   T(Rz.caught ? '적발 · 0점 처리' : `정답 ${+(+Rz.correct || 0).toFixed(1)}/${Rz.qn} · ${Rz.score}점 (합격선 ${Rz.pass}점)`, L.W / 2, y + 116, 13, C.white, 'center', 800);
   let ly = y + 138;
-  if (Rz.fee > 0) { T(`응시료 -${won(Rz.fee)}원`, L.W / 2, ly, 11, '#d6a0a0', 'center', 700); ly += 18; }
-  T(Rz.reward > 0 ? `${Rz.pay} +${won(Rz.reward)}원` : '보상 없음', L.W / 2, ly, 15, Rz.reward > 0 ? C.gold : '#8f89a3', 'center', 800); ly += 19;
+  T(Rz.reward > 0 ? `${Rz.pay} · 크레딧 +${Rz.reward}` : '새 별 없음', L.W / 2, ly, 15, Rz.reward > 0 ? C.gold : '#8f89a3', 'center', 800); ly += 19;
   const extra = [];
   if (Rz.perfect && Rz.jack !== false) extra.push(`만점 x${tune.jackpot_mult}`);
   if (Rz.coach > 1) extra.push(`면접 x${Rz.coach.toFixed(2)}`);

@@ -1581,8 +1581,8 @@ const WORLD = (() => {
       const y = 42 + k * 16;
       g.fillStyle = i === nt ? '#ffe9a8' : 'rgba(0,0,0,0)'; g.fillRect(14, y - 11, 228, 15);
       g.fillStyle = '#2a2838'; g.font = `${i === nt ? 800 : 700} 11px ${FONT}`; g.fillText(t.name, 20, y);
-      g.textAlign = 'right'; g.fillStyle = G.cleared[i] ? '#2f8a3a' : '#b8362e';
-      g.fillText(G.cleared[i] ? '합격' : examFee(t) ? won(examFee(t)) + '원' : '무료', 236, y); g.textAlign = 'left';
+      if (G.cleared[i]) { g.textAlign = 'right'; g.fillStyle = '#2f8a3a'; g.fillText('합격', 192, y); g.textAlign = 'left'; } // [새 틀 2단계] 응시료 대신 별 셋
+      if (typeof drawStars === 'function') drawStars(g, 204, y - 4, 4.6, (G.stars && G.stars[i]) || 0, (G.stars && G.stars[i]) || 0, 12);
     });
     HUB.cork.t.needsUpdate = true;
   }
@@ -1597,8 +1597,8 @@ const WORLD = (() => {
   }
   function drawPhone(G) {
     const g = HUB.phoneT.g; g.fillStyle = '#10131c'; g.fillRect(0, 0, 64, 120);
-    g.fillStyle = '#8fa0b8'; g.font = `700 8px ${FONT}`; g.textAlign = 'center'; g.fillText('내 통장', 32, 16);
-    g.fillStyle = '#f5cc4a'; g.font = `800 11px ${FONT}`; g.fillText(won(STATE.shown), 32, 34); g.font = `800 9px ${FONT}`; g.fillText('원', 32, 46);
+    g.fillStyle = '#8fa0b8'; g.font = `700 8px ${FONT}`; g.textAlign = 'center'; g.fillText('크레딧', 32, 16);
+    if (typeof drawCoin === 'function') drawCoin(g, 32, 30, 6, false); g.fillStyle = '#f5cc4a'; g.font = `800 11px ${FONT}`; g.fillText(String(Math.round(STATE.shown)), 32, 50);
     const unread = phoneUnread();
     if (unread) { g.fillStyle = '#ea4540'; g.beginPath(); g.arc(52, 10, 7, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.font = `800 8px ${FONT}`; g.fillText(String(Math.min(9, unread)), 52, 13); }
     g.fillStyle = '#45e5ee'; g.font = `700 7px ${FONT}`; g.fillText(fmtRun(runSecs()), 32, 64);
@@ -1611,11 +1611,11 @@ const WORLD = (() => {
     g.fillStyle = '#ffffff'; g.font = `800 11px ${FONT}`; g.textAlign = 'center'; g.fillText('다음 시험', 64, 12);
     g.fillStyle = '#2a2838'; g.font = `800 12px ${FONT}`;
     const nm = t.name.length > 9 ? [t.name.slice(0, 9), t.name.slice(9)] : [t.name]; nm.forEach((s, i) => g.fillText(s, 64, 40 + i * 15));
-    g.fillStyle = '#b8362e'; g.font = `700 10px ${FONT}`; g.fillText(examFee(t) ? `응시료 ${won(examFee(t))}원` : '응시료 무료', 64, 82);
+    { const st = (G.stars && G.stars[nextTierIndex(G)]) || 0; if (typeof drawStars === 'function') drawStars(g, 46, 80, 6, st, st, 18); } // [새 틀 2단계] 응시료 대신 그 시험의 별 셋
     HUB.sign.t.needsUpdate = true;
   }
   function updateHub(G, now, hover, hv) {
-    const sigs = HUB.sigs, examSig = G.unlocked + '|' + G.cleared.join() + '|' + nextTierIndex(G) + '|' + tune.fee_scale;
+    const sigs = HUB.sigs, examSig = G.unlocked + '|' + G.cleared.join() + '|' + nextTierIndex(G) + '|' + (G.stars || []).join();
     if (sigs.cork !== examSig) { sigs.cork = examSig; drawCork(G); drawSign(G); }
     const shopSig = shopNewCount(); if (sigs.shop !== shopSig) { sigs.shop = shopSig; drawShop(G); }
     if (now - (sigs.phoneT || -9) > 0.25) { sigs.phoneT = now; drawPhone(G); }

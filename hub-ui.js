@@ -21,6 +21,9 @@ const HUBUI = (() => {
     k.T(label, x + w / 2, y + h / 2, size, o.off ? '#6d6880' : o.on ? PAL.dark : (o.fg || '#dcfdff'), 'center', 800);
     if (!o.off && key) btns.push({ x, y, w, h, key });
   }
+  function crText(k, x, y, n, size, col, align = 'right') { // [새 틀 2단계] 크레딧: 동전 그림 + 숫자
+    const s = String(Math.round(n)), tw = k.TW(s, size, 800), r = size * 0.45, w = tw + r * 2 + 4, x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+    drawCoin(k.b, x0 + r, y, r, false); k.T(s, x0 + r * 2 + 4, y, size, col, 'left', 800); return w; }
   function fitText(k, str, maxW, size, min = 8) { while (k.TW(str, size, 700) > maxW && size > min) size--; return size; }
   function wrap(k, str, maxW, size) {
     const out = []; let cur = '';
@@ -30,7 +33,7 @@ const HUBUI = (() => {
 
   // ---- 노트북: 3D 화면 표면에 직접 그린다 (400x240, 큰 글자, 한 화면에 상품 2개) ----
   const LW = 400, LH = 240;
-  function lapHead(k, title, col, bg) { k.R(0, 0, LW, 26, bg); k.T(title, 10, 13, 15, col, 'left', 800); k.T(`${won(STATE.shown)}원`, LW - 8, 13, 13, PAL.gold, 'right', 800); }
+  function lapHead(k, title, col, bg) { k.R(0, 0, LW, 26, bg); k.T(title, 10, 13, 15, col, 'left', 800); crText(k, LW - 8, 13, STATE.shown, 14, PAL.gold); }
   function lapFoot(k, hv, backLabel, bg, pages, pkey) {
     k.R(0, LH - 28, LW, 28, bg);
     const out = deskOpen(); // 품절·협박 사건 전에는 바탕화면이 없는 것처럼: 뒤로 = 방으로
@@ -45,7 +48,7 @@ const HUBUI = (() => {
   function drawDesk(k, hv, now) {
     const { R, T } = k, C = PAL;
     for (let i = 0; i < 8; i++) R(0, i * 30, LW, 30, ['#16324a', '#183a52', '#1a425a', '#1c4a60', '#1e5266', '#205a6a', '#22626c', '#24686c'][i]);
-    T('내 노트북', 10, 13, 12, '#c9e6f0', 'left', 700); T(`${won(STATE.shown)}원`, LW - 8, 13, 13, C.gold, 'right', 800);
+    T('내 노트북', 10, 13, 12, '#c9e6f0', 'left', 700); crText(k, LW - 8, 13, STATE.shown, 14, C.gold);
     const icon = (ix, label, key, col, glyph, badge) => {
       const iy = 54, hot = inR({ x: ix, y: iy, w: 120, h: 126 }, hover);
       if (hot) { k.b.globalAlpha = 0.25; R(ix, iy, 120, 126, '#ffffff'); k.b.globalAlpha = 1; }
@@ -71,8 +74,8 @@ const HUBUI = (() => {
       T('의문의 조력자', 12, by - 2, 10, '#5eb5f7', 'left', 800); by += 10;
       const cost = helperCost(hh), has = tgHas(hh.id); (has && hh.dl ? [] : hh.lines.slice(has ? -1 : -3)).forEach(([t, mine]) => bubble(t, mine)); // dl(시안): 받은 뒤 대화는 아래에서 따로 그린다
       if (has && hh.dl) { const d = STATE.tgDl && STATE.tgDl.id === hh.id ? STATE.tgDl.t : 99, f = hh.dl, A = TG_DL; // 시안: 송금하면 파일이 오고(받는 중) → 안경에 설치(단계) → 끝 인사. 연출이 끝나면 그대로 남는다
-        if (d < A.arrive) { hh.lines.slice(-1).forEach(([t, mine]) => bubble(t, mine)); bubble('보냈어요', true); }
-        else { bubble('보냈어요', true); const p = Math.max(0, Math.min(1, (d - A.arrive) / (A.got - A.arrive))), got = d >= A.got, bw = 236, bh = 40, bx = 10, y = by; // 파일 말풍선
+        if (d < A.arrive) { hh.lines.slice(-1).forEach(([t, mine]) => bubble(t, mine)); bubble('부탁해요', true); }
+        else { bubble('부탁해요', true); const p = Math.max(0, Math.min(1, (d - A.arrive) / (A.got - A.arrive))), got = d >= A.got, bw = 236, bh = 40, bx = 10, y = by; // 파일 말풍선
           R(bx, y, bw, bh, '#182533'); R(bx + 8, y + 7, 26, 26, got ? '#2f9e6e' : '#2b5278'); const ix = bx + 21, iy = y + 20;
           if (got) k.poly([[ix - 7, iy], [ix - 3, iy + 5], [ix + 7, iy - 5], [ix + 5, iy - 7], [ix - 3, iy + 1], [ix - 5, iy - 2]], '#ffffff'); else { R(ix - 1.5, iy - 8, 3, 9, '#ffffff'); k.poly([[ix - 6, iy], [ix + 6, iy], [ix, iy + 7]], '#ffffff'); }
           T(f.file, bx + 42, y + 13, 11, '#ffffff', 'left', 800); T(got ? `${f.mb}MB · 받음` : `받는 중 ${Math.round(p * 100)}% · ${(f.mb * p).toFixed(1)} / ${f.mb}MB`, bx + 42, y + 26, 9, got ? '#8fd8a8' : '#8aa4bc', 'left', 700);
@@ -84,25 +87,26 @@ const HUBUI = (() => {
             else { const si = Math.min(f.steps.length - 1, Math.floor(q * f.steps.length)); T(f.title, cx + 32, cy + 13, 10, '#ffffff', 'left', 800); T(`${f.steps[si]}${'.'.repeat(1 + Math.floor(d * 3) % 3)}`, cx + 32, cy + 27, 9, '#9fc4e0', 'left', 700); T(`${Math.round(q * 100)}%`, cx + cw - 8, cy + 13, 9, '#9fc4e0', 'right', 800);
               R(cx + 32, cy + 34, cw - 40, 2, '#2b3a4a'); R(cx + 32, cy + 34, (cw - 40) * q, 2, '#5eb5f7'); }
             by += ch + 5; if (done) { bubble(hh.done, false); if (d >= A.end) T(`받은 것: ${hh.name} · ${hh.effect}`, 12, LH - 50, 10, '#8fd8a8', 'left', 800); } } } }
-      else if (has) { bubble('보냈어요', true); bubble(hh.done, false); T(`받은 것: ${hh.name} · ${hh.effect}`, 12, LH - 50, 10, '#8fd8a8', 'left', 800); }
+      else if (has) { bubble('부탁해요', true); bubble(hh.done, false); T(`받은 것: ${hh.name} · ${hh.effect}`, 12, LH - 50, 10, '#8fd8a8', 'left', 800); }
       else { T(`${hh.name} · ${hh.effect}`, 12, LH - 78, 10, '#9fc4e0', 'left', 800); T(hh.need ? '이게 없으면 다음 시험을 볼 수 없다' : '없어도 시험은 볼 수 있다', 12, LH - 49, 9, hh.need ? '#ffb0b0' : '#8a9aa8', 'left', 700);
-        const ok = G.money >= cost; btn(k, LW - 10 - 220, LH - 62, 220, 26, ok ? `송금 · ${won(cost)}원` : `${won(cost - G.money)}원 모자람`, ok ? 'tgbuy:' + hh.id : null, { off: !ok, bg: '#2b5278', col: '#5eb5f7', fg: '#ffffff', size: 13 }); }
+        btn(k, LW - 10 - 220, LH - 62, 220, 26, '부탁하기 · 받기', 'tgbuy:' + hh.id, { bg: '#2b5278', col: '#5eb5f7', fg: '#ffffff', size: 13 }); } // [새 틀 2단계] 조력자 물건은 공짜
       lapFoot(k, hv, '< 바탕화면', '#17212b', 1); return;
     }
     if (!want && !done && !bl) { T('새 대화가 없습니다', LW / 2, 100, 15, '#6d7f8f', 'center', 800); T('모르는 사람의 메시지는 조심하세요', LW / 2, 124, 11, '#4a5a6a', 'center', 700); }
     else if (bl) { // 다시 연락 온 브로커: 입막음비를 내거나, 제보당하거나
-      bubble('사장님 오랜만. 요즘 단속 심해진 거 아시죠?', false);
-      bubble(`구매자 명단이 저한테 있어요. ${won(bl.amount)}원 보내면 지워 드림. 안 보내면 제보합니다`, false);
-      if (bl.seen) T('다음 시험이 끝날 때까지 답이 없으면 제보한다', LW / 2, 158, 11, PAL.warn, 'center', 800);
-      const ok = G.money >= bl.amount;
+      bubble('사장님 오랜만. TV 보셨어요? 빨간 불이 두 개던데', false);
+      bubble(`${crWon(bl.amount)} 보내면 하나 꺼 드림. 안 보내면 제보합니다`, false);
+      const ok = G.cr >= bl.amount;
+      if (!ok) T('모자라면 AI마켓에서 장비를 팔 수 있다 (산 값 -1)', LW / 2, 144, 10, '#8fb8d8', 'center', 700);
+      if (bl.seen) T('다음 시험이 끝날 때까지 답이 없으면 제보한다', LW / 2, 160, 11, PAL.warn, 'center', 800);
       btn(k, 10, LH - 62, 150, 26, '무시 (제보당함)', 'refuse', { bg: '#2a1218', col: PAL.bad, fg: '#ffd6da', size: 12 });
-      btn(k, LW - 10 - 210, LH - 62, 210, 26, ok ? `송금 · ${won(bl.amount)}원` : `${won(bl.amount - G.money)}원 모자람`, ok ? 'hush' : null, { off: !ok, bg: '#2b5278', col: '#5eb5f7', fg: '#ffffff', size: 13 });
+      btn(k, LW - 10 - 210, LH - 62, 210, 26, ok ? `송금 · 크레딧 ${bl.amount}` : `크레딧 ${bl.amount - G.cr} 모자람`, ok ? 'hush' : null, { off: !ok, bg: '#2b5278', col: '#5eb5f7', fg: '#ffffff', size: 13 });
     } else {
       bubble('초소형 카메라 찾으시죠? 한국은 다 품절이라던데', false);
       bubble('재고 있어요?', true);
-      bubble(`해외 창고에 딱 남았음. 값은 좀 올랐어요. ${won(brokerCost())}원, 선입금`, false);
+      bubble(`해외 창고에 딱 남았음. 값은 좀 올랐어요. ${crWon(brokerCost())}, 선입금`, false);
       if (done) { bubble('입금했어요', true); bubble('확인. 택배 보냄. 우린 모르는 사이', false); }
-      else { const ok = G.money >= brokerCost(); btn(k, LW - 10 - 220, LH - 62, 220, 26, ok ? `입금하기 · ${won(brokerCost())}원` : `${won(brokerCost() - G.money)}원 모자람`, ok ? 'broker' : null, { off: !ok, bg: '#2b5278', col: '#5eb5f7', fg: '#ffffff', size: 13 }); }
+      else { const ok = G.cr >= brokerCost(); btn(k, LW - 10 - 220, LH - 62, 220, 26, ok ? `입금하기 · 크레딧 ${brokerCost()}` : `크레딧 ${brokerCost() - G.cr} 모자람`, ok ? 'broker' : null, { off: !ok, bg: '#2b5278', col: '#5eb5f7', fg: '#ffffff', size: 13 }); }
     }
     lapFoot(k, hv, '< 바탕화면', '#17212b', 1);
   }
@@ -121,18 +125,20 @@ const HUBUI = (() => {
     if (!list.length) { T(hv.tab === 'new' ? '새로 들어온 상품이 없어요' : '아직 입고된 상품이 없어요', LW / 2, 120, 15, '#5a6474', 'center', 800); T('시험에 처음 합격하면 신상이 들어와요', LW / 2, 144, 11, '#8a94a4', 'center', 700); }
     items.forEach((it, i) => {
       const cx = 6 + i * (cw + 8), cy = top, isModel = !!it.m;
-      let id, name, sub, eff, isNew, label, key, off, state = '', iconLv = 0;
+      let id, name, sub, eff, isNew, label, key, off, state = '', iconLv = 0, sell = false;
       if (isModel) {
-        const m = it.m, cur = G.gear.model === it.i, owned = G.gear.model > it.i, next = G.gear.model + 1 === it.i, cost = modelCost(it.i), ok = G.money >= cost;
-        id = 'model'; name = m.name; sub = `지능 ${it.i + 1}단계 · ${m.note}`; eff = `지금 시험 AI 정답률 ${Math.round(aiAccuracyAt(CONFIG.tiers[nextTierIndex()], it.i) * 100)}%`; isNew = it.fresh; if (isNew) markShown('model');
-        if (cur) { label = '구독 중'; off = true; } else if (owned) { label = '이전 모델'; off = true; } else if (!next) { label = '앞 모델부터'; off = true; } else { label = ok ? `구독 · ${won(cost)}원` : `${won(cost - G.money)}원 모자람`; key = ok ? 'model' : null; off = !ok; }
+        const m = it.m, cur = G.gear.model === it.i, owned = G.gear.model > it.i, next = G.gear.model + 1 === it.i, need = modelNeed(it.i), have = G.data || 0, ok = have >= need; // [새 틀 2단계] 스캔해서 모은 데이터로 학습
+        id = 'model'; name = m.name; sub = cur || owned ? `지능 ${it.i + 1}단계 · ${m.note}` : `학습 데이터 ${Math.min(have, need)} / ${need} · ${m.note}`; eff = `지금 시험 AI 정답률 ${Math.round(aiAccuracyAt(CONFIG.tiers[nextTierIndex()], it.i) * 100)}%`; isNew = it.fresh; if (isNew) markShown('model');
+        if (cur) { label = '사용 중'; off = true; } else if (owned) { label = '이전 모델'; off = true; } else if (!next) { label = '앞 모델부터 학습'; off = true; } else { label = ok ? '학습하기' : `데이터 ${need - have}개 더 필요`; key = ok ? 'model' : null; off = !ok; }
       } else {
-        const d = it.cur || it, lv = G.gear[d.id], cap = gearCap(d), count = d.kind === 'count', maxed = lv >= cap, cost = gearCost(d.id), ok = !maxed && G.money >= cost, so = soldOut(d), gone = so && G.flags.sold;
-        if (it.cur) { const sl = it.lv || lv; id = d.id; name = gearName(d.id, sl); sub = `${d.name} · ${sl} / ${gearMax(d)}단계`; eff = GEAR_TEXT[d.id](sl); label = sl === lv ? '장착 중' : '보유 · 지난 제품'; off = true; iconLv = sl; } else {
+        const d = it.cur || it, lv = G.gear[d.id], cap = gearCap(d), count = d.kind === 'count', maxed = lv >= cap, cost = gearCost(d.id), ok = !maxed && G.cr >= cost, so = soldOut(d), gone = so && G.flags.sold;
+        if (it.cur) { const sl = it.lv || lv, sv = sl === lv ? sellValue(d.id) : 0, arm = sv > 0 && STATE.sellArm && STATE.sellArm.id === d.id && now - STATE.sellArm.t <= 3; id = d.id; name = gearName(d.id, sl); sub = `${d.name} · ${sl} / ${gearMax(d)}단계`; eff = GEAR_TEXT[d.id](sl); iconLv = sl;
+          if (sv > 0) { label = arm ? `한 번 더 누르면 팔아요 · +${sv}` : `장착 중 · 팔기 크레딧 +${sv}`; key = 'sell:' + d.id; off = false; sell = true; } else { label = sl === lv ? '장착 중' : '보유 · 지난 제품'; off = true; } } else {
         id = d.id; iconLv = maxed ? lv : lv + 1; name = count ? botName(lv + 1) : maxed ? gearName(d.id, lv) : gearName(d.id, lv + 1); sub = count ? `${d.name} · 지금 ${lv}명` : `${d.name} · ${lv ? '지금 ' + gearName(d.id, lv) : '아직 없음'}`;
         eff = GEAR_TEXT[d.id](maxed ? lv : lv + 1); isNew = !!G.fresh[d.id]; if (isNew) markShown(d.id);
         if (so) state = gone ? '품절' : '남은 재고 1개';
-        if (gone) { label = '품절 · 재입고 미정'; off = true; } else if (maxed) { label = cap >= gearMax(d) ? '최고 사양 장착 중' : '다음 제품은 아직 입고 전'; off = true; } else { label = ok ? `구매 · ${won(cost)}원` : `${won(cost - G.money)}원 모자람`; key = ok ? 'buy:' + d.id : null; off = !ok; } }
+        if (gone) { label = '품절 · 재입고 미정'; off = true; } else if (maxed) { const sv = sellValue(d.id), arm = sv > 0 && STATE.sellArm && STATE.sellArm.id === d.id && now - STATE.sellArm.t <= 3; // 다 산 줄: 장착한 것을 팔 수도 있다
+          if (sv > 0) { label = arm ? `한 번 더 누르면 팔아요 · +${sv}` : `${cap >= gearMax(d) ? '최고 사양' : '최신 제품'} 장착 중 · 팔기 +${sv}`; key = 'sell:' + d.id; off = false; sell = true; } else { label = cap >= gearMax(d) ? '최고 사양 장착 중' : '다음 제품은 아직 입고 전'; off = true; } } else { label = ok ? `구매 · 크레딧 ${cost}` : `크레딧 ${cost - G.cr} 모자람`; key = ok ? 'buy:' + d.id : null; off = !ok; } }
       }
       R(cx, cy, cw, ch, '#ffffff'); k.frame(cx, cy, cw, ch, off ? '#d0d5de' : '#2a8f9a', 2);
       R(cx + 8, cy + 8, 46, 46, '#eef1f6'); if (isModel && MODEL_IMG.complete && MODEL_IMG.naturalWidth) k.b.drawImage(MODEL_IMG, (it.i % 4) * 96, Math.floor(it.i / 4) * 96, 96, 96, cx + 8, cy + 8, 46, 46); else if (!gearIcon(k, id, iconLv, cx + 8, cy + 8, 46)) drawGear(k, id, cx + 31, cy + 31, 38, id === 'lens' ? Math.max(1, Math.min(G.gear.lens + 1, gearCap(gearDef('lens')))) : 3); /* 촬영·표시 장비는 카드에 적힌 단계의 그림 */
@@ -145,7 +151,7 @@ const HUBUI = (() => {
       { const room = (cy + ch - 46) - (ty - 7); let fs = 12, lh = 15, ls = wrap(k, eff, cw - 16, fs); if (ls.length * lh > room) { fs = 10; lh = 12; ls = wrap(k, eff, cw - 16, fs); } // 효과 설명이 잘리지 않게: 안 들어가면 글자를 줄여 한 줄 더
         ls.slice(0, Math.max(1, Math.floor(room / lh))).forEach((ln, j) => T(ln, cx + 8, ty - (fs < 12 ? 1 : 0) + j * lh, fs, '#12161f', 'left', 700)); }
       T(sub, cx + 8, cy + ch - 40, fitText(k, sub, cw - 16, 10, 8), '#7a8494', 'left', 700);
-      btn(k, cx + 6, cy + ch - 30, cw - 12, 24, label, key, { off, bg: '#e8453e', col: '#e8453e', fg: '#ffffff', size: 13 });
+      btn(k, cx + 6, cy + ch - 30, cw - 12, 24, label, key, sell ? { bg: '#46505e', col: '#46505e', fg: '#ffffff', size: 12 } : { off, bg: '#e8453e', col: '#e8453e', fg: '#ffffff', size: 13 });
     });
     lapFoot(k, hv, '< 바탕화면', '#e3e6ec', pages, 'page');
   }
@@ -194,10 +200,11 @@ const HUBUI = (() => {
       if (crowned) drawCrown(k.b, 48 + k.TW(name, nfs, 800) + 5, ry + 9, 15, '#e0a823', '#8a6410'); // 시안: 만점 상금을 이미 받은 시험은 이름 옆에 왕관
       const mech = [...t.mech.filter(m => m !== 'tutorial').map(m => m === 'idcheck' && t.check === 'calc' ? MECH_NAME.calc : MECH_NAME[m]), ...t.sec.map(s => s === 'pulse' && t.pulse ? SEC_NAME[t.pulse] : SEC_NAME[s])].filter(Boolean); // 이름 없는 장치는 '유의:' 줄에서 뺀다 (쉼표만 남지 않게)
       const info = `${t.subject} · ${t.qn * (t.parts ? t.parts.length : 1)}문항`; T(info, 48, ry + 33, fitText(k, info, tw, 12, 9), '#6c6a80', 'left', 700);
-      const fee = examFee(t), ok = G.money >= fee, warn = mech.length ? `유의: ${mech.join(', ')}` : fee ? `응시료 ${won(fee)}원` : '응시료 없음';
+      const st = G.stars[i] || 0, warn = mech.length ? `유의: ${mech.join(', ')}` : '눌러서 미션 보기';
       T(warn, 48, ry + 48, fitText(k, warn, tw, 12, 9), mech.length ? '#a04a1a' : '#6c6a80', 'left', 700);
-      btn(k, bx, ry + 6, bw, 28, ok ? (G.cleared[i] ? '재응시 접수' : '응시 접수') : '응시료 부족', ok ? 'exam:' + i : null, { off: !ok, bg: '#2b5f8a', col: '#2b5f8a', fg: '#ffffff', size: 13 });
-      T(fee ? `응시료 ${won(fee)}원` : '응시료 없음', bx + bw, ry + 47, 11, '#6c6a80', 'right', 700);
+      btns.push({ x: 13, y: ry, w: bx - 20, h: rh - 5, key: 'bsel:' + i }); // [새 틀 2단계] 줄을 누르면 이 시험의 별 셋(합격·미션 둘)을 본다
+      btn(k, bx, ry + 6, bw, 28, G.cleared[i] ? '재응시 접수' : '응시 접수', 'exam:' + i, { bg: '#2b5f8a', col: '#2b5f8a', fg: '#ffffff', size: 13 });
+      drawStars(k.b, bx + bw - 40, ry + 46, 6.5, st, st, 17);
       if (G.cleared[i]) { k.b.save(); k.b.translate(bx - 26, ry + 20); k.b.rotate(-0.12); k.frame(-24, -11, 48, 22, '#d0282a', 2); T('합격', 0, 0, 13, '#d0282a', 'center', 800); k.b.restore(); }
     });
     const dk = { bg: '#2a2838', col: '#2a2838', fg: '#ffffff', ink: '#2a2838' };
@@ -205,6 +212,21 @@ const HUBUI = (() => {
     if (pages > 1) pager(k, w / 2, h - 33, hv.bpage, pages, 'bpage', dk);
     T(`합격 기준 ${Math.round(tune.pass_mark * 100)}점`, w - 16, h - 23, 11, '#6c6a80', 'right', 700);
     paperFx(k, { x: 0, y: 0, w, h });
+    if (hv.bsel != null && CONFIG.tiers[hv.bsel] && hv.bsel <= G.unlocked - 1) { // [새 틀 2단계] 시험 하나의 별 셋: 합격 · 미션(조심) · 미션(모험). 처음 딸 때만 크레딧 1
+      const i = hv.bsel, t = CONFIG.tiers[i], st = G.stars[i] || 0, ms = (CONFIG.missions && CONFIG.missions[t.id]) || [], x0 = 30, y0 = 40, w0 = w - 60, h0 = 186; btns.length = 0;
+      k.b.globalAlpha = 0.45; R(0, 0, w, h, '#000000'); k.b.globalAlpha = 1;
+      R(x0 + 3, y0 + 4, w0, h0, 'rgba(0,0,0,0.3)'); R(x0, y0, w0, h0, '#fbf9f1'); k.frame(x0, y0, w0, h0, '#2a2838', 2); R(x0, y0, w0, 26, '#2b5f8a');
+      T(`${i + 1}. ${t.name}`, x0 + 10, y0 + 13, fitText(k, `${i + 1}. ${t.name}`, w0 - 70, 14, 10), C.white, 'left', 800); drawStars(k.b, x0 + w0 - 46, y0 + 13, 6, st, st, 15);
+      T(`${t.subject} · ${t.qn * (t.parts ? t.parts.length : 1)}문항 · 별 하나 = 크레딧 1`, x0 + 10, y0 + 38, 10, '#6c6a80', 'left', 700);
+      [['합격하기', '합격'], ...ms.map((m, j) => [m[2], j ? '모험' : '조심'])].forEach(([text, tag], j) => { const y = y0 + 58 + j * 30, on = !!(st & (1 << j));
+        R(x0 + 8, y - 12, w0 - 16, 25, on ? '#fff3c8' : '#f1ede0'); drawStar(k.b, x0 + 22, y + 0.5, 7, on ? '#e0a823' : null, on ? '#8a6410' : '#a09a88');
+        T(tag, x0 + 36, y, 9, '#8a8676', 'left', 800); T(text, x0 + 66, y, fitText(k, text, w0 - 140, 12, 9), '#2a2838', 'left', 800);
+        T(on ? '받음' : '크레딧 1', x0 + w0 - 14, y, 11, on ? '#2f8a3a' : '#a06a10', 'right', 800); });
+      T('미션은 합격해야 인정', x0 + 10, y0 + h0 - 22, 10, '#8a8676', 'left', 700);
+      btn(k, x0 + w0 - 126, y0 + h0 - 34, 116, 26, G.cleared[i] ? '재응시 접수' : '응시 접수', 'exam:' + i, { bg: '#2b5f8a', col: '#2b5f8a', fg: '#ffffff', size: 13 });
+      btn(k, x0 + w0 - 196, y0 + h0 - 34, 62, 26, '닫기', 'bsel:x', { bg: '#2a2838', col: '#2a2838', fg: '#ffffff', size: 12 });
+      btns.push({ x: 0, y: 0, w, h, key: 'bsel:x' }); // 카드 밖을 누르면 닫는다
+    }
   }
 
   // ---- 폰: 집어 든 폰의 화면에 직접 그린다 (168x270). 알림 · 기록 · 설정 ----
@@ -213,7 +235,7 @@ const HUBUI = (() => {
     const { R, T } = k, C = PAL, w = PW, h = PH;
     if (hv.tip) return drawTip(k, hv.tip.t);
     R(0, 0, w, h, '#10131c');
-    R(0, 0, w, 20, '#0a0c12'); T(fmtRun(runSecs()), 7, 10.5, 11, C.hud, 'left', 800); T(`${won(STATE.shown)}원`, w - 7, 10.5, 12, C.gold, 'right', 800);
+    R(0, 0, w, 20, '#0a0c12'); T(fmtRun(runSecs()), 7, 10.5, 11, C.hud, 'left', 800); crText(k, w - 7, 10.5, STATE.shown, 12, C.gold);
     const tw = w / 3, unread = phoneUnread(), ty = h - 48, lt = { bg: '#1c2230', col: '#4a5a6a', fg: '#ffffff', ink: '#8fa0b8' };
     PHONE_TABS.forEach(([key, name], i) => {
       const on = hv.ptab === key, bx = i * tw;
@@ -246,11 +268,11 @@ const HUBUI = (() => {
         ry += 6; head('지금 상태');
         row('AI 모델', CONFIG.models[G.gear.model].name, C.hud);
         row('TV 빨간 등', `${'●'.repeat(G.lamps || 0)}${'○'.repeat(3 - (G.lamps || 0))}`, G.lamps >= 2 ? C.bad : G.lamps ? C.warn : C.white);
-        if (botRate() > 0) row('대리 응시 수입', `초당 ${won(botRate())}원`, C.gold);
+        { let n = 0; (G.stars || []).forEach(v => { n += (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1); }); row('모은 별', `★ ${n} / ${CONFIG.tiers.length * 3}`, C.gold); }
       } else {
         head('기록');
         row('시험 응시', `${s.exams}번`); row('합격·불합격·적발', `${s.passes} · ${s.fails} · ${s.caught}`); row('수석 합격(만점)', `${s.tops}번`);
-        row('직접 고른 답', `${s.selfQ}개`); row('AI가 고른 답', `${s.aiQ}개`); row('낸 응시료', `${won(s.fees)}원`); row('지금까지 번 돈', `${won(s.earned)}원`, C.gold);
+        row('직접 고른 답', `${s.selfQ}개`); row('AI가 고른 답', `${s.aiQ}개`); row('AI 학습 데이터', `${G.data || 0}개`); row('받은 크레딧', `${s.earned || 0}`, C.gold);
       }
       pager(k, w / 2, bottom - 22, hv.lpage, 2, 'lpage', lt);
     } else {
@@ -261,7 +283,7 @@ const HUBUI = (() => {
       if (typeof CAN_JUMP !== 'undefined' && CAN_JUMP) { // 테스트 전용: 단계 건너뛰기
         const J = STATE.jump || nextTierIndex() + 1, bw = Math.floor((w - 12 - 9) / 4); [['-5', '◀◀'], ['-1', '◀'], ['1', '▶'], ['5', '▶▶']].forEach(([d, lb], i) => btn(k, 6 + i * (bw + 3), ry, bw, 20, lb, 'jump:' + d, { size: 10 })); ry += 23;
         b(`${J}번 ${TIERS[J - 1].name.slice(0, 9)} 앞으로`, 'jump:go', { bg: '#12283a', col: '#5eb5f7', fg: '#ffffff' });
-        { const bk = hasBackup(), hw = bk ? Math.floor((w - 12 - 3) / 2) : w - 12; btn(k, 6, ry, hw, 23, G.opts.rich ? '돈: 무한' : '돈: 일반', 'opt:rich', { size: 10, bg: G.opts.rich ? '#3a2c08' : undefined, col: G.opts.rich ? '#f0c53a' : undefined, fg: G.opts.rich ? '#ffe9a8' : undefined }); if (bk) btn(k, 6 + hw + 3, ry, hw, 23, '기록 되살리기', 'jump:undo', { size: 10 }); ry += 26; } }
+        { const bk = hasBackup(), hw = bk ? Math.floor((w - 12 - 3) / 2) : w - 12; btn(k, 6, ry, hw, 23, G.opts.rich ? '크레딧: 무한' : '크레딧: 일반', 'opt:rich', { size: 10, bg: G.opts.rich ? '#3a2c08' : undefined, col: G.opts.rich ? '#f0c53a' : undefined, fg: G.opts.rich ? '#ffe9a8' : undefined }); if (bk) btn(k, 6 + hw + 3, ry, hw, 23, '기록 되살리기', 'jump:undo', { size: 10 }); ry += 26; } }
       { const hw = Math.floor((w - 12 - 3) / 2); btn(k, 6, ry, hw, 23, '코드 복사', 'save:export', { size: 10 }); btn(k, 6 + hw + 3, ry, hw, 23, '코드 붙여넣기', 'save:import', { size: 10 }); ry += 26; } // 저장 코드: 한 줄에 둘
       b(STATE.wipeArm > 0 ? '한 번 더 누르면 지워요' : '저장 지우고 처음부터', 'wipe', { bg: '#2a1218', col: PAL.bad, fg: '#ffd6da' });
       for (const ln of ['← → 고개 · Space 스캔', '1~4 마킹 · P 정지 · M 소리', STATE.standalone ? '홈 화면 앱으로 실행 중' : STATE.ios ? '공유 → 홈 화면에 추가' : '']) { if (ln && ry + 6 < bottom) T(ln, w / 2, ry + 6, 10, '#6f7a8c', 'center', 700); ry += 12; }
@@ -272,7 +294,7 @@ const HUBUI = (() => {
   function drawTip(k, t) { // 브로커의 제보: 폰이 저절로 들리고 메시지가 하나씩 뜬다
     const { R, T } = k, w = PW, h = PH, b = k.b;
     R(0, 0, w, h, '#17212b'); R(0, 0, w, 30, '#232e3c'); k.disc(17, 15, 9, '#55606e'); T('장비 팔던 사람', 32, 15, 12, '#ffffff', 'left', 800); T('방금', w - 8, 15, 9, '#8fa0b8', 'right', 700);
-    const msgs = [`${won(STATE.tipAmount || 0)}원. 오늘까지라고 했죠`, '답이 없으시네', '그럼 제보합니다', null, '방송국에 보냈어요 ㅎ'];
+    const msgs = [`${crWon(STATE.tipAmount || 0)}. 오늘까지라고 했죠`, '답이 없으시네', '그럼 제보합니다', null, '방송국에 보냈어요 ㅎ'];
     let y = 40; const n = Math.min(msgs.length, Math.floor(t / 0.8) + 1);
     for (let i = 0; i < n; i++) { const m = msgs[i];
       if (m == null) { R(8, y, 104, 58, '#232e3c'); b.save(); b.globalAlpha = 0.9; R(12, y + 4, 96, 50, '#3a4a3a'); R(12, y + 34, 96, 20, '#6b5a48'); R(46, y + 22, 30, 22, '#e8e2d4'); R(30, y + 10, 16, 16, '#1b1d24'); R(74, y + 8, 14, 14, '#1b1d24'); for (let j = 0; j < 12; j++) R(12 + (j % 6) * 16, y + 4 + Math.floor(j / 6) * 25, 16, 25, j % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)'); b.restore(); y += 64; continue; } // 흐릿한 시험장 사진

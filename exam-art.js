@@ -208,14 +208,14 @@ function drawNoticePaper(g, A) {
   g.strokeStyle = line; g.lineWidth = 4; g.strokeRect(26, 26, W - 52, H - 52); g.lineWidth = 1.5; g.strokeRect(34, 34, W - 68, H - 68);
   g.fillStyle = sub; g.textAlign = 'left'; g.font = `700 17px ${F}`; g.fillText(`시험관리위원회 제 2026-조사-${String(417 + A.tier * 13).padStart(4, '0')} 호`, 52, 66);
   g.fillStyle = ink; g.textAlign = 'center'; g.font = `800 50px ${F}`; g.fillText('재시험 출석 통보', W / 2, 170); g.fillRect(W / 2 - 200, 186, 400, 3); g.fillRect(W / 2 - 200, 192, 400, 1);
-  const sc = A.mail && A.mail.score != null ? A.mail.score : 100, rows = [['수험번호', String(31000000 + A.tier * 1234567), ink], ['성 명', '김 수 험', ink], ['대상 시험', `${A.tierName} (득점 ${sc})`, ink], ['사 유', sc >= 100 ? '만점 답안 재검증' : '제보에 따른 답안 재검증', red]];
+  const sc = A.mail && A.mail.score != null ? A.mail.score : 100, rows = [['수험번호', String(31000000 + A.tier * 1234567), ink], ['성 명', '김 수 험', ink], ['대상 시험', `${A.tierName} (득점 ${sc})`, ink], ['사 유', A.why === 'tip' ? '제보에 따른 답안 재검증' : A.why === 'bust' ? '부정행위 적발 · 답안 재검증' : sc >= 100 ? '만점 답안 재검증' : '제보에 따른 답안 재검증', red]];
   rows.forEach(([a, b, col], i) => { const y = 236 + i * 56; g.fillStyle = '#e2e3e0'; g.fillRect(56, y, 150, 56); g.lineWidth = 1.5; g.strokeRect(56, y, 150, 56); g.strokeRect(206, y, W - 262, 56);
     g.fillStyle = ink; g.textAlign = 'center'; g.font = `700 22px ${F}`; g.fillText(a, 131, y + 36); g.fillStyle = col; g.textAlign = 'left'; let fs = 24; g.font = `800 ${fs}px ${F}`; while (g.measureText(b).width > W - 300 && fs > 14) { fs--; g.font = `800 ${fs}px ${F}`; } g.fillText(b, 224, y + 37); });
   g.lineWidth = 3; g.strokeRect(56, 236, W - 112, 224);
   g.fillStyle = ink; g.textAlign = 'left'; g.font = `500 25px ${F}`;
   ['귀하는 답안 재검증 대상으로 선정되었습니다.', '조사관 입회하에 그날 출제된 문항 그대로', '다시 응시하시기 바랍니다.'].forEach((s, i) => g.fillText(s, 64, 520 + i * 40)); // 그날 본 문제가 그대로 나온다: 만점의 대가
   g.font = `800 25px ${F}`; g.fillText('전자기기와 안경류는 입실 전 제출합니다.', 64, 660);
-  g.font = `500 25px ${F}`; g.fillText('5문항 중 3문항 이상 맞히면 재검증을 마칩니다.', 64, 712); g.fillStyle = red; g.font = `800 25px ${F}`; g.fillText('미달하면 합격을 취소하고 고발합니다.', 64, 752);
+  g.font = `500 25px ${F}`; g.fillText('5문항을 모두 맞혀야 재검증을 마칩니다.', 64, 712); g.fillStyle = red; g.font = `800 25px ${F}`; g.fillText('하나라도 틀리면 합격 취소 · 장비를 압수합니다.', 64, 752);
   g.fillStyle = ink; g.textAlign = 'center'; g.font = `800 34px ${F}`; g.fillText('시험관리위원회 조사국장', W / 2 - 30, 870);
   g.save(); g.translate(W - 120, 858); g.rotate(-0.06); g.globalAlpha = 0.86; g.strokeStyle = red; g.lineWidth = 5; g.strokeRect(-44, -44, 88, 88); g.fillStyle = red; g.font = `800 28px ${F}`; g.fillText('조 사', 0, -6); g.fillText('국 장', 0, 28); g.restore();
   g.save(); g.translate(W - 128, 98); g.rotate(0.12); g.globalAlpha = 0.88; g.strokeStyle = red; g.lineWidth = 6; g.strokeRect(-88, -28, 176, 56); g.fillStyle = red; g.font = `800 32px ${F}`; g.textAlign = 'center'; g.fillText('출석 요구', 0, 12); g.restore();
@@ -264,18 +264,20 @@ function drawProbeHud(k, L, P, now, spot) { // 조사실: 초록 HUD 없이 맨�
   } else if (P.phase === 'play') {
     const s = Math.max(0, Math.ceil(P.left)), low = P.left < 10;
     k.SUB(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, W - 24, 24, 17, low && Math.floor(now * 4) % 2 ? '#ff6a6a' : '#ffffff', 'right');
-    k.SUB(`재시험 ${Math.min(P.qi + 1, P.qs.length)} / ${P.qs.length} · 3개 이상`, W - 24, 42, 9, '#ffffff', 'right');
+    k.SUB(`재시험 ${Math.min(P.qi + 1, P.qs.length)} / ${P.qs.length} · 다 맞히기`, W - 24, 42, 9, '#ffffff', 'right');
     if (P.qi === 0 && !P.mark) k.SUB('보기를 눌러 답하기 [1~4]', W - 24, 58, 9, '#e8e4da', 'right'); // 시험지 보기와 겹치지 않게 위쪽 시계 밑에
   } else if (P.phase === 'judge') k.SUB('(조사관이 답안지를 넘겨 본다)', W / 2, H - 34, 12, '#e8e4da');
   else if (P.phase === 'pass') { if (t > 0.5) k.SUB('조사관: …실력이셨군요. 돌아가셔도 됩니다.', W / 2, H - 34, 13); }
   else if (P.phase === 'fail') {
-    if (t < 1.6) k.SUB(`조사관: ${P.correct}개. 합격선에 못 미치네요.`, W / 2, H - 34, 13);
+    if (t < 1.6) k.SUB(`조사관: ${P.qs.length}개 중 ${P.correct}개. 다 맞히셨어야죠.`, W / 2, H - 34, 13);
     if (t > 2.0) { const red = Math.floor(now / 0.32) % 2; // 경광등
       gr = b.createLinearGradient(0, 0, W * 0.55, 0); gr.addColorStop(0, red ? 'rgba(255,40,40,0.5)' : 'rgba(40,90,255,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, H);
       gr = b.createLinearGradient(W, 0, W * 0.45, 0); gr.addColorStop(0, red ? 'rgba(255,40,40,0.2)' : 'rgba(40,90,255,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, H); }
     if (spot && t > 2.1) { const [sx, sy] = spot, a = Math.min(1, (t - 2.1) / 0.3) * (0.85 + Math.sin(now * 30) * 0.05); // 손전등이 내 얼굴을 비춘다
       gr = b.createRadialGradient(sx, sy, 2, sx, sy, 190); gr.addColorStop(0, `rgba(255,252,230,${0.95 * a})`); gr.addColorStop(0.12, `rgba(255,248,210,${0.5 * a})`); gr.addColorStop(1, 'rgba(255,248,210,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, H); }
-    if (t > 2.6 && t < 5.4) k.SUB('경찰입니다. 같이 가시죠.', W / 2, H - 34, 14);
+    const sz = P.seized, obj = s => { const c = s.charCodeAt(s.length - 1) - 0xAC00; return s + (c >= 0 && c < 11172 && c % 28 ? '을' : '를'); }; // 압수한 장비 (을/를)
+    if (t > 2.6 && t < (sz ? 4.0 : 5.4)) k.SUB('경찰입니다. 같이 가시죠.', W / 2, H - 34, 14);
+    else if (sz && t >= 4.0 && t < 5.4) k.SUB(`(경찰이 ${obj(sz.name)} 압수해 간다)`, W / 2, H - 34, 13, '#e8e4da');
     const off = Math.max(0, Math.min(1, (t - 5.0) / 0.9));
     if (off > 0) { const h = H / 2 * Math.min(1, off * 1.6), w2 = off > 0.62 ? W / 2 * Math.min(1, (off - 0.62) / 0.3) : 0; R(0, 0, W, h, '#000000'); R(0, H - h, W, h, '#000000'); R(0, 0, w2, H, '#000000'); R(W - w2, 0, w2, H, '#000000'); if (off > 0.55 && off < 0.98) { b.globalAlpha = 0.9; R(w2, H / 2 - 1, W - w2 * 2, 2, '#f4f4f0'); b.globalAlpha = 1; } }
   }
@@ -1203,6 +1205,16 @@ function drawExamOverlays(k, L, E, now, H) {
     let s1 = 12; while (k.TW(l1, s1, 800) > L.W - 40 && s1 > 9) s1--; k.SUB(l1, L.W / 2, L.H - 48, s1, C.white, 'center', 800);
     if (l2) { let s2 = 11; while (k.TW(l2, s2, 700) > L.W - 40 && s2 > 8) s2--; T(l2, L.W / 2, L.H - 30, s2, '#d8d3e6', 'center', 700); }
   }
+  if (E.ms && E.ms.list.length && !E.caught && !E.over && !E.finalQ && (E.start > 0 || (E.part === 0 && (E.clockT || 0) < 3.5 && !tier.mech.includes('tutorial')))) { // [새 틀 2단계] 이 시험의 미션 둘: 시작할 때 몇 초
+    const a = E.start > 0 ? 1 : Math.max(0, Math.min(1, (3.5 - (E.clockT || 0)) / 0.6)), y = E.start > 0 ? L.H - 30 : L.H - 22; k.b.globalAlpha = a;
+    const parts = E.ms.list.map((m, j) => ({ t: m[2], had: !!((G.stars[E.tier] || 0) & (2 << j)) })), lab = '미션', gap = 16;
+    let fs = 10.5; const wOf = f => k.TW(lab, f, 800) + 10 + parts.reduce((s, p) => s + 13 + k.TW(p.t, f, 700), 0) + gap * (parts.length - 1); while (wOf(fs) > L.W - 40 && fs > 8) fs -= 0.5;
+    let x = L.W / 2 - wOf(fs) / 2; k.b.globalAlpha = a * 0.62; k.R(x - 8, y - 9, wOf(fs) + 16, 18, '#0a0a0e'); k.b.globalAlpha = a; T(lab, x, y, fs, '#ffd678', 'left', 800); x += k.TW(lab, fs, 800) + 10; // 밝은 시험지 위에서도 읽히게 옅은 검은 띠
+    parts.forEach(p => { drawStar(k.b, x + 5, y - 0.5, fs * 0.5, p.had ? '#ffd678' : null, p.had ? '#b8902e' : 'rgba(255,255,255,0.85)'); x += 13; T(p.t, x, y, fs, '#f1eee4', 'left', 700); x += k.TW(p.t, fs, 700) + gap; });
+    k.b.globalAlpha = 1;
+  }
+  if (E.msToast && !E.caught && !E.over) { const m = E.msToast, a = m.t < 0.2 ? m.t / 0.2 : m.t > 2.6 ? Math.max(0, (3.2 - m.t) / 0.6) : 1, tw = k.TW(m.text, 10.5, 800) + 30, x0 = L.W / 2 - tw / 2, y0 = 30; // 미션이 채워지거나 깨지는 순간
+    k.b.globalAlpha = a * 0.8; k.R(x0, y0 - 10, tw, 20, '#0a0a0e'); k.b.globalAlpha = a; drawStar(k.b, x0 + 11, y0, 5, /달성/.test(m.text) ? '#ffd678' : null, m.col); k.T(m.text, x0 + 21, y0, 10.5, m.col, 'left', 800); k.b.globalAlpha = 1; }
   if (E.over && !E.caught) { const es = (typeof END_SAY !== 'undefined' && END_SAY[tier.id]) || ['답안지 걷겠습니다.', '시험 종료. 필기구 내려놓으세요.']; k.SUB(E.endLine || `${tier.staff[0].name}: "${E.all ? es[0] : es[1]}"`, L.W / 2, L.H - 48, 12, C.white, 'center', 800); } // 면접·구술은 시험마다 맞는 마지막 말 (END_SAY)
   if (E.caught && E.scare && E.scare.t < SCARE_T) { const t = E.scare.t, b = k.b; // 시안: 앞자리와 눈이 마주친 순간 — 번쩍 + 가장자리가 어두워지고, 글자는 아직 없다
     if (t < 0.16) { b.globalAlpha = 0.6 * (1 - t / 0.16); k.R(0, 0, L.W, L.H, '#ffe8e8'); b.globalAlpha = 1; }
