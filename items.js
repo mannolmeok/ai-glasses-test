@@ -76,7 +76,7 @@ const ITEMS = (() => {
   let SG = null;
   function zoneNow() { const t = TIERS[nextTierIndex()]; return t ? Math.max(0, Math.min(2, t.act - 1)) : 0; }
   function unlocked(d) { if (!d.u) return true; const i = TIERS.findIndex(t => t.id === d.u); return i < 0 || !!G.cleared[i]; }
-  function cap(S) { return [3, 4, 5][zoneNow()] + (S.own.includes('lining') ? 1 : 0); }
+  function cap(S) { return [3, 4, 5][zoneNow()] + (S.own.includes('lining') ? 1 : 0) + (typeof BOON !== 'undefined' ? BOON.bagAdd() : 0); } // [5단계 ②] 큰 가방 +2
   function used(S) { return S.pack.reduce((a, id) => a + (DEF[id] ? DEF[id].s : 0), 0); }
   function slotOwned(S) { return S.own.filter(id => DEF[id] && DEF[id].s > 0).length; }
   function sellV(d) { return Math.max(1, d.c - tune.sell_cut); }
@@ -192,11 +192,12 @@ const ITEMS = (() => {
     const S = st(), { R, T } = k, b = k.b, shop = hv.tab === 'items', sk = shake(t);
     if (shop && S.fresh) S.fresh = false; // 새 진열을 봤다
     const reg = (x, y, w, h, kk) => { if (!P.pop) btns.push({ x, y, w, h, key: kk }); }, hot = (x, y, w, h) => !P.pop && inR(hover, x, y, w, h);
-    const list = shop ? S.shop.map((o, i) => [DEF[o.id], i, o]) : S.own.map((id, i) => [DEF[id], i, null]);
+    const list = shop ? S.shop.map((o, i) => [DEF[o.id], i, o]) : S.own.map((id, i) => [DEF[id], i, null]).concat(typeof BOON !== 'undefined' ? BOON.list().map(d => [d, -1, null, true]) : []); // [5단계 ②] 보스 선물(양날 아이템)도 뒤에
     const per = 2, pages = Math.max(1, Math.ceil(list.length / per)); hv.page = Math.max(0, Math.min(pages - 1, hv.page));
     const top = 58, cw = 190, ch = 150;
     if (!list.length) { T(shop ? '진열된 상품이 없어요' : '가진 장비가 없어요', LW / 2, 118, 15, '#5a6474', 'center', 800); T(shop ? '열린 장비를 다 샀어요' : '상품 탭에서 산 장비가 여기 쌓여요', LW / 2, 142, 11, '#8a94a4', 'center', 700); }
-    list.slice(hv.page * per, hv.page * per + per).forEach(([d, idx, o], i) => {
+    list.slice(hv.page * per, hv.page * per + per).forEach(([d, idx, o, bn], i) => {
+      if (bn) { BOON.card(k, d, 6 + i * (cw + 8), top, cw, ch); return; }
       const cx = 6 + i * (cw + 8), cy = top, sold = shop && o.sold, poor = shop && !sold && G.cr < d.c, bx = cx + 6, by = cy + ch - 30, bw = cw - 12, h1 = hot(bx, by, bw, 24);
       R(cx, cy, cw, ch, '#ffffff'); k.frame(cx, cy, cw, ch, sold ? '#d0d5de' : GC[d.z], 2);
       icon(b, d, cx + 8, cy + 8, 46);
@@ -304,7 +305,7 @@ const ITEMS = (() => {
     if (title) return R; // 타이틀 뒤에 깔리는 시험장
     const S = st(), packed = S.pack.filter(id => S.own.includes(id));
     if (T.mech.includes('human')) { if (packed.length) R.q.push(['인간 인증 시험 · 장비를 쓸 수 없다', PAL.warn]); return R; } // 12-06 승민: 인간 인증 시험엔 장치·장비 없음
-    if (window.BOSS && BOSS[T.id] && params.get('boss') !== 'old') { if (packed.length) R.q.push(['입구에서 가방을 걷어 갔다 · 안경만 쓰고 들어간다', PAL.warn]); return R; } // 월가·인류의 마지막 시험: 안경만 (가방 걷는 장면은 5단계)
+    if (window.BOSS && BOSS[T.id] && params.get('boss') !== 'old') { if (packed.length && !(typeof BOON !== 'undefined' && BOON.bagScene(T))) R.q.push(['입구에서 가방을 걷어 갔다 · 안경만 쓰고 들어간다', PAL.warn]); return R; } // [5단계 ②] 새 틀은 가방 걷는 장면으로 (boss-boon.js) // 월가·인류의 마지막 시험: 안경만 (가방 걷는 장면은 5단계)
     R.on = true; R.list = packed; packed.forEach(id => { R.has[id] = true; });
     let n = 0; for (const id of packed) if (isBtn(DEF[id]) && n < KEYS.length) R.key[id] = KEYS[n++];
     R.tog = { dark: !!(R.has.dark && S.tog.dark), lowpow: !!(R.has.lowpow && S.tog.lowpow), persona: R.has.persona ? (S.tog.persona === 'b' ? 'b' : 'c') : null };

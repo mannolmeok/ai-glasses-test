@@ -1376,8 +1376,9 @@ const WORLD = (() => {
       if (st === 'eraser') { drawGadgetScreen(G2.lcdT.g, E, now, 'eraser'); G2.lcdT.t.needsUpdate = true; }
     }
     if (window.HAZ3D) HAZ3D(E, now, bossApi()); // 외계 시험의 방해 요소를 시험장에 그린다 (haz3d.js)
+    if (typeof BOON !== 'undefined' && BOON.ON) BOON.world(E, now, bossApi()); // [새 틀 5단계 ②] 보스 입실 때 가방 걷기 (boss-boon.js)
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
-    if (NOCONE) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false;
+    if (NOCONE || (typeof BOON !== 'undefined' && BOON.warnOff())) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false; // [5단계 ②] 뉴럴링코 베타: 시선 뿔(경고)도 끈다
     if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)
     draw(EX.scene, cam, now);
   }
@@ -1597,7 +1598,7 @@ const WORLD = (() => {
     const tv = pivot(sc, 0.16, 1.475, -0.57); tv.rotation.y = -0.1; tv.userData.action = 'tv';
     bx(tv, 0.4, 0.27, 0.07, 0, 0, 0.155, 0, hm('tv', 0x2a2930)); bx(tv, 0.14, 0.02, 0.09, 0x1b1a20, 0, 0.01, 0); bx(tv, 0.012, 0.1, 0.012, 0x4a4a52, 0.13, 0.33, -0.01).rotation.z = -0.35; bx(tv, 0.012, 0.1, 0.012, 0x4a4a52, 0.09, 0.33, -0.01).rotation.z = 0.3;
     const tvT = canvasTex(640, 360, true), tvFace = plane(tv, 0.36, 0.2025, new THREE.MeshBasicMaterial({ map: tvT.t, fog: false }), 0, 0.178, 0.036);
-    const tvLamps = [-1, 0, 1].map(i => { const m = glowMat(0x3a1a1c); bx(tv, 0.016, 0.016, 0.008, 0, i * 0.034, 0.05, 0.036, m); return m; });
+    const tvLamps = [-1, 0, 1].map(i => { const m = glowMat(0x3a1a1c); m.lampMesh = bx(tv, 0.016, 0.016, 0.008, 0, i * 0.034, 0.05, 0.036, m); return m; }); // lampMesh: 뒷거래 계약이면 셋째 칸을 감춘다 (boss-boon.js)
     // 책상 위 초콜릿: 누르면 집었다가 내려놓는다 (단맛은 참는 거라고 했다)
     const choco = pivot(sc, -0.76, 0.762, -0.3); choco.rotation.y = 0.45; choco.userData.action = 'choco';
     bx(choco, 0.13, 0.018, 0.055, 0x5a2c16, 0, 0.009, 0); bx(choco, 0.075, 0.02, 0.057, 0xc8302e, -0.03, 0.009, 0); bx(choco, 0.05, 0.021, 0.02, 0xf0d9a0, -0.03, 0.009, 0); for (let i = 0; i < 2; i++) bx(choco, 0.004, 0.019, 0.055, 0x3e1c0c, 0.025 + i * 0.03, 0.0095, 0);
@@ -1679,6 +1680,7 @@ const WORLD = (() => {
     HUB.lensM.color.setHex(g.stealth ? 0x8a6cd6 : [0xbfe8ff, 0x9fe0ff, 0x7fd6ff, 0x5fe0e8, 0x45e5ee][Math.min(4, Math.floor(g.lens / 2))]);
     HUB.mail.visible = !!(hv && hv.mail);
     { const u = hv && hv.chocoT != null ? clamp((now - hv.chocoT) / 1.3, 0, 1) : 1, lift = Math.sin(u * Math.PI); HUB.choco.visible = !!(hv && hv.choco); HUB.choco.position.y = 0.762 + lift * 0.09; HUB.choco.rotation.z = lift * 0.35; }
+    { const lm = typeof BOON !== 'undefined' ? BOON.lampMax() : 3; HUB.tvLamps.forEach((m, i) => { if (m.lampMesh) m.lampMesh.visible = i < lm; }); } // [5단계 ②] 뒷거래 계약: 칸 2
     HUB.tvLamps.forEach((m, i) => m.color.setHex(i < (G.lamps || 0) ? (i === G.lamps - 1 && hv && hv.tvNew && Math.floor(now * 3) % 2 ? 0xff9a8a : 0xff3b30) : 0x3a1a1c)); HUB.tvT.t.needsUpdate = true;
     const pc = hv && hv.parcel;
     HUB.parcel.visible = !!pc;

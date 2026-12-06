@@ -52,7 +52,7 @@ BOSS.hle = (() => {
   function start(E) {
     E.H = { t: 0, tr: null, flash: 0, crack: 0, say: null, beam: newBeam(1.6, 1), beamB: null, st: null, theft: null, mir: null, eyesOut: 0, stolen: false };
     E.staff.forEach(s => { s.bossCtl = true; s.phase = 'stand'; s.t = 0; s.dur = 1; });
-    E.jam = tune.hle_press; moreQ(Math.round(tune.hle_q)); E.timeLeft = E.timeTotal = tune.hle_time;
+    E.jam = tune.hle_press; moreQ(Math.round(tune.hle_q)); E.timeLeft = E.timeTotal = tune.hle_time + BOON.timeAdd(); /* [새 틀 5단계 ②] 벼락치기 모드: 단계마다 +30초 */
     const J = Number(params.get('hleph') || 0); // check only: 바로 2·3·최종 단계부터
     const JP = J >= 5 ? 3 : J >= 3 ? 2 : J - 1; // hleph: 2 눈의 폭풍 · 3 쪼개진 대본 · 4 거울 경주 · 5 최종
     for (let p = 1; p <= JP; p++) { E.qs.forEach((q, i) => { if (E.answers[i] == null) { E.answers[i] = q.answer; E.via[i] = 'ai'; } }); closePart(); beginPart(p, false); E.breakT = 0; if (E.H.tr) E.H.tr = null; if (p === 1) E.H.eyesOut = 1; if (p === 3) finalNow(); }
@@ -64,8 +64,8 @@ BOSS.hle = (() => {
   function part(p) {
     const E0 = E, H = E0.H; if (!H) return;
     E0.noStartLine = true; H.t = 0; E0.sigRate = null;
-    if (p === 1) { moreQ(Math.round(tune.hle_q)); E0.timeLeft = tune.hle_time; H.tr = { kind: 'shatter', t: 0, dur: 5.2 }; E0.breakT = 5.2; H.st = { t: 0, ev: [], end: 1.4, last: '', n: 0, baits: 0 }; }
-    else if (p === 2) { moreQ(Math.round(tune.hle_race_q)); E0.timeLeft = tune.hle_sc_time; H.tr = { kind: 'gather', t: 0, dur: 4.4 + GPRE }; E0.breakT = 4.4 + GPRE; H.mir = null; H.sc = newScript(); H.beamB = null; } // 먼저 쪼개진 대본(구술), 그다음 거울 경주
+    if (p === 1) { moreQ(Math.round(tune.hle_q)); E0.timeLeft = tune.hle_time + BOON.timeAdd(); H.tr = { kind: 'shatter', t: 0, dur: 5.2 }; E0.breakT = 5.2; H.st = { t: 0, ev: [], end: 1.4, last: '', n: 0, baits: 0 }; }
+    else if (p === 2) { moreQ(Math.round(tune.hle_race_q)); E0.timeLeft = tune.hle_sc_time + BOON.timeAdd(); H.tr = { kind: 'gather', t: 0, dur: 4.4 + GPRE }; E0.breakT = 4.4 + GPRE; H.mir = null; H.sc = newScript(); H.beamB = null; } // 먼저 쪼개진 대본(구술), 그다음 거울 경주
     else if (p === 3) { E0.jam = 1; if (G.ended) { E0.over = true; E0.all = true; E0.endT = 0; return; } E0.qs = E0.qs.filter(q => q.final).slice(-1); if (!E0.qs.length) { E0.over = true; E0.all = true; return; }
       H.tr = { kind: 'end', t: 0, dur: 3.2 }; E0.breakT = 3.2; }
   }

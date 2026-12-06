@@ -329,14 +329,15 @@ function drawResultHud(k, L, Rz, now, H) { // 결과 화면: 위에는 연동해
   if (sb) { const a2 = Math.min(1, Math.max(0, (now - Rz.shownAt - 0.45) / 0.25)), pop = a2 < 1 ? 0.8 + 0.3 * Math.sin(a2 * Math.PI / 2) : 1, bw = 66, bh = ch, bx2 = cx + cw + 8, by2 = cy;
     if (a2 > 0) { b.save(); b.globalAlpha = a2; b.translate(bx2 + bw / 2, by2 + bh / 2); b.scale(pop, pop); b.translate(-bw / 2, -bh / 2);
       rr(1, 4, bw, bh, 12, 'rgba(0,0,0,0.35)'); rr(0, 0, bw, bh, 12, 'rgba(28,30,38,0.94)');
-      if (Rz.reward > 0) { b.strokeStyle = 'rgba(255,214,120,0.85)'; b.lineWidth = 1.2; b.beginPath(); if (b.roundRect) b.roundRect(0.6, 0.6, bw - 1.2, bh - 1.2, 11.5); else b.rect(0.6, 0.6, bw - 1.2, bh - 1.2); b.stroke(); }
+      const rw = (Rz.reward || 0) + (Rz.deal || 0); // [새 틀 5단계 ②] 뒷거래 계약 사례금도 같이
+      if (rw > 0) { b.strokeStyle = 'rgba(255,214,120,0.85)'; b.lineWidth = 1.2; b.beginPath(); if (b.roundRect) b.roundRect(0.6, 0.6, bw - 1.2, bh - 1.2, 11.5); else b.rect(0.6, 0.6, bw - 1.2, bh - 1.2); b.stroke(); }
       drawStars(b, bw / 2 - 17, 16, 7, Rz.stars, Rz.stars0 || 0, 17);
-      const s = `+${Rz.reward || 0}`, tw = k.TW(s, 14, 800); drawCoin(b, bw / 2 - (tw + 16) / 2 + 6, 36, 6, false); T(s, bw / 2 - (tw + 16) / 2 + 16, 36, 14, Rz.reward > 0 ? '#ffd678' : '#9aa3b4', 'left', 800);
-      T(Rz.reward > 0 ? '크레딧' : '새 별 없음', bw / 2, 52, 7, '#9aa3b4', 'center', 700); b.restore(); }
+      const s = `+${rw}`, tw = k.TW(s, 14, 800); drawCoin(b, bw / 2 - (tw + 16) / 2 + 6, 36, 6, false); T(s, bw / 2 - (tw + 16) / 2 + 16, 36, 14, rw > 0 ? '#ffd678' : '#9aa3b4', 'left', 800);
+      T(rw > 0 ? '크레딧' : '새 별 없음', bw / 2, 52, 7, '#9aa3b4', 'center', 700); b.restore(); }
     // 카드 아래: 별 하나하나가 무엇이었나 (합격 · 미션 둘)
-    if (Rz.ms && Rz.ms.length && a2 > 0) { const px = cx, pw = cw + side, rows = [{ text: '합격', ok: true, had: !!((Rz.stars0 || 0) & 1) }].concat(Rz.ms), ph = rows.length * 15 + 8, py = cy + ch + 8; b.save(); b.globalAlpha = a2;
+    if (Rz.ms && Rz.ms.length && a2 > 0) { const px = cx, pw = cw + side, rows = [{ text: '합격', ok: true, had: !!((Rz.stars0 || 0) & 1) }].concat(Rz.ms, Rz.deal ? [{ text: '뒷거래 계약 · 합격 사례금', ok: true, had: false, deal: true }] : []), ph = rows.length * 15 + 8, py = cy + ch + 8; b.save(); b.globalAlpha = a2;
       rr(px, py, pw, ph, 9, 'rgba(18,20,26,0.82)');
-      rows.forEach((m, i) => { const y = py + 11 + i * 15, on = m.ok || m.had; drawStar(b, px + 14, y, 5, on ? '#ffd678' : null, on ? '#b8902e' : 'rgba(150,150,160,0.8)');
+      rows.forEach((m, i) => { const y = py + 11 + i * 15, on = m.ok || m.had; if (m.deal) drawCoin(b, px + 14, y, 4.5, false); else drawStar(b, px + 14, y, 5, on ? '#ffd678' : null, on ? '#b8902e' : 'rgba(150,150,160,0.8)');
         const tag = m.had ? '받은 별' : m.ok ? '+1' : '못 함', tw2 = k.TW(tag, 9, 800);
         let fs = 9.5; while (k.TW(m.text, fs, 700) > pw - 44 - tw2 && fs > 7.5) fs -= 0.5; T(m.text, px + 26, y, fs, on ? '#f1eee4' : '#a7a3b4', 'left', 700);
         if (!m.had && m.ok) { drawCoin(b, px + pw - 12 - tw2 - 8, y, 4.5, false); }

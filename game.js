@@ -675,7 +675,7 @@ function startExam(ti) {
   { const nh = CONFIG.helper.find(h => h.need && ti >= h.tier && (h.id === 'visa' ? T.act === 2 : T.act === 3) && !tgHas(h.id)); if (nh && !STATE.titleBuild && !params.get('scene')) { sfx.no(); STATE.note = { text: nh.block, t: 0 }; return false; } } // 조력자의 길이 있어야 넘어가는 구간
   const g = G.gear, firstEver = ti === 0 && G.stats.exams === 0, R = WORLD_LAYOUT(T);
   const IR = ITEMS.examStart(ti, T, !!STATE.titleBuild); GLASS.examStart(!!STATE.titleBuild); // [새 틀 3단계] 가방에 담아 온 장비 (타이머 손목시계 +5초 등)
-  const total = T.time * tune.time_scale + g.watch * tune.watch_bonus + IR.timeAdd;
+  const total = T.time * tune.time_scale + g.watch * tune.watch_bonus + IR.timeAdd + BOON.timeAdd(); // [5단계 ②] 벼락치기 모드: 교시마다 +30초
   E = { it: IR, tier: ti, T, layout: R, parts: T.parts ? T.parts.length : 1, part: 0, done: [], leftSum: 0, qs: [], qi: 0, answers: [], via: [], selfN: 0, aiN: 0, fee,
     timeLeft: total, timeTotal: total, sus: 0, aiSus: 0, caught: false, caughtBy: null, caughtHow: null, over: false, all: false, endT: 0, start: T.boss ? 2.6 : 1.8, breakT: 0,
     holding: false, autoHolding: false, rising: false, scan: 0, ai: false, fb: null, earbudT: 0, unsafeT: 0, tick: 0, beat: 0, listen: 0, float: 0, clockT: 0,
@@ -707,6 +707,7 @@ function startExam(ti) {
     }
     if (T.mech.includes('sticker')) { E.intro = { kind: 'sticker', t: 0, dur: 3.6 }; if (camOn) E.deadNext = 'sticker'; N.push({ text: camOn ? '단추 카메라가 스티커에 가려졌다. 이 시험은 AI 없이' : '옷 단추마다 스티커 (안경이라 상관없음)', col: camOn ? PAL.bad : PAL.good }); }
   }
+  BOON.bagIntro(E, T); // [새 틀 5단계 ②] 월가·인류의 마지막 시험: 입실 때 가방을 걷어 간다 (boss-boon.js)
   const names = [...T.mech.filter(m => !['tutorial', 'metal', 'glasscheck', 'sticker'].includes(m)).map(m => m === 'idcheck' && T.check === 'calc' ? MECH_NAME.calc : MECH_NAME[m]), ...T.sec.map(s => s === 'pulse' && T.pulse ? SEC_NAME[T.pulse] : SEC_NAME[s])].filter(Boolean); // 이름이 없는 장치(시선 추적·재배열 등)는 빼서 '마주 보는 면접 · '처럼 꼬리가 남지 않게
   if (names.length) N.push({ text: names.join(' · '), col: PAL.warn });
   if (T.noAuto && (g.autoscan > 0 || g.lens >= 7)) N.push({ text: 'AI 감독관이 이어폰·자동 스캔을 막는다', col: PAL.bad });
@@ -1147,7 +1148,7 @@ function getCaught() {
 function examHint() { // 첫 시험(모의평가)에서만, 한 번에 하나
   E.guide = null;
   if (E.dead) return E.dead === 'water' ? '안경이 물을 먹어 켜지지 않는다 · 직접 풀기' : E.dead === 'sticker' ? '단추 카메라가 가려졌다 · 직접 풀기' : E.dead === 'storm' ? '모래폭풍에 전원이 끊겼다 · 다시 켜질 때까지 기다리기' : E.dead === 'bolt' ? '번개에 안경이 꺼졌다 · 다시 켜질 때까지 기다리기' : 'EMP에 장비가 전부 꺼졌다 · 직접 풀기';
-  const q0 = E.qs[E.qi]; if (E.rising && (E.layout === 'table' || (q0 && q0.kind === 'essay'))) return '보고 있어요! 손 떼기';
+  const q0 = E.qs[E.qi]; if (E.rising && !BOON.warnOff() && (E.layout === 'table' || (q0 && q0.kind === 'essay'))) return '보고 있어요! 손 떼기';
   { const gh = gmkHint(q0); if (gh) return gh; } // [새 틀 5단계 ①] 듣기 녹음 · 스티커 · 젖은 안경
   if (q0 && q0.kind === 'essay' && !G.hints.essay) return '서술형: 꾹 눌러 읽고 옮겨 쓰기 · 손을 떼면 지워진다 · 볼 때는 멈추기';
   if (q0 && q0.kind === 'speak' && E.T.mech.includes('eyeline')) return null; // [AI 대면 면접] 조작 안내는 왼쪽 대본 탭 옆에 (drawEyeline)
@@ -1157,7 +1158,7 @@ function examHint() { // 첫 시험(모의평가)에서만, 한 번에 하나
   if (E.T.mech.includes('gaze') && !G.hints.iv) return E.layout === 'table' ? '화면 왼쪽을 꾹: 대본 읽기 · 오래 보면 탈락' : '가운데를 꾹: 대본 읽기 · 5초 넘게 보면 탈락';
   if (E.layout === 'table' && !G.hints.iv && !E.ai) return IVABC ? '내려오는 블록을 아래부터 차례로 (A · S · D) · 면접관이 볼 땐 멈추기' : '화면 왼쪽을 꾹: 대본 읽기 · 면접관이 볼 땐 떼기 (←)';
   if (E.tier !== 0 || G.stats.exams > 0) return null;
-  if (E.rising) return '누가 보고 있어요! 손 떼기';
+  if (E.rising && !BOON.warnOff()) return '누가 보고 있어요! 손 떼기'; // [5단계 ②] 뉴럴링코 베타: 경고 꺼짐
   // 첫 시험의 조작 안내: 한 번에 하나씩, 해 보면 다음으로 (책상 꾹 → 위 → 양옆 → 손 떼기)
   if (!G.hints.scan) { if (E.view === 'paper') E.guide = { k: 'hold', on: E.holding }; return null; }
   if (E.ai && !E.fb && !G.hints.pick) return E.ar ? 'AI가 고른 보기를 눌러 마킹 (1~4)' : E.gear.lens >= 1 ? '지우개 액정의 번호를 보고, 그 보기를 눌러 마킹 (1~4)' : '필통 속 폰의 번호를 보고, 그 보기를 눌러 마킹 (1~4)';
@@ -1193,11 +1194,12 @@ function updateExam(dt) {
     if (E.endT > (E.caught ? 2.0 + (E.scare ? SCARE_T : 0) : 0.9)) finishExam(); return; }
   if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
   if (E.intro) { // 입실 검사 장면: 탐지봉 · 안경 물에 담그기 · 단추 스티커
-    const I = E.intro, t0 = I.t; I.t += dt; takeReleases(); E.holding = false; E.hint = null; const v = I.kind === 'metal' ? 'front' : 'paper'; if (E.layout === 'room' && E.view !== v) setView(v); E.viewT = Math.min(1, E.viewT + dt / tune.look_time);
+    const I = E.intro, t0 = I.t; I.t += dt; takeReleases(); E.holding = false; E.hint = null; const v = I.kind === 'metal' || (I.kind === 'bag' && I.alien) ? 'front' : 'paper'; if (E.layout === 'room' && E.view !== v) setView(v); E.viewT = Math.min(1, E.viewT + dt / tune.look_time);
     const at = s => t0 < s && I.t >= s;
     if (I.kind === 'metal') { if (at(1.5)) { sfx.beep(); sfx.no(); } }
     else if (I.kind === 'water') { if (at(1.3)) sfx.warp(); if (at(3.4)) (I.ok ? sfx.ai : sfx.no)(); }
     else if (I.kind === 'sticker') { for (const s of [0.9, 1.4, 1.9]) if (at(s)) sfx.pencil(); }
+    else if (I.kind === 'bag') BOON.introStep(I, at); // [5단계 ②] 가방 걷기
     if (I.t >= I.dur) { E.intro = null; if (E.deadNext) { E.dead = E.deadNext; E.deadNext = null; } }
     return;
   }
@@ -1229,7 +1231,7 @@ function updateExam(dt) {
   E.timeLeft -= dt * warp * ITEMS.clockK(); E.clockT += dt; // 정지 손목시계 · 파본 확인 동안은 시계가 멈춘다
   if (E.timeLeft <= 0) { E.timeLeft = 0; endPart(false); return; }
   for (const s of E.staff) if (!s.bossCtl) stepStaff(s, T, dt * warp * ITEMS.staffK()); // 라벤더 디퓨저 // 보스가 움직이는 감독관은 보스 쪽에서
-  if (E.ar && !E.boss && !E.dead && hudStage(E) === 'brain') { // 뉴럴링코 '예감': 돌아보기 직전에 심장이 먼저 뛴다
+  if (E.ar && !E.boss && !E.dead && hudStage(E) === 'brain' && !BOON.warnOff()) { // 뉴럴링코 '예감': 돌아보기 직전에 심장이 먼저 뛴다
     if (E.staff.some(s => omenOf(s) > 0)) { E.omenB = (E.omenB || 0) - dt; if (E.omenB <= 0) { E.omenB = 0.5; toneAt(62, 0.1, 'sine', 0.3, 0); toneAt(52, 0.13, 'sine', 0.24, 0.16); } } else E.omenB = 0; }
   if (E.labSay) { E.labSay.t += dt; if (E.labSay.t > 2.2) E.labSay = null; }
   if (E.gasp > 0) E.gasp -= dt;
@@ -1360,11 +1362,11 @@ function updateExam(dt) {
   if (!hold && !E.ai && !E.fb && E.scan > 0 && !ITEMS.keep(dt)) E.scan = Math.max(q.itFloor || 0, table ? Math.floor(E.scan * 4 + 1e-6) / 4 : tune.scan_drop >= 10 ? 0 : Math.max(0, E.scan - tune.scan_drop * dt)); // 책갈피 칩 3초 · 오답 지우개 칩이 지운 데까지는 남는다 // 손을 떼면 스캔이 처음으로 돌아간다
   ITEMS.onHold(hold); E.wasHold = hold; E.holding = hold; E.autoHolding = autoHold && !manual;
   E.rising = (risky && th.r > 0) || th.idle > 0;
-  if (risky && th.r > 0) { E.sus += th.r * (dt + late); E.source = th.src; msHit(th.kinds); }
+  if (risky && th.r > 0) { E.sus += th.r * (dt + late) * BOON.riskK(hold); E.source = th.src; msHit(th.kinds); } // [5단계 ②] 과열 칩 ×1.5(스캔 중) · 암막 렌즈 ×0.5
   if (th.idle > 0) { E.sus += th.idle * dt; msHit(th.ik); if (!(risky && th.r > 0)) E.source = { how: E.mindRead ? 'mind' : atDesk ? 'check' : 'webcam', by: E.staff.find(s => s.phase === 'check') || E.staff[0] }; }
   if (!E.rising) E.sus -= tune.sus_decay * dt * ITEMS.decayK(); // 목캔디 · 명상 염주
   E.sus = clamp(E.sus, 0, 1);
-  if (E.sus >= 1) { getCaught(); return; }
+  if (E.sus >= BOON.susMax() - 1e-9) { getCaught(); return; } // [5단계 ②] 큰 가방: 의심 한도 60
   E.cover = listen && g.earbud > 0 && g.earbud < 4 && !gmkListenOn(q) ? earCover() : null; // 듣기 중에 화면 왼쪽·오른쪽을 누르면 그쪽 귀를 손으로 가린다 (그동안은 받아 적지 못한다)
   if (gmkListenOn(q)) gmkListen(q, dt, held || penHold); // [새 틀 5단계 ①] 토익 듣기: 방송 중 꾹 누른 만큼 녹음
   else if (listen && !E.ai && !E.fb && !E.dead && ((g.earbud > 0 && !E.cover) || penHold)) { E.listen += dt / tune.listen_time; if (E.listen >= ITEMS.listenNeed()) { E.listen = 1; completeScan(); } } // 이어폰이 방송을 받아쓴다
@@ -1372,14 +1374,14 @@ function updateExam(dt) {
     if (table) G.hints.iv = true;
     const before = Math.floor(E.scan * 3 + 1e-6);
     const labSlow = (M_.includes('spin') ? 1 + 2.2 * Math.abs(E.roll || 0) : 1) * (M_.includes('helmet') ? 1 + 2.5 * (E.fog || 0) : 1) * (M_.includes('mirror') ? 1.6 : 1);
-    const secs = scanSecondsAt(Math.max(3, g.lens - (E.omegaDown || 0))) * (E.jam || 1) * (E.edgeScan || 1) * labSlow * E.stickerSlow * (T.mech.includes('long') ? GLASS.longK(tune.long_scan) : 1) * (T.mech.includes('fatigue') ? 1 + tune.fatigue_step * E.part * gearCut(g.eyedrop) : 1) * ITEMS.scanK() * GLASS.scanK();
+    const secs = BOON.scanK() * scanSecondsAt(Math.max(3, g.lens - (E.omegaDown || 0))) * (E.jam || 1) * (E.edgeScan || 1) * labSlow * E.stickerSlow * (T.mech.includes('long') ? GLASS.longK(tune.long_scan) : 1) * (T.mech.includes('fatigue') ? 1 + tune.fatigue_step * E.part * gearCut(g.eyedrop) : 1) * ITEMS.scanK() * GLASS.scanK();
     if (E.scan < GLASS.scanFloor()) E.scan = GLASS.scanFloor(); /* [4단계] 군용 정찰 렌즈: 스캔 시작이 빠르다 */
     E.scan += (dt + late) / secs * (1 - tune.float_wobble * (g.floaty ? 0.4 : 1) * E.float) * (E.sigRate == null ? 1 : E.sigRate); // [용궁] 신호가 약하면 느리게
     E.tick += dt; if (E.tick > ((E.jam || 1) > 1 ? 0.3 : 0.12)) { E.tick = 0; ((E.jam || 1) > 1 ? sfx.scanJam : sfx.scan)(); } // 전파 방해 중에는 스캔 소리도 굼뜨게
     if (E.scan >= 1) { if (ITEMS.scanEnd(q)) E.scan = 2 / 3 + 1e-6; else completeScan(); } // 저전력 모드 · AI 성격 '신중'은 오답 둘만
     else if (Math.floor(E.scan * 3 + 1e-6) > before) sfx.elim();
   }
-  if (E.ai && !E.fb && g.lens >= 7 && !T.noAuto && !essay && q.conf >= tune.earbud_threshold && q.wetAlt == null) { /* 자동 마킹은 뇌 임플란트부터: 그 전에는 답을 직접 고른다 */ E.earbudT += dt; if (E.earbudT >= tune.earbud_delay) markAnswer(q.aiPick, 'auto'); }
+  if (E.ai && !E.fb && (g.lens >= 7 && q.conf >= tune.earbud_threshold || BOON.autoAll()) && !T.noAuto && !essay && q.wetAlt == null) { /* [5단계 ②] 뉴럴링코 베타: 확신도와 상관없이 전부 */ /* 자동 마킹은 뇌 임플란트부터: 그 전에는 답을 직접 고른다 */ E.earbudT += dt; if (E.earbudT >= tune.earbud_delay) markAnswer(q.aiPick, 'auto'); }
   if (E.fb) { E.fb.t += dt; if (E.fb.t >= (E.fb.hold || 0.35) && !E.caught) nextQuestion(); }
   if (E.sus > 0.3) { E.beat -= dt; if (E.beat <= 0) { E.beat = 1 - 0.55 * E.sus; sfx.beat(0.08 + 0.12 * E.sus); } } else E.beat = 0;
   E.hint = examHint();
@@ -1394,12 +1396,12 @@ function finishFinal(pick) {
 }
 function tvNews(it) { G.tv.push(it); if (G.tv.length > 12) { const cut = G.tv.length - 12; G.tv.splice(0, cut); G.tvSeen = Math.max(0, G.tvSeen - cut); } } // 고시원 TV에 나오는 뉴스
 function addLamp(why) { // TV 밑 빨간 등: 만점·적발·제보마다 하나씩 (why: perfect·bust·tip). 조사실을 다녀오거나 구간을 넘어가면(국내 → 해외 → 외계) 꺼진다
-  G.lamps = Math.min(3, (G.lamps || 0) + 1); if (why) G.flags.lampWhy = why;
-  if (G.lamps === 2 && !G.audit && !G.black && !G.flags.demand) { // [새 틀 2단계] 등이 처음 2개가 되면 브로커가 한 번 돈을 요구한다 (내면 등 하나를 꺼 준다, 다음 시험이 끝날 때까지 안 내면 제보)
+  G.lamps = Math.min(BOON.lampMax(), (G.lamps || 0) + 1); if (why) G.flags.lampWhy = why; // [5단계 ②] 뒷거래 계약이면 칸이 2
+  if (G.lamps === 2 && BOON.lampMax() > 2 && !G.audit && !G.black && !G.flags.demand) { // [새 틀 2단계] 등이 처음 2개가 되면 브로커가 한 번 돈을 요구한다 (내면 등 하나를 꺼 준다, 다음 시험이 끝날 때까지 안 내면 제보)
     G.flags.demand = true; G.black = { amount: tune.broker_demand, n: 1, seen: true };
     addNews('tg', '텔레그램 새 메시지: "사장님, TV 보셨어요? 빨간 불이 두 개던데"');
   }
-  if (G.lamps >= 3 && !G.audit && G.lastPass) { // 셋 다 켜지면 가장 최근에 합격한 시험을 다시 치르라는 통보가 온다 (면접처럼 종이로 못 보는 시험이면 가장 최근의 필기시험)
+  if (G.lamps >= BOON.lampMax() && !G.audit && G.lastPass) { // 셋 다 켜지면 가장 최근에 합격한 시험을 다시 치르라는 통보가 온다 (면접처럼 종이로 못 보는 시험이면 가장 최근의 필기시험)
     G.audit = Object.assign({}, paperAudit(G.lastPass), { why: G.flags.lampWhy || 'perfect' }); G.black = null;
     tvNews({ tag: '속보', h: '고득점자 재검증 착수… 재시험 통보', s: `${G.audit.tierName} 합격자에게 출석 요구`, tk: ['시험관리위 "조사관 입회하에 다시 치른다"', '합격선 미달이면 합격 취소·고발', '전자기기 반입 단속 강화'], icon: 'paper', cap: '자료 화면 · 답안지' });
     addNews('reg', `시험관리위원회: ${G.audit.tierName} 재시험 출석 통보. 우편을 확인하세요`);
@@ -1502,12 +1504,12 @@ function unlockNews(ti) { // 처음 합격: 신상 입고, 새 AI 모델, 다음
   return out;
 }
 function finishExam() {
-  const T = E.T, pass = Math.round(tune.pass_mark * 100);
+  const T = E.T, passMark = tune.pass_mark + BOON.passAdd(), pass = Math.round(passMark * 100); // [5단계 ②] 벼락치기 모드: 합격선 70
   if (E.caught && E.done.length < E.parts * T.qn) { closePart(); while (E.done.length < E.parts * T.qn) E.done.push({ r: '-' }); }
   msFrame();
   const ivx = T.mech.includes('interview') || T.mech.includes('gaze'); // 면접(웹캠·대면·스피킹·최종 면접)은 만점이 나오지 않는다: 그래서 빨간 등도 조사실도 없다
   const marks = E.done, qn = marks.length, correct = Math.min(marks.filter(m => m.r === 'O').length + marks.reduce((a, m) => a + (m.part || 0), 0) + (E.ivScore != null ? E.ivScore - (E.ivPass || 0) : 0), ivx ? qn * tune.iv_cap : Infinity), score = Math.round(correct / qn * 100);
-  let passed = !E.caught && !E.forceFail && correct / qn >= tune.pass_mark - 1e-9, perfect = passed && correct === qn, audited = false; const jack = false; // 만점 상금 3배는 없어졌다 (새 틀 2단계)
+  let passed = !E.caught && !E.forceFail && correct / qn >= passMark - 1e-9, perfect = passed && correct === qn, audited = false; const jack = false; // 만점 상금 3배는 없어졌다 (새 틀 2단계)
   const heat0 = 0, tut = T.mech.includes('tutorial'), lamps0 = G.lamps || 0, bonus = 0, coach = 1;
   // [새 틀 2단계] 별 3개 = 합격 + 미션 둘. 처음 딴 별만 크레딧 1씩 (이미 딴 별은 다시 주지 않는다). 미션은 합격해야 인정
   const st0 = G.stars[E.tier] || 0, ms = passed ? msEval(perfect) : [false, false], st = st0 | (passed ? 1 : 0) | (ms[0] ? 2 : 0) | (ms[1] ? 4 : 0), got = st & ~st0;
@@ -1525,6 +1527,7 @@ function finishExam() {
       unlock = unlockNews(E.tier).join(' · '); if (unlock) sfx.news();
     }
   }
+  const deal = passed && !tut ? BOON.passCr() : 0; if (deal) { G.pending = (G.pending || 0) + deal; addNews('bank', `[입금] 뒷거래 계약 사례금 ${crWon(deal)} (크레딧 ${deal})`); } // [5단계 ②] 뒷거래 계약
   G.pending = (G.pending || 0) + reward; loop('result'); if (reward > 0) loop('reward'); // 크레딧은 고시원에 돌아갈 때 입금 문자로 들어온다
   if (reward > 0) addNews('bank', `[입금] ${T.pay} ${crWon(reward)} (크레딧 ${reward})`);
   if (!tut) G.mail = { tier: E.tier, tierName: T.name, marks, correct, qn, pass, score, caught: E.caught, passed, stamp: audited ? '합격 취소' : E.caught ? '부정행위' : perfect ? '수석 합격' : passed ? '합격' : '불합격' };
@@ -1536,7 +1539,7 @@ function finishExam() {
     if (n === 1) { tvNews({ tag: '사회', h: `${T.name} 사상 첫 만점자 나왔다`, s: '출제위원 "만점이 나올 수 없게 낸 시험인데…"', tk: ['수험생 커뮤니티 "사람 맞나" 술렁', '시험관리위 "답안지 원본 확인 중"', '내일 전국 흐리고 비'], icon: 'room', cap: '자료 화면 · 시험장' }); }
     else tvNews({ tag: '속보', h: '잇따른 만점… 당국 "전수조사 검토"', s: `${T.name}에서도 만점 · 같은 수험번호`, tk: ['시험관리위 "고득점자 답안 재검증 준비"', '전자기기 반입 단속 강화', 'AI 안경 판매량 석 달 새 4배'], icon: 'paper', cap: '자료 화면 · 답안지' });
     addLamp('perfect');
-    lampLine = G.lamps >= 3 ? '(감독관이 내 수험번호를 받아 적는다)' : G.lamps === 2 ? '(감독관이 내 답안지를 들고 어딘가로 전화를 건다)' : '감독관: …이 시험은 만점이 나올 수가 없는데.';
+    lampLine = G.lamps >= BOON.lampMax() ? '(감독관이 내 수험번호를 받아 적는다)' : G.lamps === 2 ? '(감독관이 내 답안지를 들고 어딘가로 전화를 건다)' : '감독관: …이 시험은 만점이 나올 수가 없는데.';
   } else if (!tut && E.caught && !G.audit && E.tier >= tune.lamp_from && ITEMS.fine()) { // [새 틀 3단계] 벌금 봉투: 크레딧 2 를 내고 빨간 등은 안 켜진다 (시험은 그대로 실패)
     lampLine = '(벌금 봉투를 내밀었다 · 크레딧 2 · 빨간 등은 안 켜졌다)';
   } else if (!tut && E.caught && !G.audit && E.tier >= tune.lamp_from) { // [새 틀 2단계] 적발돼도 빨간 등이 하나 켜진다
@@ -1544,15 +1547,16 @@ function finishExam() {
     tvNews(n === 1 ? { tag: '사회', h: `${T.name} 시험장서 부정행위 적발`, s: '감독관 "안경이 이상했다"… 신원 확인 중', tk: ['시험관리위 "적발자 명단 공유"', '전자기기 반입 단속 강화', '내일 전국 맑음'], icon: 'room', cap: '자료 화면 · 시험장' }
       : { tag: '속보', h: '부정행위 적발 잇따라… "같은 수법"', s: `${T.name}에서도 적발 · 당국 "동일인 여부 확인"`, tk: ['시험관리위 "합격자 답안 재검증 검토"', '전자기기 반입 단속 강화', 'AI 안경 판매량 석 달 새 4배'], icon: 'paper', cap: '자료 화면 · 답안지' });
     addLamp('bust');
-    lampLine = G.lamps >= 3 ? '(감독관이 내 수험번호를 받아 적는다)' : G.lamps === 2 ? '(감독관이 무전기로 내 수험번호를 부른다)' : '감독관: 이름이랑 수험번호 적고 나가세요.';
+    lampLine = G.lamps >= BOON.lampMax() ? '(감독관이 내 수험번호를 받아 적는다)' : G.lamps === 2 ? '(감독관이 무전기로 내 수험번호를 부른다)' : '감독관: 이름이랑 수험번호 적고 나가세요.';
   }
-  if (!tut && passed && G.lamps >= 3 && !G.audit) addLamp(); // 제보로 먼저 셋이 찼다면 이번 합격이 재검증 대상
+  if (!tut && passed && G.lamps >= BOON.lampMax() && !G.audit) addLamp(); // 제보로 먼저 셋이 찼다면 이번 합격이 재검증 대상
   if (passed && first && TIERS[E.tier + 1] && TIERS[E.tier + 1].act !== T.act && !G.audit && G.lamps > 0) { G.lamps = 0; addNews('reg', `${CONFIG.acts[T.act - 1]} 시험을 다 마쳤다. 켜져 있던 빨간 등이 모두 꺼졌다`); } // [새 틀 2단계] 구간을 넘어가면 등이 꺼진다
   if (final && !G.ended) { G.ended = true; addRecord(); }
   RZ = { tier: E.tier, tierName: T.name, passed, perfect, jack, caught: E.caught, correct, qn, score, pass, reward, bonus, coach, pay: T.pay, fee: 0, stars: st, stars0: st0, ms: missionsOf(E.tier).map((m, j) => ({ text: m[2], ok: !!ms[j], had: !!(st0 & (2 << j)) })),
-    marks, self: E.selfN, ai: E.aiN, heat0, heat: 0, lamps0, lamps: G.lamps, lampLine, audited, tut, unlock, final, next: passed ? (final ? 'end' : E.tier + 1) : null, focus: passed ? 'next' : 'retry', canRetry: true, canNext: true };
+    marks, self: E.selfN, ai: E.aiN, heat0, heat: 0, lamps0, lamps: G.lamps, lampLine, audited, tut, unlock, final, deal, next: passed ? (final ? 'end' : E.tier + 1) : null, focus: passed ? 'next' : 'retry', canRetry: true, canNext: true };
   perfect ? sfx.top() : passed ? sfx.pass() : sfx.fail();
   RZ.stamp = audited ? '합격 취소' : E.caught ? '부정행위' : perfect ? '수석 합격' : passed ? '합격' : '불합격';
+  BOON.offer(T, passed, tut); // [5단계 ②] 변호사시험·월가 면접을 붙으면 양날 아이템 셋 중 하나
   E.result = RZ; E.holding = false; E.scan = 0; E.rising = false; E.sus = Math.min(E.sus, 0.4); // 가채점은 기기 화면에, 통지표는 우편으로
   events.push({ type: 'result', passed, perfect, caught: E.caught, correct, reward, fee: 0, stars: st, gain: got });
   ITEMS.onExamEnd(passed); // [새 틀 3단계] AI마켓 진열 갱신 셈 (3판마다) · 해외·외계 첫 입장 무료 초기화권
@@ -1877,6 +1881,7 @@ const scenes = {
   results: {
     update() {
       takeReleases();
+      if (BOON.resultsInput()) return; // [새 틀 5단계 ②] 보스 뒤 양날 아이템 고르는 동안은 결과 화면 단추가 안 눌린다
       const act = key => {
         openParcels(); settle();
         if (key === 'retry') { if (!startExam(RZ.tier)) goHub('board'); }
@@ -1890,7 +1895,7 @@ const scenes = {
     },
     draw(B) {
       RZ.canRetry = true; RZ.canNext = RZ.next != null && !RZ.final; // 응시료가 없어졌다
-      WORLD.renderExam(E, now); drawExamHud(B.k, B.L, E, now, hudSet()); BTNS = drawResultHud(B.k, B.L, RZ, now, hudSet()); if (RZ.lampLine && RZ.shownAt != null && now - RZ.shownAt > 0.6) B.k.SUB(RZ.lampLine, B.L.W / 2, RZ.ms && RZ.ms.length && RZ.passed ? 150 : 104, 12, '#ffffff', 'center'); drawNote(B);
+      WORLD.renderExam(E, now); drawExamHud(B.k, B.L, E, now, hudSet()); BTNS = drawResultHud(B.k, B.L, RZ, now, hudSet()); if (RZ.lampLine && RZ.shownAt != null && now - RZ.shownAt > 0.6) B.k.SUB(RZ.lampLine, B.L.W / 2, RZ.ms && RZ.ms.length && RZ.passed ? (RZ.deal ? 165 : 150) : 104, 12, '#ffffff', 'center'); drawNote(B); BOON.drawPick(B.k, B.L); // [5단계 ②]
     },
   },
   ending: {
@@ -1997,6 +2002,7 @@ if (params.get('data')) G.data = Number(params.get('data')); // check only: AI �
 if (params.get('auto') === '0') G.gear.autoscan = 0; // check only: 자동 스캔 없이 직접 해 본다
 if (params.get('lens')) { G.gear.lens = Number(params.get('lens')); syncGear(); } // check only: 촬영·표시 장비 단계를 정해서 본다
 if (params.get('gpick') || params.get('gmet')) GLASS.checkSet(params.get('gpick'), params.get('gmet')); // check only: ?gpick=eye,eye,shadow (안경 갈래) · ?gmet=1
+if (params.get('boon') && params.get('boon') !== '0') BOON.checkSet(params.get('boon')); // check only: ?boon=chip,neural (보스 뒤 양날 아이템을 가진 것으로)
 if (params.get('items') || params.get('ishop') || params.get('ipop')) ITEMS.checkSet(params.get('items'), params.get('ishop'), params.get('ipop')); // check only: ?items=ring,tea (가진 것 + 가방에) · ?ishop=진열 · ?ipop=buy:0
 if (params.get('molekit')) { G.flags.moleMet = true; (G.tg || (G.tg = {})).molekit = true; } else if (params.get('molemet')) G.flags.moleMet = true; // molemet: 앞자리에게 걸린 뒤(텔레그램 제안이 와 있는 상태) // check only (?mole2=1): 텔레그램 '앞자리 감지 업데이트'를 이미 받은 상태로 본다
 state = makeState();

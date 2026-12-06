@@ -359,7 +359,7 @@ function drawScreenTexture(g, E, now) {
   g.fillStyle = '#1d3557'; g.fillRect(0, 0, SCREEN_W, 74);
   g.fillStyle = '#ffffff'; g.font = `800 30px ${F}`; g.textAlign = 'left'; g.fillText('TOEFL iBT  |  Reading', 28, 48);
   g.textAlign = 'center'; g.fillText(`Question ${E.qi + 1} of ${E.qs.length}`, SCREEN_W / 2 + 60, 48);
-  const sec = Math.max(0, Math.ceil(E.timeLeft)); g.textAlign = 'right'; g.fillText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, SCREEN_W - 28, 48);
+  const sec = Math.max(0, Math.ceil(E.timeLeft)); g.textAlign = 'right'; g.fillText((typeof BOON !== 'undefined' && BOON.clockOff()) ? '--:--' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, SCREEN_W - 28, 48); // [5단계 ②] 암막 렌즈: 남은 시간이 안 보인다
   g.fillStyle = '#dfe4ec'; g.fillRect(488, 92, 4, SCREEN_H - 120);
   g.fillStyle = '#c8ced8'; for (let i = 0; i < 7; i++) g.fillRect(36, 330 + i * 34, 400 - (i * 53) % 140, 14); // 지문(흐릿한 줄)
   g.fillStyle = '#1d2433'; g.textAlign = 'left';
@@ -486,7 +486,7 @@ function brainEdge() { // 렌즈 모양(안경 단계와 같은 둥근 테)의 �
   const at = s => { const d = Math.max(0, Math.min(1, s)) * len; let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const u = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u, i]; };
   return (BRAIN_EDGE = { P, cum, len, at }); }
 function drawBrainFrame(k, E, now, n, cxq, yc) { // 신경막: 남은 시간만큼 금빛 (불꽃이 오른쪽 위 마디에서 출발해 시계 방향으로 한 바퀴 돌아 다시 마디로) — 위쪽 답안 줄은 막에 매달린다
-  const B = brainEdge(), fr = E.finalQ ? 1 : E.timeTotal ? Math.max(0, Math.min(1, E.timeLeft / E.timeTotal)) : 1, lowT = !E.finalQ && E.timeLeft < 10, sh = 1 - fr, beat = Math.max(0, 1 - (now % 1) * 3), G1 = '#ffd678', col = lowT ? '#ff6a6a' : G1, [hx, hy, hi] = B.at(sh);
+  const B = brainEdge(), fr = E.finalQ || (typeof BOON !== 'undefined' && BOON.clockOff()) ? 1 : E.timeTotal ? Math.max(0, Math.min(1, E.timeLeft / E.timeTotal)) : 1, lowT = !E.finalQ && !(typeof BOON !== 'undefined' && BOON.clockOff()) && E.timeLeft < 10, sh = 1 - fr, beat = Math.max(0, 1 - (now % 1) * 3), G1 = '#ffd678', col = lowT ? '#ff6a6a' : G1, [hx, hy, hi] = B.at(sh);
   hudDraw(k, c => { c.lineJoin = 'round'; c.lineCap = 'round';
     c.strokeStyle = 'rgba(201,160,255,0.38)'; c.lineWidth = 1.1; c.beginPath(); B.P.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.stroke(); // 다 쓴 막: 흐린 보라
     const lit = () => { c.beginPath(); c.moveTo(hx, hy); for (let i = hi; i < B.P.length; i++) c.lineTo(B.P[i][0], B.P[i][1]); };
@@ -499,7 +499,7 @@ function drawBrainFrame(k, E, now, n, cxq, yc) { // 신경막: 남은 시간만�
   drawBrainReadout(k, E, now, 640, { sec: Math.max(0, Math.ceil(E.timeLeft)), frac: fr, qn: Math.min(E.qi + 1, E.qs.length), qt: E.qs.length }); } // 오른쪽 위 마디 → 안쪽 읽는 자리로 가지 → 시간·문제
 const BRAIN_CLOCK = new URLSearchParams(location.search).get('brainclock') || ''; // 뉴럴링코 시간·문제 구역 시안 (1 시냅스 시계 · 2 답안 줄 도화선 · 3 캡슐) — 둥근 테 안쪽으로
 function drawBrainClock(k, E, now, W, o, v = BRAIN_CLOCK) { // 1·3: 오른쪽 위, 둥근 테 안쪽 (왼쪽 위 '예감 마디'와 짝)
-  const G1 = '#ffd678', V1 = '#c9a0ff', red = '#ff6a6a', lowT = E.timeLeft < 10, ink = lowT ? red : G1, m = Math.floor(o.sec / 60), ts = E.finalQ ? '--:--' : `${m}:${String(o.sec % 60).padStart(2, '0')}`, fr = E.finalQ ? 1 : o.frac, beat = 1 - ((now % 1) * 3 > 1 ? 1 : (now % 1) * 3);
+  const G1 = '#ffd678', V1 = '#c9a0ff', red = '#ff6a6a', lowT = E.timeLeft < 10 && !(typeof BOON !== 'undefined' && BOON.clockOff()), ink = lowT ? red : G1, m = Math.floor(o.sec / 60), ts = E.finalQ || (typeof BOON !== 'undefined' && BOON.clockOff()) ? '--:--' : `${m}:${String(o.sec % 60).padStart(2, '0')}`, fr = E.finalQ || (typeof BOON !== 'undefined' && BOON.clockOff()) ? 1 : o.frac, beat = 1 - ((now % 1) * 3 > 1 ? 1 : (now % 1) * 3);
   if (v === '1') { const cx = W - 64, cy = 54, r = 15, n = E.qs.length, qi = Math.min(E.qi, n - 1), A0 = -Math.PI / 2, hd = A0 + Math.PI * 2 * (1 - fr), ik = lowT ? red : (1 - fr) > (qi + 0.5) / n ? '#ffa24a' : G1; // 시냅스 시계: 바깥 가시 = 문제(푼 것 금색 · 지금 흰색), 금빛 호 = 남은 시간. 호의 머리(불꽃)가 지금 문제 가시를 앞지르면 늦은 것
     hudDraw(k, c => { const g = c.createRadialGradient(cx, cy, 4, cx, cy, 30); g.addColorStop(0, lowT ? `rgba(255,90,90,${0.25 + 0.2 * beat})` : `rgba(255,214,120,${0.1 + 0.08 * beat})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(cx - 30, cy - 30, 60, 60);
       c.lineWidth = 1.2; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const a = A0 + Math.PI * 2 * (i + 0.5) / n, done = i < qi, cur = i === qi, r1 = r + 3, r2 = r + (done ? 7 : cur ? 7 + beat * 1.5 : 5); c.strokeStyle = c.fillStyle = done ? G1 : cur ? '#ffffff' : V1; c.globalAlpha = done ? 0.95 : cur ? 0.7 + 0.3 * beat : 0.45;
@@ -514,12 +514,12 @@ function drawBrainClock(k, E, now, W, o, v = BRAIN_CLOCK) { // 1·3: 오른쪽 �
     k.T(ts, x + 23, cy + 0.5, 10, lowT && Math.floor(now * 4) % 2 ? red : G1, 'left', 800); k.M(`${o.qn}/${o.qt}`, x + w - 9, cy + 0.5, 8.5, '#ffffff', 'right', 700); } }
 function drawBrainReadout(k, E, now, W, o) { // 신경막 오른쪽 위 마디에서 뻗은 가지 끝: 1 = 숫자만 · 2 = 시냅스 고리(①)
   if (BRAIN_FRAME === '2') { drawBrainClock(k, E, now, W, o, '1'); return; }
-  const lowT = !E.finalQ && E.timeLeft < 10, ts = E.finalQ ? '--:--' : `${Math.floor(o.sec / 60)}:${String(o.sec % 60).padStart(2, '0')}`, x = W - 66, y = 56;
+  const lowT = !E.finalQ && !(typeof BOON !== 'undefined' && BOON.clockOff()) && E.timeLeft < 10, ts = E.finalQ || (typeof BOON !== 'undefined' && BOON.clockOff()) ? '--:--' : `${Math.floor(o.sec / 60)}:${String(o.sec % 60).padStart(2, '0')}`, x = W - 66, y = 56;
   hudDraw(k, c => { const g = c.createRadialGradient(x, y, 2, x, y, 26); g.addColorStop(0, lowT ? 'rgba(255,90,90,0.3)' : 'rgba(26,16,40,0.75)'); g.addColorStop(1, 'rgba(26,16,40,0)'); c.fillStyle = g; c.fillRect(x - 28, y - 26, 56, 52); });
   k.T(ts, x, y, 13, lowT && Math.floor(now * 4) % 2 ? '#ff6a6a' : '#ffd678', 'center', 800); k.M(`${o.qn} / ${o.qt}`, x, y + 14, 7.5, 'rgba(255,255,255,0.8)', 'center', 700); }
 function drawBrainFuse(k, E, now, cx, n, bw, yc) { // 2: 답안 줄이 도화선 — 불꽃(시간)이 내 문제 마디를 앞지르면 늦은 것
-  const G1 = '#ffd678', fr = E.finalQ ? 1 : E.timeTotal ? Math.max(0, Math.min(1, E.timeLeft / E.timeTotal)) : 1, xs = cx(0), xe = cx(n - 1) + bw / 2, sx = xs + (xe - xs) * (1 - fr), me = cx(Math.min(E.qi, n - 1)), late = sx > me + 2, lowT = E.timeLeft < 10;
-  const col = lowT ? '#ff6a6a' : late ? '#ffa24a' : G1, sec = Math.max(0, Math.ceil(E.timeLeft)), ts = E.finalQ ? '--:--' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const G1 = '#ffd678', fr = E.finalQ || (typeof BOON !== 'undefined' && BOON.clockOff()) ? 1 : E.timeTotal ? Math.max(0, Math.min(1, E.timeLeft / E.timeTotal)) : 1, xs = cx(0), xe = cx(n - 1) + bw / 2, sx = xs + (xe - xs) * (1 - fr), me = cx(Math.min(E.qi, n - 1)), late = sx > me + 2 && !(typeof BOON !== 'undefined' && BOON.clockOff()), lowT = E.timeLeft < 10 && !(typeof BOON !== 'undefined' && BOON.clockOff());
+  const col = lowT ? '#ff6a6a' : late ? '#ffa24a' : G1, sec = Math.max(0, Math.ceil(E.timeLeft)), ts = E.finalQ || (typeof BOON !== 'undefined' && BOON.clockOff()) ? '--:--' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   hudDraw(k, c => { c.lineWidth = 1; c.strokeStyle = 'rgba(160,140,190,0.35)'; c.beginPath(); c.moveTo(xs, yc); c.lineTo(sx, yc); c.stroke(); // 탄 쪽: 재
     c.lineWidth = 1.6; c.strokeStyle = 'rgba(255,214,120,0.8)'; c.beginPath(); c.moveTo(sx, yc); c.lineTo(xe, yc); c.stroke(); // 남은 쪽: 금실
   });
@@ -538,11 +538,11 @@ function brainRisk(E, sd) { // 2 = 지금 보고 있다(스캔하면 의심이 �
   return { v, who }; }
 function drawStageHud(k, L, E, now, ST, INK, sec, pl, live, q) {
   const { R, T } = k, M = k.M, W = L.W, HH = L.H, tier = E.T, C = PAL;
-  const mm = String(Math.floor(sec / 60)).padStart(2, '0'), ss = String(sec % 60).padStart(2, '0'), qn = Math.min(E.qi + 1, E.qs.length), qt = E.qs.length, q2 = n => String(n).padStart(2, '0');
-  const eyeM = tier.mech.includes('eyeline'), SL = eyeM ? '시선' : '의심', sus = Math.max(0, Math.min(1, eyeM ? 1 - (E.eye == null ? 1 : E.eye) : E.sus)), sp = Math.round(sus * 100), low = E.timeLeft < 10 && Math.floor(now * 4) % 2, part = tier.parts ? ` · ${tier.parts[E.part]}` : ''; // [AI 대면 면접] 의심 칸 자리에 시선 게이지
-  const frac = E.timeTotal ? Math.max(0, Math.min(1, E.timeLeft / E.timeTotal)) : 1, picked = E.ai && !E.fb && q, scanning = E.scan > 0 && !E.ai && !E.fb;
+  const CO = (typeof BOON !== 'undefined' && BOON.clockOff()), mm = CO ? '--' : String(Math.floor(sec / 60)).padStart(2, '0'), ss = CO ? '--' : String(sec % 60).padStart(2, '0'), qn = Math.min(E.qi + 1, E.qs.length), qt = E.qs.length, q2 = n => String(n).padStart(2, '0');
+  const eyeM = tier.mech.includes('eyeline'), SL = eyeM ? '시선' : '의심', sus = Math.max(0, Math.min(1, eyeM ? 1 - (E.eye == null ? 1 : E.eye) : E.sus)), sp = Math.round(sus * 100), low = !CO && E.timeLeft < 10 && Math.floor(now * 4) % 2, part = tier.parts ? ` · ${tier.parts[E.part]}` : ''; // [AI 대면 면접] 의심 칸 자리에 시선 게이지
+  const frac = CO ? 1 : E.timeTotal ? Math.max(0, Math.min(1, E.timeLeft / E.timeTotal)) : 1, picked = E.ai && !E.fb && q, scanning = E.scan > 0 && !E.ai && !E.fb;
   if (ST === 'case' || ST === 'eraser') { // 맨눈: 남은 시간과 문항 번호만. 의심은 화면 가장자리가 붉어지는 것뿐
-    k.SUB(E.finalQ ? '--:--' : `${Math.floor(sec / 60)}:${ss}`, W - 18, 20, 14, low ? '#ff6a6a' : '#ffffff', 'right');
+    k.SUB(E.finalQ || CO ? '--:--' : `${Math.floor(sec / 60)}:${ss}`, W - 18, 20, 14, low ? '#ff6a6a' : '#ffffff', 'right');
     k.SUB(`${qn} / ${qt}${part}`, W - 18, 36, 9, '#e8e4da', 'right');
   } else if (ST === 'used') { // 중고 AI 안경: 단색 초록, 굵은 글자, 죽은 화소, 가끔 밀리는 화면
     const x0 = 62, y0 = 40;
@@ -550,14 +550,14 @@ function drawStageHud(k, L, E, now, ST, INK, sec, pl, live, q) {
     M(`BAT ${'▮'.repeat(cells)}${'▯'.repeat(3 - cells)} ${bat}%`, x0, y0 + 13, 9, bat < 20 && Math.floor(now * 3) % 2 ? '#ff5a5a' : INK, 'left', 700);
     M(E.finalQ ? '--:--' : `${mm}:${ss}`, W - x0, y0 + 2, 18, low ? '#ff5a5a' : INK, 'right', 700); M(`Q ${q2(qn)}/${q2(qt)}${part}`, W - x0, y0 + 18, 8, INK, 'right', 700);
     const n = 8, on = Math.round(sus * n), bx = W / 2 - 44;
-    M(SL, bx - 8, y0, 9, E.rising ? '#ff5a5a' : INK, 'right', 700); for (let i = 0; i < n; i++) { k.b.globalAlpha = i < on ? 1 : 0.3; R(bx + i * 9, y0 - 5, 6, 10, i < on && sp >= 60 ? '#ff5a5a' : INK); } k.b.globalAlpha = 1; M(`${sp}%`, bx + n * 9 + 4, y0, 9, INK, 'left', 700);
+    M(SL, bx - 8, y0, 9, E.rising ? '#ff5a5a' : INK, 'right', 700); for (let i = 0; i < n; i++) { k.b.globalAlpha = i < on ? 1 : 0.3; R(bx + i * 9, y0 - 5, 6, 10, i < on && sp >= 60 ? '#ff5a5a' : INK); } k.b.globalAlpha = 1; M(`${sp}%${(typeof BOON !== 'undefined' ? BOON.susTxt() : '')}`, bx + n * 9 + 4, y0, 9, INK, 'left', 700);
     const gl = (now * 0.37) % 1; if (gl < 0.045) { k.b.globalAlpha = 0.35; R(0, 80 + Math.floor(((now * 7.3) % 1) * 200), W, 5, INK); R(0, 150 + Math.floor(((now * 3.1) % 1) * 150), W, 2, INK); k.b.globalAlpha = 1; } // 화면 밀림
   } else if (ST === 'proto') { // 시제품 안경: 얇은 선, 흰색과 하늘색
     const x0 = 40, y0 = 30, ink = '#ffffff';
     k.disc(x0, y0, 2.5, INK); M(`Lens Pro · ${CONFIG.models[E.gear.model] ? CONFIG.models[E.gear.model].name : 'AI'} 연결됨`, x0 + 8, y0 + 0.5, 7.5, ink, 'left', 500);
     M(E.finalQ ? '--:--' : `${Math.floor(sec / 60)}:${ss}`, W - x0, y0 + 2, 16, low ? '#ff6a6a' : ink, 'right', 500); M(`${qn} / ${qt}${part}`, W - x0, y0 + 17, 7.5, '#dfe6ee', 'right', 500);
     const bw = 130, bx = W / 2 - bw / 2;
-    M(SL, bx - 8, y0, 7.5, ink, 'right', 500); k.b.globalAlpha = 0.35; R(bx, y0 - 1, bw, 1.5, ink); k.b.globalAlpha = 1; R(bx, y0 - 1, Math.round(bw * sus), 1.5, sp >= 60 ? '#ff6a6a' : '#ffcf5a'); M(`${sp}%`, bx + bw + 8, y0, 7.5, E.rising ? '#ff6a6a' : ink, 'left', 500);
+    M(SL, bx - 8, y0, 7.5, ink, 'right', 500); k.b.globalAlpha = 0.35; R(bx, y0 - 1, bw, 1.5, ink); k.b.globalAlpha = 1; R(bx, y0 - 1, Math.round(bw * sus), 1.5, sp >= 60 ? '#ff6a6a' : '#ffcf5a'); M(`${sp}%${(typeof BOON !== 'undefined' ? BOON.susTxt() : '')}`, bx + bw + 8, y0, 7.5, E.rising ? '#ff6a6a' : ink, 'left', 500);
   } else if (ST === 'mil') { // 군용 정찰 렌즈: 호박색 전술 화면. 감독관을 표적으로 잡고, 답은 어디를 봐도 떠 있다
     k.b.globalAlpha = 0.55; for (const [cx, cy, sx, sy] of [[0, 0, 1, 1], [W, 0, -1, 1], [0, HH, 1, -1], [W, HH, -1, -1]]) k.poly([[cx, cy], [cx + sx * 70, cy], [cx, cy + sy * 70]], '#000000'); k.b.globalAlpha = 1;
     const off = E.view === 'left' ? 2 : E.view === 'right' ? -2 : 0, dirs = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE', 'S'];
@@ -565,7 +565,7 @@ function drawStageHud(k, L, E, now, ST, INK, sec, pl, live, q) {
     R(W / 2 - 140, 28, 280, 1, INK); R(W / 2, 28, 1, 5, '#ffffff');
     if (!(eyeM && (E.ivLook || 0) > 0.3)) { k.ring(W / 2, HH / 2, 14, INK); R(W / 2 - 1, HH / 2 - 1, 2, 2, INK); } // [AI 대면 면접] 대본 창을 볼 때는 가운데 조준점을 치운다 (글자와 겹침)
     const tx = 30, ty = 96, th = 150; k.frame(tx, ty, 7, th, INK, 1); R(tx + 1, ty + th - Math.round((th - 2) * sus) - 1, 5, Math.round((th - 2) * sus), sp >= 60 ? '#ff5a5a' : INK);
-    M(eyeM ? 'GAZE' : 'THREAT', tx + 12, ty + th - 14, 7.5, E.rising ? '#ff5a5a' : INK, 'left', 700); M(`${sp}%`, tx + 12, ty + th - 4, 9, E.rising ? '#ff5a5a' : INK, 'left', 700);
+    M(eyeM ? 'GAZE' : 'THREAT', tx + 12, ty + th - 14, 7.5, E.rising ? '#ff5a5a' : INK, 'left', 700); M(`${sp}%${(typeof BOON !== 'undefined' ? BOON.susTxt() : '')}`, tx + 12, ty + th - 4, 9, E.rising ? '#ff5a5a' : INK, 'left', 700);
     if (live && E.layout === 'room' && WORLD.staffRects) WORLD.staffRects().forEach((r, n) => { // 표적 꺾쇠
       const s = E.staff[r.i]; if (!s || r.h < 30) return; const col = s.phase === 'watch' ? '#ff5a5a' : INK, x0 = Math.round(r.x), y0 = Math.round(r.y), x1 = Math.round(r.x + r.w), y1 = Math.round(Math.min(HH - 6, r.y + r.h)), l = 10;
       for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { R(sx > 0 ? cx : cx - l, sy > 0 ? cy : cy - 1.5, l, 1.5, col); R(sx > 0 ? cx : cx - 1.5, sy > 0 ? cy : cy - l, 1.5, l, col); }
@@ -599,7 +599,7 @@ function drawStageHud(k, L, E, now, ST, INK, sec, pl, live, q) {
           b.beginPath(); b.arc(x, y, 5.5, 0, 7); b.fillStyle = w === 'off' ? 'rgba(8,10,14,0.9)' : c1; b.fill(); b.lineWidth = 1.5; b.strokeStyle = w === 'off' ? 'rgba(255,255,255,0.6)' : c1; b.stroke();
           if (w === 'watch') { b.beginPath(); b.arc(x, y, 9, 0, 7); b.lineWidth = 1.2; b.stroke(); }
           b.restore(); along('후방', 46, -6, tm, 8, w === 'off' ? 'rgba(255,255,255,0.65)' : c1, 14); } }
-      if (!E.caught && !E.result && !(E.start > 0)) along(`${SL} ${sp}%`, HH - 40, HH + 8, 0.5, 13, sp >= 60 ? '#ff6a6a' : sp >= 30 ? '#ffcf5a' : '#ffffff', -13);     // 아래 호 = 의심도. 호 바로 위에 (적발 화면에서는 사유와 겹치지 않게 지운다)
+      if (!E.caught && !E.result && !(E.start > 0)) along(`${SL} ${sp}%${(typeof BOON !== 'undefined' ? BOON.susTxt() : '')}`, HH - 40, HH + 8, 0.5, 13, sp >= 60 ? '#ff6a6a' : sp >= 30 ? '#ffcf5a' : '#ffffff', -13);     // 아래 호 = 의심도. 호 바로 위에 (적발 화면에서는 사유와 겹치지 않게 지운다)
       if (E.result || E.start > 0) { /* 결과 화면의 아래 메뉴(재응시·다음 시험·귀가), 시작 안내 방송의 둘째 줄(장비 메모)과 겹치지 않게 호 위 글씨는 비운다 */ } else if (eyeM) { const A = E.iv; if (A && A.q === q && A.t >= A.ask) along(`대답 ${Math.round(A.wi / A.words.length * 100)}%`, HH - 40, HH + 8, 0.13, 9, 'rgba(255,255,255,0.75)', -11); }
       else along(picked ? `ANS ${q.aiPick + 1}` : scanning ? `SCAN ${Math.round(E.scan * 100)}%` : 'READY', HH - 40, HH + 8, 0.13, 9, picked ? '#8dffa8' : 'rgba(255,255,255,0.75)', -11); }
   } else if (ST === 'brain') { // 뇌 임플란트: 숫자도 틀도 없다. 속마음 한 줄과 심장 박동선
@@ -613,7 +613,7 @@ function drawStageHud(k, L, E, now, ST, INK, sec, pl, live, q) {
       if (BRAIN_HUD === 'A') M(`심박 ${Math.round(66 + sus * 110)}`, 22, y - 9, 8, sc, 'left', 700); // A: 의심은 심박으로 (심장 박동선과 같은 색)
       if (BRAIN_HUD === 'B') { const side = rk.who && rk.who.side ? (rk.who.side === 'L' ? '왼쪽이 ' : '오른쪽이 ') : rk.who === 'mole' ? '앞자리가 ' : rk.who === 'eye' ? '카메라가 ' : '누가 ';
         M(rk.v === 2 ? `…${side}보고 있다` : rk.v === 1 ? `…${side.replace('누가 ', '')}곧 돌아본다` : '…지금은 아무도 안 본다', W - 22, 50, 9, rc, 'right', 700); // B: 생각 기록 줄에 지금 감시 상태와 의심을 한 줄씩
-        k.b.globalAlpha = 0.85; M(`의심 ${sp}%`, W - 22, 63, 8, sc, 'right', 700); k.b.globalAlpha = 1; }
+        k.b.globalAlpha = 0.85; M(`의심 ${sp}%${(typeof BOON !== 'undefined' ? BOON.susTxt() : '')}`, W - 22, 63, 8, sc, 'right', 700); k.b.globalAlpha = 1; }
       if (BRAIN_HUD.includes('C')) { const cx = W / 2, cy = y; hudDraw(k, c => { c.fillStyle = 'rgba(18,10,30,0.88)'; c.beginPath(); c.arc(cx, cy, 13, 0, 7); c.fill(); c.lineWidth = 2.2; c.strokeStyle = rc; c.beginPath(); c.arc(cx, cy, 13, 0, 7); c.stroke();
           c.globalAlpha = 0.28; c.fillStyle = rc; c.beginPath(); c.arc(cx, cy, 19, 0, 7); c.fill(); }); T(`${sp}`, cx, cy + 0.5, 9, '#ffffff', 'center', 800); // C: 박동선 가운데 고리 하나 = 신호등 (안의 숫자가 의심 %)
         M(rk.v === 2 ? '보고 있다' : rk.v === 1 ? '곧 돌아본다' : '괜찮다', cx + 22, cy - 1, 8, rc, 'left', 700); } }
@@ -881,10 +881,10 @@ function drawLabFx(k, L, E, now, live) {
 }
 // ---- 대응책에 당한 화면: 먹통이 된 안경, 재난문자·EMP·눈 피로의 화면 효과, 입실 검사 장면 ----
 function drawDeadHud(k, L, E, now, ST, sec) {
-  const W = L.W, HH = L.H, b = k.b, low = E.timeLeft < 10 && Math.floor(now * 4) % 2;
+  const W = L.W, HH = L.H, b = k.b, CO = (typeof BOON !== 'undefined' && BOON.clockOff()), low = !CO && E.timeLeft < 10 && Math.floor(now * 4) % 2;
   b.globalAlpha = 0.22; k.R(0, 0, W, HH, '#000000'); b.globalAlpha = 1;
   for (let i = 0; i < 5; i++) { const h = Math.abs(Math.sin(i * 12.9898 + Math.floor(now * 9) * 78.233) * 43758.5453) % 1; b.globalAlpha = 0.18; k.R(0, Math.floor(h * HH), W, 1, '#c9d4e0'); } b.globalAlpha = 1;
-  k.SUB(E.finalQ ? '--:--' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, W - 62, 44, 13, low ? '#ff6a6a' : '#ffffff', 'right'); k.SUB(`${Math.min(E.qi + 1, E.qs.length)} / ${E.qs.length}`, W - 62, 60, 9, '#e8e4da', 'right');
+  k.SUB(E.finalQ || CO ? '--:--' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, W - 62, 44, 13, low ? '#ff6a6a' : '#ffffff', 'right'); k.SUB(`${Math.min(E.qi + 1, E.qs.length)} / ${E.qs.length}`, W - 62, 60, 9, '#e8e4da', 'right');
   if (ST === 'brain') { k.SUB('…머릿속이 조용하다.', W / 2, 60, 11, '#f0ece2', 'center'); return; }
   if (Math.floor(now * 1.5) % 2 === 0) k.M(E.dead === 'water' ? '침수 감지 · 전원 차단' : E.dead === 'storm' ? '모래폭풍 · 전원 차단' : E.dead === 'bolt' ? '낙뢰 · 재부팅 중' : '— NO SIGNAL —', W / 2, 44, 10, '#ff6a6a', 'center', 700);
 }

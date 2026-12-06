@@ -213,7 +213,7 @@ const HUBUI = (() => {
     const dk = { bg: '#2a2838', col: '#2a2838', fg: '#ffffff', ink: '#2a2838' };
     btn(k, 14, h - 34, 84, 22, '< 방으로', 'back', Object.assign({ size: 12 }, dk));
     if (pages > 1) pager(k, w / 2, h - 33, hv.bpage, pages, 'bpage', dk);
-    T(`합격 기준 ${Math.round(tune.pass_mark * 100)}점`, w - 16, h - 23, 11, '#6c6a80', 'right', 700);
+    T(`합격 기준 ${Math.round((tune.pass_mark + (typeof BOON !== 'undefined' ? BOON.passAdd() : 0)) * 100)}점`, w - 16, h - 23, 11, '#6c6a80', 'right', 700);
     paperFx(k, { x: 0, y: 0, w, h });
     if (hv.bsel != null && CONFIG.tiers[hv.bsel] && hv.bsel <= G.unlocked - 1) { // [새 틀 2단계] 시험 하나의 별 셋: 합격 · 미션(조심) · 미션(모험). 처음 딸 때만 크레딧 1
       const i = hv.bsel, t = CONFIG.tiers[i], st = G.stars[i] || 0, ms = (CONFIG.missions && CONFIG.missions[t.id]) || [], x0 = 30, y0 = 40, w0 = w - 60, h0 = 186; btns.length = 0;
@@ -270,7 +270,7 @@ const HUBUI = (() => {
         row('내 최고 기록', recs.length ? fmtRun(recs[0].t) : '아직 없음', recs.length ? C.gold : '#8fa0b8');
         ry += 6; head('지금 상태');
         row('AI 모델', CONFIG.models[G.gear.model].name, C.hud);
-        row('TV 빨간 등', `${'●'.repeat(G.lamps || 0)}${'○'.repeat(3 - (G.lamps || 0))}`, G.lamps >= 2 ? C.bad : G.lamps ? C.warn : C.white);
+        row('TV 빨간 등', `${'●'.repeat(G.lamps || 0)}${'○'.repeat(Math.max(0, (typeof BOON !== 'undefined' ? BOON.lampMax() : 3) - (G.lamps || 0)))}`, G.lamps >= 2 ? C.bad : G.lamps ? C.warn : C.white);
         { let n = 0; (G.stars || []).forEach(v => { n += (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1); }); row('모은 별', `★ ${n} / ${CONFIG.tiers.length * 3}`, C.gold); }
       } else {
         head('기록');
