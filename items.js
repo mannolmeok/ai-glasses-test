@@ -202,7 +202,7 @@ const ITEMS = (() => {
       R(cx, cy, cw, ch, '#ffffff'); k.frame(cx, cy, cw, ch, sold ? '#d0d5de' : GC[d.z], 2);
       icon(b, d, cx + 8, cy + 8, 46);
       const nl = wrap(k, d.n, cw - 70, 15).slice(0, 2); nl.forEach((ln, j) => T(ln, cx + 62, cy + (nl.length > 1 ? 20 : 26) + j * 17, 15, '#12161f', 'left', 800));
-      const tag = `${ZN[d.z]} · ${USE_NAME[d.k]}${d.s === 2 ? ' · 두 칸' : d.s === 0 ? ' · 칸 안 차지' : ''}`; T(tag, cx + 62, cy + 50, 9, '#7a8494', 'left', 700);
+      const tag = `${ZN[d.z]} · ${USE_NAME[d.k]}${d.s === 2 ? ' · 두 칸' : d.s === 0 ? ' · 칸 안 차지' : ''}${typeof VEN !== 'undefined' && VEN.ON && VEN.isEl(d.id) ? ' · 전자' : ''}`; T(tag, cx + 62, cy + 50, 9, '#7a8494', 'left', 700); // [5단계 ③] 전자 = 캘리포니아 탐지견이 맡는 장비
       if (!shop && S.pack.includes(d.id)) { const w = k.TW('가방에 넣음', 9, 800) + 8; R(cx + cw - w - 4, cy + 4, w, 13, '#2a6ad9'); T('가방에 넣음', cx + cw - w / 2 - 4, cy + 10.5, 9, '#ffffff', 'center', 800); }
       R(cx + 8, cy + 60, cw - 16, 1, '#dfe3ea');
       const dl = wrap(k, d.d, cw - 16, 12).slice(0, 2); dl.forEach((ln, j) => T(ln, cx + 8, cy + 72 + j * 14, 12, '#12161f', 'left', 800));
@@ -322,7 +322,7 @@ const ITEMS = (() => {
     if (R.has.gum) E.sus = Math.min(0.9, E.sus + 0.05);
     if (R.has.misprint && E.layout === 'room') R.mis = 10;
     if (R.has.bottle) { const cnt = side => E.staff.filter(s => !s.fixed && s.side === side).length; R.bottle = cnt('R') > cnt('L') ? 'R' : 'L'; R.q.push([`2L 생수병을 ${R.bottle === 'L' ? '왼쪽' : '오른쪽'}에 세웠다 · 5초 안에 ${R.key.bottle && !STATE.touchUI ? R.key.bottle + ' 키' : '버튼'}로 옮기기`, PAL.hud]); }
-    if (R.has.bribe) { const el = E.staff.filter(s => !AI_TYPES[s.type] && !s.bossCtl);
+    if (R.has.bribe) { const el = E.staff.filter(s => !AI_TYPES[s.type] && !s.bossCtl && !s.bribed); // [5단계 ③] SAT 한패 관리관은 이미 내 편
       if (el.length) { if (G.cr >= 1) { G.cr -= 1; const s = el[Math.floor(rng() * el.length)]; s.bribed = true; R.q.push([`두툼한 봉투 · 매수한 감독관: ${s.name} (크레딧 1)`, PAL.good]); }
         else { addLamp('tip'); addLamp('tip'); addNews('reg', '두툼한 봉투: 봉투 값을 못 받은 감독관이 제보했다'); R.q.push(['봉투 값을 못 냈다 · 감독관이 제보했다 (빨간 등 +2)', PAL.bad]); } } }
   }
@@ -435,8 +435,8 @@ const ITEMS = (() => {
     return false;
   }
   function susK(how, by) { // 감시 하나가 올리는 의심의 배수
+    if (by && by.bribed) return 0; // 매수한 감독관 (두툼한 봉투 · [5단계 ③] SAT 한패 관리관)
     const R = run(); if (!R) return 1; let m = 1;
-    if (by && by.bribed) return 0;
     if (R.has.matte && how === 'watch') m *= 0.8;
     if (R.tog.dark && (how === 'watch' || how === 'check' || how === 'webcam')) m *= 0.4;
     if (R.tog.lowpow && (how === 'drone' || how === 'check')) m = 0;
@@ -448,7 +448,7 @@ const ITEMS = (() => {
     if (R.mis > 0 && E.part === 0) m *= 0.5;
     return m;
   }
-  function glowK(s) { const R = run(); if (!R) return 1; if ((s && s.bribed) || R.tog.lowpow || R.has.bone) return 0; return R.tog.dark ? 0.4 : 1; }
+  function glowK(s) { if (s && s.bribed) return 0; const R = run(); if (!R) return 1; if (R.tog.lowpow || R.has.bone) return 0; return R.tog.dark ? 0.4 : 1; }
   function pulseK() { const R = run(); if (!R) return 1; return R.tog.lowpow ? 0 : R.has.strap ? 0.6 : 1; }
   function adj(r, idle) { const R = run(); if (!R) return [r, idle]; if (R.act.freeze > 0 || R.act.calm > 0 || R.sick > 0) return [0, 0];
     let m = 1; if (R.has.badge) m *= E.sus < 0.5 ? 0.6 : 1.4; if (R.has.thought && E.T.mech.includes('telepathy')) m *= 1.3; return [r * m, idle * m]; }

@@ -74,6 +74,7 @@ const BOON = (() => {
       const tx = new THREE.Texture(), img = new Image(); tx.flipY = false; img.onload = () => { tx.image = img; tx.needsUpdate = true; GEO = { g, tx }; }; img.src = 'assets/gear/g_bag.jpg?v=g1';
     }).catch(e => { loading = false; console.warn('boon bag', e); });
   }
+  function bagGeo(A) { load(A); return GEO; } // [5단계 ③] 캘리포니아 탐지견 장면도 같은 가방 모델을 쓴다 (exam-venue.js)
   function rig(A) {
     if (RIG) return RIG; if (!GEO || !A.EX || !A.EX.scene) return null; const THREE = A.THREE;
     const top = (m, ro) => { m.renderOrder = ro; m.material.transparent = true; m.material.fog = false; return m; };
@@ -188,5 +189,5 @@ const BOON = (() => {
     const i0 = drawIntro; drawIntro = function (k, L, E0, now) { if (E0 && E0.intro && E0.intro.kind === 'bag') return drawBagIntro(k, L, E0, now); return i0(k, L, E0, now); };
   }
 
-  return { ON, DEF, SETS, st, has, checkSet, scanK, riskK, clockOff, susMax, susTxt, bagAdd, autoAll, warnOff, timeAdd, passAdd, passCr, lampMax, masked, bagScene, bagIntro, introStep, world, offer, resultsInput, drawPick, list, card, icon };
+  return { ON, DEF, SETS, st, has, checkSet, bagGeo, scanK, riskK, clockOff, susMax, susTxt, bagAdd, autoAll, warnOff, timeAdd, passAdd, passCr, lampMax, masked, bagScene, bagIntro, introStep, world, offer, resultsInput, drawPick, list, card, icon };
 })();

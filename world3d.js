@@ -1377,6 +1377,7 @@ const WORLD = (() => {
     }
     if (window.HAZ3D) HAZ3D(E, now, bossApi()); // 외계 시험의 방해 요소를 시험장에 그린다 (haz3d.js)
     if (typeof BOON !== 'undefined' && BOON.ON) BOON.world(E, now, bossApi()); // [새 틀 5단계 ②] 보스 입실 때 가방 걷기 (boss-boon.js)
+    if (typeof VEN !== 'undefined' && VEN.ON) VEN.world(E, now, bossApi()); // [새 틀 5단계 ③] 문 유리창·투명 칸막이·메두사 뱀 머리·탐지견 (exam-venue.js)
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
     if (NOCONE || (typeof BOON !== 'undefined' && BOON.warnOff())) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false; // [5단계 ②] 뉴럴링코 베타: 시선 뿔(경고)도 끈다
     if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)
