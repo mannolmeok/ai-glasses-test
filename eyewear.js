@@ -82,6 +82,7 @@
     if (!E || E.boss) return null; // 결과 화면(가채점은 기기 화면에)에서도 끼던 안경 그대로 (12-03: 전엔 결과 화면에서 예전 픽셀 테로 돌아갔다)
     const st = hudStage(E), away = E.intro && E.intro.kind === 'water' && E.intro.t > 1.0 && E.intro.t < 3.9;
     if (away || (E.dead && ['used', 'proto', 'mil', 'contact', 'brain'].includes(st))) return null; // 안경을 벗었거나 뺏긴 동안은 맨눈
+    if (typeof GLASS !== 'undefined' && GLASS.ON && E.gear.lstage === st && E.gear.lshape !== undefined) return E.gear.lshape; // [새 틀 4단계] 갈래마다 안경 모양 (겹눈 고글은 눈 · 스캔 4단계부터)
     return st === 'used' ? 'thick' : st === 'proto' ? 'thin' : st === 'mil' ? 'goggle' : st === 'contact' ? 'contact' : st === 'brain' ? (E.gear.lens >= 9 ? 'compound' : null) : null;
   }
   // ---- 테 밖: 안경 없이 보는 흐린 세상 (3D 화면을 작게 줄였다 키워서) ----

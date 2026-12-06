@@ -60,10 +60,12 @@ const ITEMS = (() => {
     ['inject', '숨은 문장 펜', 13, 1, 2, 'afterlife', 'always', 'AI 감독에게 숨은 부탁', 'AI 감독 의심 ×0.5 · 책상 검사 때 50%로 들킴(+30%)', 'pensparkle'],
     ['freeze', '정지 손목시계', 14, 1, 2, 'afterlife', 'press', '3초 동안 모두 멈춤', '시험마다 1번 · 스캔은 안 됨, 마킹은 됨', 'freeze'],
     ['teleport', '순간이동 비상 버튼', 13, 1, 2, 'afterlife', 'press', '옆 교실로 순간이동', '시험마다 1번 · 의심 30%에서 다시', 'button'],
+    // [새 틀 4단계] 브로커에게서만 (텔레그램, 토익 앞): 상점 진열에는 안 나온다
+    ['cam', '초소형 단추 카메라', 3, 1, 0, null, 'press', '사진 1장 · 8초 뒤 브로커 풀이', '시험마다 1번 · 브로커에게서만', 'camera', null, 'broker'],
   ];
-  const DEFS = RAW.map(r => ({ id: r[0], n: r[1], c: r[2], s: r[3], z: r[4], u: r[5], k: r[6], d: r[7], x: r[8], ic: r[9], m: r[10] || null })), DEF = {};
+  const DEFS = RAW.map(r => ({ id: r[0], n: r[1], c: r[2], s: r[3], z: r[4], u: r[5], k: r[6], d: r[7], x: r[8], ic: r[9], m: r[10] || null, b: r[11] === 'broker' })), DEF = {};
   DEFS.forEach(d => { DEF[d.id] = d; });
-  const PART_MAX = { tea: 2, elim: 3, calm: 1, energy: 1, stand: 2 }, EXAM_MAX = { flick: 1, sick: 1, laser: 1, freeze: 1, teleport: 1 };
+  const PART_MAX = { tea: 2, elim: 3, calm: 1, energy: 1, stand: 2 }, EXAM_MAX = { flick: 1, sick: 1, laser: 1, freeze: 1, teleport: 1, cam: 1 };
   const KEYS = ['Z', 'X', 'C', 'V', 'Q', 'E'], AI_TYPES = { robot: 1, omega: 1, holo: 1, webcam: 1 };
   const STAFF_HOW = { watch: 1, check: 1, webcam: 1, peek: 1, mole: 1, gaze: 1, eyeline: 1, looks: 1, ear: 1, mind: 1, family: 1 }; // 감독관이 나를 봐서 걸린 것 (존재감 지우개가 막는 것)
   const isBtn = d => !!d && (d.k === 'press' || d.k === 'hold' || d.k === 'toggle' || d.id === 'bottle');
@@ -92,7 +94,7 @@ const ITEMS = (() => {
     return S;
   }
   function stock(S) { // 4개: 둘은 지금 구간 장비에서, 나머지는 지금까지 열린 것 전부에서 (가진 것은 빼고). 진열은 게임 난수를 쓰지 않는다
-    const z = zoneNow(), pool = DEFS.filter(d => d.z <= z && unlocked(d) && !S.own.includes(d.id)), out = [];
+    const z = zoneNow(), pool = DEFS.filter(d => !d.b && d.z <= z && unlocked(d) && !S.own.includes(d.id)), out = [];
     const take = f => { const c = pool.filter(d => f(d) && !out.includes(d)); if (c.length) out.push(c[Math.floor(Math.random() * c.length)]); };
     take(d => d.z === z); take(d => d.z === z); while (out.length < 4 && out.length < pool.length) take(() => true);
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
@@ -171,6 +173,7 @@ const ITEMS = (() => {
       case 'cliff': R(0, 0, 40, 40, '#cfe3f5'); Pg([[0, 40], [0, 21], [23, 21], [27, 40]], c); R(0, 21, 23, 2, ink); D(20, 13, 3, ink); R(19, 15, 2, 6, ink); Pg([[29, 9], [36, 14], [29, 19]], '#e8453e'); break;
       case 'pensparkle': rot(16, 24, -0.7, () => { r0(-2.5, -13, 5, 20, ink); r0(-2.5, -13, 5, 4, c); tri0([[-2.5, 7], [2.5, 7], [0, 12]], '#9aa4b4'); }); star(29, 10, 6, '#f5cc4a'); star(34, 21, 3.5, c); break;
       case 'freeze': R(15, 3, 10, 34, ink); D(20, 20, 11, '#7fc3ff'); D(20, 20, 8, lt); R(16, 15, 3, 10, ink); R(21, 15, 3, 10, ink); break;
+      case 'camera': R(6, 14, 28, 16, ink); R(8, 16, 24, 12, '#3a4458'); D(20, 22, 6, ink); D(20, 22, 4, '#2a6fd6'); D(18.5, 20.5, 1.4, '#cfe4ff'); D(29, 17.5, 1.2, '#e8453e'); R(12, 11, 6, 3, ink); break;
       case 'button': R(7, 24, 26, 9, ink); D(20, 21, 9, '#e8453e'); D(20, 19, 9, '#ff6a62'); R(18.5, 13, 3, 8, lt); break;
       default: D(20, 20, 10, c);
     }
@@ -324,6 +327,7 @@ const ITEMS = (() => {
   }
   function deny(d, text) { sfx.no(); say(`${d.n}: ${text}`, PAL.warn); return false; }
   const EFFECT = {
+    cam(R, d) { const q = cur(); if (!scanQ(q) || E.ai || E.fb || R.camQ) return deny(d, '지금은 찍을 문제가 없다'); R.camQ = { qi: E.qi, t: 8 }; sfx.flip(); say('찰칵! 브로커에게 보냄 · 8초 뒤 풀이', PAL.hud); return true; }, // [새 틀 4단계] 초소형 단추 카메라: 기다리는 동안 고개를 들어도 된다
     flick(R, d) { const w = watcher(); if (w) { E.sus = 1; E.source = { how: 'watch', by: w }; say('지우개를 튕기다 들켰다!', PAL.bad); getCaught(); return true; } // 12-05 승민: 나를 볼 때 튕기면 적발
       const my = myU(), c = E.staff.filter(s => !s.fixed && !s.out && !s.bossCtl && !(s.blink > 0) && s.type !== 'webcam' && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'tell'));
       if (!c.length) return deny(d, '지우개를 맞힐 데가 없다');
@@ -377,6 +381,9 @@ const ITEMS = (() => {
       if (id === 'calm') { E.sus = Math.min(1, E.sus + 0.1); say('청심환 효과가 끝났다 · 의심 +10%', PAL.warn); }
       else if (id === 'energy') { R.aft.energy = 3; say('손이 떨린다 · 3초 동안 스캔 불가', PAL.warn); } } }
     if (R.fs.length) R.fs = R.fs.filter(f => (f.a -= dt * 1.4) > 0);
+    if (R.camQ && live) { R.camQ.t -= dt; if (R.camQ.t <= 0) { const c = R.camQ, q = E.qs[c.qi]; R.camQ = null; // 브로커 풀이가 왔다: 그 문제를 아직 보고 있으면 확실한 답
+      if (q && E.qi === c.qi && !E.ai && !E.fb && !q.final) { q.aiPick = q.answer; q.elim = [0, 1, 2, 3].filter(i => i !== q.answer).slice(0, 2); q.conf = 99; q.broker = true; completeScan(); say('브로커 풀이 · 확실', PAL.good); }
+      else say('브로커 풀이가 왔지만 이미 지나간 문제', PAL.warn); } }
     if (R.buzz > 0) R.buzz -= dt;
     if (R.th && (R.th.t += dt) > 2.4) R.th = null;
     if (R.mis > 0 && live) R.mis = E.part === 0 ? Math.max(0, R.mis - dt) : 0;
@@ -522,6 +529,7 @@ const ITEMS = (() => {
     const b = k.b, q = cur(), touch = !!STATE.touchUI;
     // 1) 화면 전체 효과
     if (R.sick > 0) { b.globalAlpha = 0.9; k.R(0, 0, L.W, L.H, '#07070b'); b.globalAlpha = 1; k.TO(`화장실 · ${Math.ceil(R.sick)}초`, L.W / 2, L.H / 2 - 10, 16, '#ffffff'); k.TO('그동안 AI가 지금 문제를 풀어 둔다', L.W / 2, L.H / 2 + 12, 10, '#c9c4d8'); }
+    if (R.camQ) chip(k, `브로커 풀이 중 · ${Math.ceil(R.camQ.t)}초`, L.W / 2, 140, '#2b5278');
     if (R.act.freeze > 0) { b.globalAlpha = 0.16; k.R(0, 0, L.W, L.H, '#9fd0ff'); b.globalAlpha = 1; chip(k, `멈춤 ${R.act.freeze.toFixed(1)}초 · 마킹만 된다`, L.W / 2, 112, '#2a5a8a'); }
     if (R.act.stand > 0) { b.globalAlpha = 0.85; k.poly([[L.W / 2 - 130, 0], [L.W / 2 + 130, 0], [L.W / 2 + 108, 30], [L.W / 2 - 108, 30]], '#8a5a32'); k.R(L.W / 2 - 108, 28, 216, 4, '#5a3a20'); b.globalAlpha = 1; k.T(`독서대 ${Math.ceil(R.act.stand)}초 · 마킹 불가`, L.W / 2, 14, 11, '#fff1d8', 'center', 800); }
     if (R.has.bottle && R.bottle && R.bottleGone !== E.part) { const bx = R.bottle === 'L' ? 18 : L.W - 104, by = L.H - 96; b.globalAlpha = 0.5; k.R(bx, by + 14, 34, 82, '#8fcdf5'); k.R(bx + 7, by + 2, 20, 12, '#cfe9fb'); k.R(bx + 7, by - 6, 20, 8, '#2b6fd6'); k.R(bx, by + 34, 34, 18, GC[0]); b.globalAlpha = 0.7; k.R(bx + 5, by + 18, 4, 70, '#ffffff'); b.globalAlpha = 1; }
@@ -577,6 +585,8 @@ const ITEMS = (() => {
     if (pop) { const [kind, i] = String(pop).split(':'); P.pop = { kind, idx: Number(i) || 0, t: -9 }; }
   }
 
-  return { DEFS, DEF, st, has, fresh, use, examStart, afterStart, update, onPhase, follow, stepStaff, k: susK, glowK, pulseK, adj, decayK, noScan, scanK, scanEnd, keep, onHold, aiAdd, tellAdd, clockK, staffK, cctvRate, cctvOff, writeK, readK, holding, listenNeed, noMark, onStep,
+  function owns(id) { return !!G && st().own.includes(id); }
+  function give(id) { const S = st(); if (!DEF[id] || S.own.includes(id)) return; S.own.push(id); if (DEF[id].s > 0 && used(S) + DEF[id].s <= cap(S)) S.pack.push(id); } // 브로커 택배 (값은 텔레그램에서 냈다)
+  return { owns, give, DEFS, DEF, st, has, fresh, use, examStart, afterStart, update, onPhase, follow, stepStaff, k: susK, glowK, pulseK, adj, decayK, noScan, scanK, scanEnd, keep, onHold, aiAdd, tellAdd, clockK, staffK, cctvRate, cctvOff, writeK, readK, holding, listenNeed, noMark, onStep,
     save: bustSave, fine, seize, onExamEnd, ptrDown, drawHud, drawCards, drawShopOver, packDraw, bagLabel, openBag, key, popOpen, icon, checkSet };
 })();

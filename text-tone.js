@@ -44,6 +44,7 @@
     '누가 보고 있어요! 손 떼기': '…누가 본다. 손 떼자!',
   };
   const TAGS = new Set(['꾹 누르기', '읽는 중', '정면 보기', '왼쪽 보기', '오른쪽 보기']), TAG_SIZE = 10.5;
+  const glassWord = t => (typeof t === 'string' && typeof GLASS !== 'undefined' && GLASS.ON ? t.replace('카메라가 문제를', '안경이 문제를') : t); // [새 틀 4단계] 처음부터 AI 안경이라 첫 시험 안내도 '카메라' 대신 '안경'
   function wrapKit(K) {
     if (!K || K.__tt) return K; K.__tt = true;
     const sub = K.SUB, m = K.M, tw = K.TW;
@@ -51,7 +52,7 @@
       const H = K.b.canvas.height / (K.S || HUD_SCALE);
       if (BW && align === 'right' && y < 70 && bustUp()) return 0;
       if (BW && size === 9 && align === 'center' && Math.abs(y - (H - 42)) < 0.5 && bustUp()) return 0; // 12-05 승민: 적발 화면 아래 작은 '○○에게 걸림' 줄은 뺀다 // 적발 화면이 떠 있는 동안 오른쪽 위 시험 시계·문항 번호는 가린다
-      if (TUT && size === 22 && (Math.abs(y - (H - 30)) < 0.5 || Math.abs(y - (H - 30 - KEY_UP)) < 0.5)) return sub.call(this, MONO[str] || str, x, H - SUB_Y, SUB_SIZE, col, align); // 첫 시험 조작 안내 → 자막 줄
+      if (TUT && size === 22 && (Math.abs(y - (H - 30)) < 0.5 || Math.abs(y - (H - 30 - KEY_UP)) < 0.5)) return sub.call(this, glassWord(MONO[str] || str), x, H - SUB_Y, SUB_SIZE, col, align); // 첫 시험 조작 안내 → 자막 줄
       return sub.apply(this, arguments);
     };
     if (TUT) {
@@ -72,7 +73,7 @@
       }
       const h = E0 && E0.hint; if (!h || E0.tier !== 0 || E0.caught || E0.over || E0.result || E0.intro) return ov0.apply(this, a);
       E0.hint = null; try { ov0.apply(this, a); } finally { E0.hint = h; }
-      k.SUB(MONO[h] || h, L.W / 2, L.H - SUB_Y, SUB_SIZE, '#ffffff', 'center');
+      k.SUB(glassWord(MONO[h] || h), L.W / 2, L.H - SUB_Y, SUB_SIZE, '#ffffff', 'center');
     };
   }
 
@@ -87,7 +88,7 @@
   if ((TOP !== 'ai' || PT) && document.fonts && typeof FontFace === 'function') for (const [f, r] of XF) { try { document.fonts.add(new FontFace('Black Han Sans', `url(assets/fonts/${f}.woff2) format("woff2")`, { weight: '400', unicodeRange: r, display: 'swap' })); } catch (_) { } }
   const LV_WORD = ['필통 폰', '지우개 액정', '단추 카메라', 'AI 안경', 'AI 안경', '정찰 렌즈', '콘택트렌즈', '뉴럴링코', '제3의 눈', '겹눈 고글'];
   function gearWord() { if (typeof E === 'undefined' || !E || !E.gear) return 'AI 안경'; const lv = E.gear.lens || 0, st = typeof hudStage === 'function' ? hudStage(E) : '';
-    if (st === 'case') return '필통 폰'; if (st === 'eraser') return lv >= 2 ? '단추 카메라' : '지우개 액정'; return LV_WORD[Math.max(0, Math.min(9, lv))]; }
+    if (st === 'case') return '필통 폰'; if (st === 'eraser') return lv >= 2 ? '단추 카메라' : '지우개 액정'; if (typeof GLASS !== 'undefined' && GLASS.ON && E.gear.lword && st === E.gear.lstage) return E.gear.lword; return LV_WORD[Math.max(0, Math.min(9, lv))]; }
   const topWord = bare => TOP === 'cheat' ? '부정행위' : TOP === 'scene' ? '현장' : TOP === 'gear' ? gearWord() : (bare ? null : 'AI 안경');
   const fontOk = txt => !document.fonts || document.fonts.check(`400 60px ${BHS}`, txt);
   const ASKED = new Set(); const want = txt => { if (document.fonts && !ASKED.has(txt)) { ASKED.add(txt); document.fonts.load(`400 60px ${BHS}`, txt).catch(() => { }); } };

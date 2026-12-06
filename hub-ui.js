@@ -57,7 +57,7 @@ const HUBUI = (() => {
       if (badge) { k.disc(ix + 94, iy + 12, 11, '#e8453e'); T(String(badge), ix + 94, iy + 12, 13, C.white, 'center', 800); }
       btns.push({ x: ix, y: iy, w: 120, h: 126, key });
     };
-    const tgBadge = G.black || (G.flags.sold && soldOut(gearDef('lens'))) || helperPending() ? 1 : 0;
+    const tgBadge = G.black || (G.flags.sold && soldOut(gearDef('lens'))) || helperPending() || GLASS.badge() ? 1 : 0; // [새 틀 4단계] 브로커: 첫 연락 · 안경 고르기
     icon(60, 'AI마켓', 'app:shop', '#0f1722', (cx, cy) => T('AI', cx, cy, 30, C.hud, 'center', 800), shopNewCount());
     icon(220, '텔레그램', 'app:tg', '#2aa3e0', (cx, cy) => k.poly([[cx - 22, cy], [cx + 22, cy - 18], [cx + 11, cy + 19], [cx - 3, cy + 7]], '#ffffff'), tgBadge);
     lapFoot(k, hv, '< 방으로', '#0d1f2c', 1);
@@ -70,6 +70,7 @@ const HUBUI = (() => {
     const bubble = (text, mine) => { const ls = wrap(k, text, 250, 12), bw = Math.max(...ls.map(l => k.TW(l, 12, 700))) + 16, bh = ls.length * 15 + 8, bx = mine ? LW - 10 - bw : 10;
       R(bx, by, bw, bh, mine ? '#2b5278' : '#182533'); ls.forEach((l, i) => T(l, bx + 8, by + 12 + i * 15, 12, C.white, 'left', 700)); by += bh + 5; };
     const hp = helperPending(), hl = helperLast(), hh = hp || (!want ? hl : null);
+    if (!bl && GLASS.ON && (GLASS.pending() || (!hp && GLASS.meetDue() && (!G.flags.camBuy || !hl))) && GLASS.drawTg(k, { bubble, LW, LH, now, setBy: v => { by = v; }, getBy: () => by, wrap: (t, w, z) => wrap(k, t, w, z), btn: (x, y, w, h, l, key, o) => btn(k, x, y, w, h, l, key, o), push: r => btns.push(r), hot: (x, y, w, h) => inR({ x, y, w, h }, hover) })) { lapFoot(k, hv, '< 바탕화면', '#17212b', 1); return; } // [새 틀 4단계] 브로커: 안경 갈래 고르기 · 초소형 카메라
     if (!bl && hh && !(want && !hp)) { // 의문의 조력자: 정해진 시험 앞에서 먼저 연락한다
       T('의문의 조력자', 12, by - 2, 10, '#5eb5f7', 'left', 800); by += 10;
       const cost = helperCost(hh), has = tgHas(hh.id); (has && hh.dl ? [] : hh.lines.slice(has ? -1 : -3)).forEach(([t, mine]) => bubble(t, mine)); // dl(시안): 받은 뒤 대화는 아래에서 따로 그린다
@@ -115,12 +116,13 @@ const HUBUI = (() => {
     R(0, 0, LW, LH, '#f3f4f7'); lapHead(k, 'AI마켓', C.hud, '#0f1722');
     const fresh = shopNewCount(), tw = Math.floor((LW - 12) / 4);
     SHOP_TABS.forEach(([key, name], i) => {
-      const dot = key === 'items' ? ITEMS.fresh() : key === 'glass' ? !!(G.fresh.lens || G.fresh.aux || G.fresh.cover) : key === 'model' ? !!G.fresh.model : false, on = hv.tab === key, bx = 6 + i * tw, label = name + (dot ? ' ●' : '');
+      const dot = key === 'items' ? ITEMS.fresh() : key === 'glass' ? (GLASS.ON ? GLASS.pending() : !!(G.fresh.lens || G.fresh.aux || G.fresh.cover)) : key === 'model' ? !!G.fresh.model : false, on = hv.tab === key, bx = 6 + i * tw, label = name + (dot ? ' ●' : '');
       R(bx, 30, tw - 4, 22, on ? '#ffffff' : '#dfe3ea'); if (on) R(bx, 30, tw - 4, 3, '#e8453e');
       T(label, bx + (tw - 4) / 2, 42, 13, on ? '#1d2433' : '#5a6474', 'center', 800);
       btns.push({ x: bx, y: 30, w: tw - 4, h: 22, key: 'tab:' + key });
     });
     if (hv.tab === 'items' || hv.tab === 'mine') { const pages = ITEMS.drawCards(k, hv, now, btns, hover, LW, LH); lapFoot(k, hv, '< 바탕화면', '#e3e6ec', pages, 'page'); ITEMS.drawShopOver(k, hv, now, btns, hover, LW, LH); return; }
+    if (hv.tab === 'glass' && GLASS.ON) { GLASS.drawTab(k, { LW, LH, push: r => btns.push(r), hot: (x, y, w, h) => inR({ x, y, w, h }, hover) }); lapFoot(k, hv, '< 바탕화면', '#e3e6ec', 1); return; } // [새 틀 4단계] 안경은 사지 않고 브로커에게서 고른다: 지금 안경과 갈래 표
     const list = hv.tab === 'glass' ? [].concat(...['glass', 'aux', 'cover'].map(g => shopItems(g).slice(0, 2))) : shopItems(hv.tab), per = 2, pages = Math.max(1, Math.ceil(list.length / per)); hv.page = Math.max(0, Math.min(pages - 1, hv.page));
     const items = list.slice(hv.page * per, hv.page * per + per), top = 58, cw = 190, ch = 150;
     if (!list.length) { T(hv.tab === 'new' ? '새로 들어온 상품이 없어요' : '아직 입고된 상품이 없어요', LW / 2, 120, 15, '#5a6474', 'center', 800); T('시험에 처음 합격하면 신상이 들어와요', LW / 2, 144, 11, '#8a94a4', 'center', 700); }
