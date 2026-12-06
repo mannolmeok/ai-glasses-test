@@ -19,8 +19,16 @@
     stu_man3: { seat: 0.28, hipZ: 0.076, back: 0.249, faceZ: -0.147, handY: 0.392, handZ: -0.187, eyeY: 0.7 },
     stu_woman2: { seat: 0.274, hipZ: 0.08, back: 0.192, faceZ: -0.156, handY: 0.389, handZ: -0.188, eyeY: 0.7 },
     desk: { top: 0.995, depth: 0.742, width: 0.961 }, chair: { seat: 0.555, seatZ: 0.054, backZ: 0.128 }, // back: 등받이 높이에서 수험생 등이 가장 뒤로 나온 곳. chair.backZ: 등받이 앞면 (의자 모델은 등받이가 -z 라 돌려 놓는다)
-    stu_real: { seat: 0.345, hipZ: 0.16, faceZ: -0.2, handY: 0.576, handZ: -0.277, eyeY: 0.86 } // 실사 후드 남학생 (높이 1 기준, 직접 잼)
+    stu_real: { seat: 0.345, hipZ: 0.16, faceZ: -0.2, handY: 0.576, handZ: -0.277, eyeY: 0.86 }, // 실사 후드 남학생 (높이 1 기준, 직접 잼)
+    // 12-06 승민이 고른 외계 수험생 둘(은하수능·블랙홀)·저승 망자 셋(저승 입학시험). 값은 모델 파일의 feat 그대로 (next/stage2/tools/stufeat.py)
+    stu_al3: { seat: 0.2633, hipZ: 0.0683, back: 0.1615, faceZ: -0.1694, handY: 0.384, handZ: -0.1849, eyeY: 0.7 },
+    stu_al4: { seat: 0.2494, hipZ: 0.0829, back: 0.1961, faceZ: -0.1404, handY: 0.3462, handZ: -0.1668, eyeY: 0.7 },
+    stu_de3: { seat: 0.2745, hipZ: 0.0933, back: 0.2334, faceZ: -0.1499, handY: 0.3908, handZ: -0.2226, eyeY: 0.7 },
+    stu_de4: { seat: 0.2567, hipZ: 0.0995, back: 0.2286, faceZ: -0.1215, handY: 0.3698, handZ: -0.1964, eyeY: 0.7 },
+    stu_de7: { seat: 0.2666, hipZ: 0.1213, back: 0.2474, faceZ: -0.148, handY: 0.3638, handZ: -0.2244, eyeY: 0.7 }
   };
+  // 방마다 앉는 수험생 (12-06 테스트판 t94): 우주 방(은하수능·블랙홀)은 외계 수험생, 저승은 망자. 그 방을 지을 때 처음 받는다. ?stunew=0 이면 예전처럼 그 방들은 상자 수험생
+  const SETS = QS.get('stunew') === '0' ? null : { alien: ['stu_al3', 'stu_al4'], dead: ['stu_de3', 'stu_de4', 'stu_de7'] };
   const STU = REAL ? ['stu_real'] : ['stu_girl4', 'stu_man3', 'stu_woman2'], D = {}, WAIT = [], DIR = n => n === 'stu_real' ? 'assets/real/' : 'assets/carve/';
   const RSEAT = 0.464, RS = RSEAT / FEAT.stu_real.seat; // 실사: 넓은 방 의자 판 높이에 엉덩이를 맞춘 크기
   function softNormals(g) { // 매끈한 버전: 같은 자리 정점을 하나로 보고 이웃 면 법선을 넓이만큼 평균 (me-carve 와 같은 방식)
@@ -45,7 +53,8 @@
     }).catch(e => console.warn('stu-carve', name, e));
   }
   function run() { for (let i = WAIT.length - 1; i >= 0; i--) if (WAIT[i]()) WAIT.splice(i, 1); }
-  (REAL ? STU : ['desk', 'chair', ...STU]).forEach(load);
+  const ASKED = new Set(); const need = n => { if (!ASKED.has(n)) { ASKED.add(n); load(n); } };
+  (REAL ? STU : ['desk', 'chair', ...STU]).forEach(need);
   const hash = (x, z, k) => { const h = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return h - Math.floor(h); };
   const UP = new THREE.Vector3(0, 1, 0), M = (x, y, z, ry, s) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(s, s, s));
   function whenReady(name, fn) { const go = () => { if (!D[name]) return false; fn(D[name]); return true; }; if (!go()) WAIT.push(go); }
@@ -59,10 +68,11 @@
     return { stu: { x, y: fy, z: sz, s }, chair: { x, y: fy, z: cz0 + push, s: cs }, desk: { x, y: fy, z: dz, s: ds }, top: top + fy, deskZ: dz, deskW: FEAT.desk.width * ds, deskD: dd };
   }
   window.STU_CARVE = {
-    H, FEAT, D, REAL,
-    // 방 하나 짓는 동안 자리를 모았다가 flush(sc)에서 모델별로 한 번에 붙인다
-    begin() {
-      const L = { desk: [], chair: [] }; STU.forEach(k => { L[k] = []; });
+    H, FEAT, D, REAL, sets: SETS,
+    // 방 하나 짓는 동안 자리를 모았다가 flush(sc)에서 모델별로 한 번에 붙인다. set: 'alien' | 'dead' 이면 그 방 수험생으로
+    begin(set) {
+      const KS = set && SETS && SETS[set] && !REAL ? SETS[set] : STU; KS.forEach(need);
+      const L = { desk: [], chair: [] }; KS.forEach(k => { L[k] = []; });
       return {
         seat(x, z, fy, op) { // 남의 자리: 책상(행 z) + 의자(z+0.45) + 수험생. 돌려준 값으로 시험지·가림막 높이를 맞춘다
           op = op || {};
@@ -71,7 +81,8 @@
             if (!op.noStu) L.stu_real.push(M(x + (hash(x, z, 4) - 0.5) * 0.04, (fy || 0) + 0.002, sz, ry, RS));
             return { kind: 'stu_real', top: 0.735 + (fy || 0), deskZ: z - 0.02, box: true };
           } // op.kind·op.s: 정해 둔 모델·크기, op.noStu: 수험생은 따로(앞자리 비밀 감독관·끌려 나가는 수험생), op.noChair: 의자도 따로
-          const k = op.kind || STU[Math.floor(hash(x, z, 1) * 3)], s = op.s || H * (0.97 + hash(x, z, 2) * 0.06), ry = op.kind ? 0 : (hash(x, z, 3) - 0.5) * 0.14;
+          const k = op.kind || KS[Math.floor(hash(x, z, 1) * KS.length)], s = op.s || H * (0.97 + hash(x, z, 2) * 0.06), ry = op.kind ? 0 : (hash(x, z, 3) - 0.5) * 0.14;
+          if (!L[k]) { L[k] = []; need(k); }
           const o = layout(k, x, z + 0.45, fy || 0, s);
           if (!op.noStu) L[k].push(M(o.stu.x + (hash(x, z, 4) - 0.5) * 0.04, o.stu.y, o.stu.z, ry, s)); if (!op.noChair) L.chair.push(M(o.chair.x, o.chair.y, o.chair.z, ry * 0.5 + Math.PI, o.chair.s)); L.desk.push(M(o.desk.x, o.desk.y, o.desk.z, 0, o.desk.s));
           return { kind: k, top: o.top, deskZ: o.deskZ, deskW: o.deskW, deskD: o.deskD };

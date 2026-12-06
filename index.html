@@ -88,35 +88,40 @@
   <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="3" fill="none" stroke="#45e5ee" stroke-width="3"/><rect x="21" y="38" width="6" height="2" fill="#45e5ee"/></svg>
   <b>가로로 돌려 주세요</b><span>AI 안경은 휴대폰을 가로로 들고 해요.<br>양손 엄지로 화면 양옆을 눌러 고개를 돌려요.</span>
 </div>
-<script>window.BUILD = 't93';</script>
+<script>window.BUILD = 't94';</script>
 <script>
-  // 시안 묶음 ?mokgak=1 (12-03 승민이 고른 것): 목각 감독관·요원·수험생·책상, 목각 나, 리얼 그림, 넓은 방, 3D 720, 감독관 부드러운 걸음·돌아볼 땐 몸 통째로,
+  // 목각 묶음 (12-03 승민이 고른 것): 목각 감독관·요원·수험생·책상, 목각 나, 리얼 그림, 넓은 방, 3D 720, 감독관 부드러운 걸음·돌아볼 땐 몸 통째로,
   // 장비별 안경·렌즈 끼는 느낌(결과 화면까지), 은은한 테두리, 자막 '그 문구처럼'(글씨 1.3배·뜰 때 아래 그늘 옅게), 시작 문구 빼기, 답안봇 카드는 원래 도트, 감독관 시선 빛 끔, 맨눈일 때 후방 창·경고 빛 끔, 적발 연출 B.
-  // 주소에 따로 적은 값이 있으면 그 값을 쓴다 (예: ?mokgak=1&psx=1). 게임 스크립트보다 먼저 주소를 채워 둔다
-  (function () { try { var q = new URLSearchParams(location.search); if (q.get('mokgak') !== '1') return;
-    var d = { proctor: 'carve', psx: '0', room: 'wide', res: '720', me3d: 'carve', carvestep: 'smooth', carveturn: 'body', stu3d: '1', stuh: '1.3', eyewear: '1', rim: 'soft', sub: 'line', startnote: '0', cone: '0', bare: '1', subsz: '1.3', subdim: '1' };
+  // t94 (12-06 승민 '테스트판 기본을 목각으로'): 주소 옵션 없이도 늘 켠다. 예전 모습과 비교하려면 ?mokgak=0
+  //   더한 것: 다시 지은 면접방 ivroom=wide · 고시원 방 물건 목각 hubcarve=1 · 일시정지 버튼은 구석 안경 하나 pausebtn=glass · 튜토리얼 속마음 자막 tutvoice=1 · 적발 화면 글씨만 bustword=1 + 위에 흰 글씨 '부정행위' bwtop=cheat
+  //   (목각 8명·새 23개·자리마다 의자·적발 연출 3차는 각 파일 기본값. 하나만 끄려면 그 옵션을 0 으로: 예 ?ivroom=0&hubcarve=0)
+  // 주소에 따로 적은 값이 있으면 그 값을 쓴다 (예: ?psx=1). 게임 스크립트보다 먼저 주소를 채워 둔다
+  (function () { try { var q = new URLSearchParams(location.search); if (q.get('mokgak') === '0') return;
+    var d = { proctor: 'carve', psx: '0', room: 'wide', res: '720', me3d: 'carve', carvestep: 'smooth', carveturn: 'body', stu3d: '1', stuh: '1.3', eyewear: '1', rim: 'soft', sub: 'line', startnote: '0', cone: '0', bare: '1', subsz: '1.3', subdim: '1',
+      ivroom: 'wide', hubcarve: '1', pausebtn: 'glass', tutvoice: '1', bustword: '1', bwtop: 'cheat' };
     for (var k in d) if (!q.has(k)) q.set(k, d[k]); history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); } catch (e) {} })();
 </script>
-<script src="build-info.js?v=t93"></script>
-<script src="config.js?v=t93"></script>
-<script src="data.js?v=t93"></script>
-<script src="art.js?v=t93"></script>
-<script src="exam-art.js?v=t93"></script>
+<script src="build-info.js?v=t94"></script>
+<script src="config.js?v=t94"></script>
+<script src="data.js?v=t94"></script>
+<script src="art.js?v=t94"></script>
+<script src="exam-art.js?v=t94"></script>
 <script src="vendor/three.js?v=0.186.1"></script>
 <script src="proctor-gen.js?v=pg11"></script><!-- 시험판: ?proctor=gen 일 때만 감독관을 생성 모델로 -->
-<script src="proctor-carve.js?v=c8"></script><!-- 시안 ?proctor=carve 목각 감독관·요원, ?carvestep=smooth 걸음, ?carveturn=body 돌아볼 땐 몸 통째로 -->
-<script src="stu-carve.js?v=s5"></script><!-- 시안 ?stu3d=1&stuh=1.3 목각 수험생·책상·의자 -->
-<script src="world3d.js?v=t93"></script>
+<script src="proctor-carve.js?v=c9"></script><!-- ?proctor=carve 목각 감독관·요원 + 12-04 목각 8명(앉기 맞춤) + 12-06 새 다섯(월가 상무·인사, 옥스퍼드 남교수, 수능 감독관, 조교), 자리마다 다른 의자(?carvechair=0 끔), ?carvestep=smooth 걸음, ?carveturn=body 돌아볼 땐 몸 통째로 -->
+<script src="stu-carve.js?v=s6"></script><!-- ?stu3d=1&stuh=1.3 목각 수험생·책상·의자, 12-06 우주 방 외계 수험생·저승 망자 (?stunew=0 끔) -->
+<script src="hub-carve.js?v=h3"></script><!-- ?hubcarve=1 고시원 방 물건 13개를 목각 모델로 (12-06 2차: 지금 배치 그대로), world3d.js 의 buildHub·updateHub 끝에서 부른다 -->
+<script src="world3d.js?v=t94"></script>
 <script src="me-carve.js?v=b4"></script><!-- 시안 ?me3d=carve 내 몸을 목각 주인공으로 -->
-<script src="haz3d.js?v=t93"></script>
-<script src="boss-ibank.js?v=t93"></script>
-<script src="colossus-threads.js?v=t93"></script>
-<script src="eye-model.js?v=t93"></script>
-<script src="holo-model.js?v=t93"></script>
-<script src="boss-hle.js?v=t93"></script>
-<script src="hub-ui.js?v=t93"></script>
-<script src="game.js?v=t93"></script>
-<script src="analytics.js?v=t93"></script>
+<script src="haz3d.js?v=t94"></script>
+<script src="boss-ibank.js?v=t94"></script>
+<script src="colossus-threads.js?v=t94"></script>
+<script src="eye-model.js?v=t94"></script>
+<script src="holo-model.js?v=t94"></script>
+<script src="boss-hle.js?v=t94"></script>
+<script src="hub-ui.js?v=t94"></script>
+<script src="game.js?v=t94"></script>
+<script src="analytics.js?v=t94"></script>
 <script>
   // 방문 통계(Cloudflare Web Analytics): 실제 주소에서 사람이 열었을 때만 붙인다. 점검용 주소(?manual, ?scene)와 자동 실행에서는 세지 않는다.
   if (/(^|\.)aiglass\.lol$/.test(location.hostname) && !/[?&](manual|scene)=/.test(location.search) && !navigator.webdriver) {
@@ -126,10 +131,11 @@
 </script>
 <!-- 타이틀 시안 3번(렌즈 반사 클로즈업) 시험판: art.js의 타이틀을 바꿔 끼운다 -->
 <!-- 테스트판 편의 기능 (일시정지 창·소리 버튼·뒤로 가기·PC 키 안내·점 자막): 게임 본체 파일은 그대로 두고 감싸서 덧붙인다 -->
-<script src="ui-extras.js?v=ui7-snd5"></script>
+<script src="ui-extras.js?v=ui7-snd5-pz2-pt1"></script>
 <script src="title-lens.js?v=lens3f-s3"></script>
 <script src="real-ui.js?v=u2"></script><!-- 시안 ?rim=soft 은은한 테두리 · ?startnote=0 시작 문구 빼기 · ?botcard=3 답안봇 홀로그램 -->
 <script src="eyewear.js?v=e3"></script><!-- 시안 ?eyewear=1 장비별 안경·렌즈 끼는 느낌 -->
-<script src="bust-fx.js?v=b2"></script><!-- 적발 연출 B 스르륵: 목각 감독관일 때만 (?bustwalk=smooth 이어 걷기, ?bustagent=hud 요원 렌즈 화면, ?bustfx=0 끔) -->
+<script src="bust-fx.js?v=b4c"></script><!-- 적발 연출 3차(12-04·05 승민 고름): 목각 감독관일 때만. 필통 폰·지우개는 옆 책상 탁, 단추는 손 뻗기, 칠한 빨간 눈, 요원은 선글라스 쓴 채로. ?bustfx=0 끔 -->
+<script src="text-tone.js?v=tt3"></script><!-- 12-05 승민 고름: ?tutvoice=1 튜토리얼 안내를 속마음 자막으로 · ?bustword=1 적발 화면 글씨만(타이틀 방식) · ?bwtop=cheat 위에 흰 글씨 '부정행위'. bust-fx.js 다음에 -->
 </body>
 </html>

@@ -13,7 +13,11 @@
   const STOP = QS.get('carvestep') === 'stop', STOPFPS = Math.max(2, Math.min(24, +QS.get('stopfps') || 8));
   const MODELS = {}; // 이름 → 모델 (모양·뼈대·텍스처). proctor: 지금 목각 감독관, agent: 목각 요원
   // 바꾸는 감독관: 보통 사람 감독관만. 외계인·저승사자·염라·옥스퍼드 교수(가운)·은행가(보스)·로봇·홀로그램은 그대로 둔다
-  const TYPES = new Set(['dean', 'prof', 'suneung', 'ta', 'agent', 'cnproctor', 'homeroom', 'teacher', 'judge']);
+  const TYPES = new Set(['dean', 'prof', 'suneung', 'ta', 'agent', 'cnproctor', 'homeroom', 'teacher', 'judge', 'alien', 'banker', 'don', 'don2', 'reaper', 'yeomra', 'ghost', 'police']);
+  const OWN = new Set(['alien', 'banker', 'don', 'don2', 'reaper', 'yeomra', 'ghost', 'police']); // 자기 모델이 있어야만 바꾸는 종류 (없으면 상자 그대로)
+  // 12-06 새로 깎은 다섯 (테스트판 t94): 감독관 종류 → 모델. 옥스퍼드 남교수 don1 (용궁·신들의 수능 'don' 도), 수능 감독관 suneung4 (수능·LEET·도쿄대·화성), 조교 ta2 (편입·바칼로레아)
+  //   월가 면접관은 이름으로: 전무 = banker 그대로, 상무 = sangmu1, 인사 담당 = hr3 (world3d 가 m.role 에 이름을 적어 둔다). 새 모델을 못 받으면 원래 모델로
+  const ALIAS = { don: 'don1', suneung: 'suneung4', ta: 'ta2' }, ROLE = { banker: { '상무': 'sangmu1', '인사 담당': 'hr3' } };
   // ?carvesoft=1 매끈한 버전: 같은 자리 정점(텍스처 이음매로 갈라진 것 포함)을 하나로 보고 이웃 면 법선을 넓이만큼 평균 → 각진 면 대신 부드러운 면
   const SOFT = QS.get('carvesoft') === '1';
   // ?carveturn=neck|body (12-03 8차): 고개를 돌리면 셔츠 깃·어깨 위까지 머리와 같이 돌던 것(모델의 머리 뼈 영역이 깃 아래까지 들쭉날쭉 내려와 있음).
@@ -68,13 +72,18 @@
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(G.pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(G.uv, 2)); g.setIndex(new THREE.BufferAttribute(G.idx, 1));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(G.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(G.sw, 4)); if (SOFT) softNormals(g); else g.computeVertexNormals(); g.computeBoundingBox();
     D.geo = g; D.nj = nj; D.meta = meta; D.J = {}; meta.joints.forEach((nm, i) => { D.J[nm] = i; });
+    const hem = hemMorph(D, G, g.boundingBox); if (hem) { g.morphAttributes.position = [new THREE.BufferAttribute(hem, 3)]; g.morphTargetsRelative = true; } // 앉을 때 섞는 모양 (옷자락 굽힘)
     const t = new THREE.Texture(), img = new Image(); t.flipY = false; // 색 공간은 그대로 (게임은 색 관리를 끄고 그린다: sRGB로 풀면 어둡고 붉게 뜬다) t.anisotropy = 4;
     img.onload = () => { t.image = img; t.needsUpdate = true; D.ok = true; }; img.src = 'assets/carve/' + name + '.jpg' + V; D.tex = t;
   }).catch(e => { D.fail = true; console.warn('proctor-carve', name, e); });
   }
   load('proctor'); if (QS.get('carveagent') !== '0') load('agent');
+  // ?carvecast=0 이면 끔: 12-04 새로 깎은 사람들 (외계인·월가 면접관·중국 감독관·옥스퍼드 교수(여)·망자·경찰·저승사자·염라대왕). 감독관 종류 이름 = 모델 이름
+  const CAST = QS.get('carvecast') === '0' ? [] : ['alien', 'banker', 'cnproctor', 'don2', 'ghost', 'police', 'reaper', 'yeomra', 'don1', 'sangmu1', 'hr3', 'suneung4', 'ta2']; CAST.forEach(load);
   // 감독관 종류 → 모델. 요원 모델을 아직 받는 중이면 null(그동안 상자 모델), 못 받았으면 지금 목각 감독관으로
-  const modelFor = type => { const A = MODELS.agent; if (type === 'agent' && A && !A.fail) return A.ok ? A : null; return MODELS.proctor.ok ? MODELS.proctor : null; };
+  const modelFor = (type, role) => { const A = MODELS.agent; if (type === 'agent' && A && !A.fail) return A.ok ? A : null;
+    const nm = (ROLE[type] && ROLE[type][role]) || ALIAS[type], N = nm && MODELS[nm]; if (N && !N.fail) return N.ok ? N : null; // 새 모델 (받는 중이면 상자 모델로 잠깐)
+    const O = MODELS[type]; if (O && type !== 'proctor' && !O.fail) return O.ok ? O : null; if (OWN.has(type)) return null; return MODELS.proctor.ok ? MODELS.proctor : null; };
 
   // ---- 재질: 무광 칠한 나무. 게임의 다른 물건처럼 정점을 화면 격자에 맞춘다(PSX) ----
   function material(D, snap) {
@@ -105,15 +114,63 @@
     { lt: 0.03, rt: -0.1, lk: 0, rk: 0.46, la: 0.05, ra: -0.05, lean: 1 },
     { lt: 0.2, rt: -0.24, lk: 0.1, rk: 0, la: -0.26, ra: 0.26, lean: 0 },
     { lt: -0.1, rt: 0.03, lk: 0.46, rk: 0, la: -0.05, ra: 0.05, lean: -1 }];
-  const lerpK = (A, Bk, t) => { const o = {}; for (const k of ['lt', 'rt', 'lk', 'rk', 'la', 'ra', 'lean', 'head', 'pitch']) o[k] = (A[k] || 0) + ((Bk[k] || 0) - (A[k] || 0)) * t; return o; };
+  // 앉은 자세 (12-05 다시): 목각 다리 조각은 서 있을 때 곧게 서 있다(뼈 마디 자리와는 달리). 넓적다리를 수평보다 조금 아래(SIT_TH)까지 앞으로, 정강이는 다시 세워 조금 앞으로.
+  //   팔은 앞으로 조금, 아래팔은 책상·무릎 위로. 의자를 뚫던 것 두 가지도 같이 고친다: 무릎 축(kneeFix)·옷자락 굽힘(hemMorph)
+  const SEAT = 0.55; // 게임에서 앉은 엉덩이 높이 (상자 감독관은 0.44지만 목각은 몸이 짧아 높게. 다리는 탁자·책상에 가려짐)
+  const SIT_TH = Math.PI / 2 - 0.06, SIT = { lt: -SIT_TH, rt: -SIT_TH, lk: SIT_TH - 0.08, rk: SIT_TH - 0.08, la: -0.4, ra: -0.4, lfa: -0.8, rfa: -0.8, lean: 0 };
+  // 몸째 기울이기(12-05): 머리카락이 긴 망자는 목·허리를 꺾으면 목에서 자른 머리카락이 벌어진다 → 고개 숙임·허리 숙임을 목을 축으로 몸 전체를 기울이는 것으로 바꾼다
+  const RIGID = new Set(['ghost']);
+  const lerpK = (A, Bk, t) => { const o = {}; for (const k of ['lt', 'rt', 'lk', 'rk', 'la', 'ra', 'lfa', 'rfa', 'bend', 'lean', 'head', 'pitch']) o[k] = (A[k] || 0) + ((Bk[k] || 0) - (A[k] || 0)) * t; return o; };
   function setPose(D, mesh, B, K) {
     const J = D.J; reset(D, B);
     turn(mesh, B[J.LeftUpLeg], 'x', K.lt); turn(mesh, B[J.RightUpLeg], 'x', K.rt); turn(mesh, B[J.LeftLeg], 'x', K.lk); turn(mesh, B[J.RightLeg], 'x', K.rk);
     turn(mesh, B[J.LeftArm], 'x', K.la);
     turn(mesh, B[J.RightArm], 'x', D.clip ? K.ra * 0.6 : K.ra); // 목각 팔은 팔꿈치 없이 한 조각: 서류판을 든 오른팔은 덜 흔든다
+    if (K.lfa) turn(mesh, B[J.LeftForeArm], 'x', K.lfa); if (K.rfa) turn(mesh, B[J.RightForeArm], 'x', K.rfa); // 아래팔 (앉아서 책상에 손 올리기)
+    if (K.bend) { turn(mesh, B[J.Spine], 'x', K.bend * 0.5); turn(mesh, B[J.Spine01], 'x', K.bend * 0.5); } // 허리 숙이기(+)
     if (K.head) { turn(mesh, B[J.neck], 'y', K.head * 0.4); turn(mesh, B[J.Head], 'y', K.head * 0.6); }
     if (K.pitch) { turn(mesh, B[J.neck], 'x', K.pitch * 0.4); turn(mesh, B[J.Head], 'x', K.pitch * 0.6); } // 고개 들기(-)·숙이기(+): 책상 밑에서 올려다보기, 내 책상 내려다보기
+    if (K.tilt) { const hb = B[J.Hips], c = D.neckRest || (D.neckRest = restJoints(D)[J.neck]); turn(mesh, hb, 'x', K.tilt); _v.copy(hb.position).sub(c).applyAxisAngle(AX.x, K.tilt); hb.position.copy(c).add(_v); } // 몸째 기울이기(+ 앞으로): 목을 축으로 뼈대 전체를 돌린다
   }
+  // ---- 앉기 손질 (12-05) ----
+  function restJoints(D) { // 모델 단위 휴지(=묶은) 자세의 뼈 위치
+    const R = D.rest, par = D.meta.parents, W = [], out = [];
+    for (let j = 0; j < D.nj; j++) { const k = j * 7, m = new THREE.Matrix4().compose(new THREE.Vector3(R[k + 4], R[k + 5], R[k + 6]), new THREE.Quaternion(R[k], R[k + 1], R[k + 2], R[k + 3]), new THREE.Vector3(1, 1, 1)); W.push(par[j] < 0 ? m : W[par[j]].clone().multiply(m)); out.push(new THREE.Vector3().setFromMatrixPosition(W[j])); }
+    return out;
+  }
+  const domOf = (si, sw, i) => { let bj = -1, bw = -1; for (let k = 0; k < 4; k++) if (sw[i * 4 + k] > bw) { bw = sw[i * 4 + k]; bj = si[i * 4 + k]; } return bj; };
+  // 옷자락 굽힘: 몸통(엉덩이 뼈)에 붙은 재킷 밑단·도포 자락 중 고관절보다 아래는, 앉을 때 넓적다리와 같이 앞으로 굽어야 의자 판을 뚫지 않고 엉덩이 밑이 판에 닿는다.
+  //   고관절 높이에서 6cm 내려가며 서서히 SIT_TH 까지 돈 모양을 모프로 넣어 두고, 앉은 만큼 섞는다
+  function hemMorph(D, G, bb) {
+    const J = D.J = D.J || {}; D.meta.joints.forEach((nm, i) => { J[nm] = i; }); const P = restJoints(D), iH = J.Hips, n = G.pos.length / 3, out = new Float32Array(n * 3);
+    const s = H / (bb.max.y - bb.min.y), yJ = (P[J.LeftUpLeg].y + P[J.RightUpLeg].y) / 2, zJ = (P[J.LeftUpLeg].z + P[J.RightUpLeg].z) / 2, band = 0.06 / s;
+    let moved = 0;
+    for (let i = 0; i < n; i++) {
+      if (domOf(G.si, G.sw, i) !== iH) continue;
+      const y = G.pos[i * 3 + 1], d = yJ - y; if (d <= 0) continue;
+      const t = Math.min(1, d / band), a = SIT_TH * t * t * (3 - 2 * t), c = Math.cos(a), sn = Math.sin(a), ry = y - yJ, rz = G.pos[i * 3 + 2] - zJ;
+      out[i * 3 + 1] = c * ry + sn * rz - ry; out[i * 3 + 2] = -sn * ry + c * rz - rz; moved++;
+    }
+    return moved ? out : null;
+  }
+  // 무릎 축: 뼈대의 무릎 마디는 다리 조각보다 앞에 있어, 넓적다리를 눕히고 정강이를 세우면 정강이가 넓적다리 위로 들린다.
+  //   휴지 자세에서 넓적다리 조각 아래끝과 정강이 조각 위끝이 만나는 곳을 축으로 삼아, 다 앉았을 때 그 점이 두 조각에서 같은 자리에 오도록 정강이 뼈를 옮긴다 (넓적다리 뼈 기준 값)
+  function kneeFix(D, mesh, B) {
+    const g = D.geo, pa = g.attributes.position, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = pa.count, J = D.J, out = {};
+    setPose(D, mesh, B, SIT); mesh.parent.updateMatrixWorld(true);
+    for (const [u, l] of [['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg']]) {
+      const iu = J[u], il = J[l], TU = [], TL = []; let ty0 = 9, ty1 = -9, ly0 = 9, ly1 = -9;
+      for (let i = 0; i < n; i++) { const d = domOf(si, sw, i), y = pa.getY(i); if (d === iu) { TU.push(i); ty0 = Math.min(ty0, y); ty1 = Math.max(ty1, y); } else if (d === il) { TL.push(i); ly0 = Math.min(ly0, y); ly1 = Math.max(ly1, y); } }
+      if (!TU.length || !TL.length) continue;
+      const cen = (L, lo, hi) => { const c = new THREE.Vector3(); let k = 0; for (const i of L) { const y = pa.getY(i); if (y >= lo && y <= hi) { c.x += pa.getX(i); c.y += y; c.z += pa.getZ(i); k++; } } return c.multiplyScalar(1 / Math.max(1, k)); };
+      const c0 = cen(TU, ty0, ty0 + (ty1 - ty0) * 0.25).add(cen(TL, ly1 - (ly1 - ly0) * 0.15, ly1)).multiplyScalar(0.5), sk = mesh.skeleton;
+      const Tu = new THREE.Matrix4().multiplyMatrices(B[iu].matrixWorld, sk.boneInverses[iu]), Tl = new THREE.Matrix4().multiplyMatrices(B[il].matrixWorld, sk.boneInverses[il]);
+      const w = new THREE.Vector3().setFromMatrixPosition(B[il].matrixWorld).add(c0.clone().applyMatrix4(Tu).sub(c0.clone().applyMatrix4(Tl)));
+      out[l] = B[iu].worldToLocal(w).sub(B[il].position);
+    }
+    return out;
+  }
+  function sitPose(D, mesh, B, K, w) { setPose(D, mesh, B, K); if (D.knee && w > 0) for (const l in D.knee) B[D.J[l]].position.addScaledVector(D.knee[l], w); if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = w; }
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const FEET = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
   function make(D, snap) {
@@ -128,31 +185,184 @@
     // 자세마다 발바닥이 바닥에 닿게 내려앉는 높이
     const lowest = () => { g.updateMatrixWorld(true); let m = 9; for (const nm of FEET) m = Math.min(m, _v.setFromMatrixPosition(B[D.J[nm]].matrixWorld).y); return m; };
     reset(D, B); const y0 = lowest(); D.drop = D.drop || [STAND, ...KEYS].map(K => { setPose(D, mesh, B, K); return y0 - lowest(); });
+    if (!D.knee) D.knee = kneeFix(D, mesh, B);
+    if (D.dropSit == null) { sitPose(D, mesh, B, SIT, 1); const hip = _v.setFromMatrixPosition(B[D.J.Hips].matrixWorld).y; D.hipY = hip; D.footSit = y0 - lowest(); D.dropSit = Math.max(D.footSit, SEAT - hip); if (CHAIR_ON) D.sit = sitShape(D, mesh, g); } // D.sit: 의자를 몸에 맞춰 깎을 앉은 몸 (아래 '자리마다 다른 의자') // 엉덩이를 의자 높이에. 목각은 머리가 크고 다리가 짧아 발이 바닥까지 닿게 앉히면 책상에 얼굴이 가린다: 발은 조금 떠도 된다(책상·탁자에 가려짐)
     setPose(D, mesh, B, KEYS[0]); g.updateMatrixWorld(true);
     const zL = _v.setFromMatrixPosition(B[D.J.LeftFoot].matrixWorld).z, zR = _v.setFromMatrixPosition(B[D.J.RightFoot].matrixWorld).z; D.step = D.step || Math.abs(zL - zR) / 2;
     if (D.clip) { // 서류판: 오른손 주먹에 윗변을 쥐고 다리 옆으로 늘어뜨린다. 손뼈에 붙여 팔이 흔들리는 대로 같이 흔들린다
       reset(D, B); g.updateMatrixWorld(true); const hb = B[D.J.RightHand], hp = new THREE.Vector3().setFromMatrixPosition(hb.matrixWorld), sg = Math.sign(hp.x) || -1;
       const c = clipboard(); c.position.set(hp.x + sg * 0.035, hp.y - 0.115, hp.z + 0.01); c.rotation.set(0, -sg * Math.PI / 2, 0); c.updateMatrix();
       c.matrix.premultiply(hb.matrixWorld.clone().invert()); c.matrix.decompose(c.position, c.quaternion, c.scale); hb.add(c); }
-    setPose(D, mesh, B, STAND);
+    sitPose(D, mesh, B, STAND, 0);
     g.userData = Object.assign(g.userData, { D, mesh, B, k: 0, tk: 0, prev: null, cur: null, dist: 0, last: 0 });
     return g;
   }
-  function restore(m) { if (m._carveHid) { for (const o of m._carveHid) o.visible = true; m._carveHid = null; } if (m.carve) m.carve.visible = false; }
+  // ---- 자리마다 다른 의자 (12-05 승민 고름, 테스트판 t94): 앉은 몸을 재서 사람마다 깎는다 (돌려 보는 페이지와 같은 함수) ----
+  //   월가 면접관(전무·상무·인사 담당) = 검은 가죽 사무용 의자, 옥스퍼드 교수(남·여) = 짙은 참나무 팔걸이 의자, 염라대왕(신들의 수능 제우스) = 붉은 옥좌, 나머지 = 두툼한 나무 의자
+  //   게임이 앉힐 자리에 p.chair 를 주면(면접관 자리·염라 책상 뒤) 그 사람 몸에 맞춘 의자를 발밑에 둔다. ?carvechair=0 이면 끔(예전 등판)
+  const CHAIR_ON = QS.get('carvechair') !== '0';
+  function sitShape(D, mesh, grp) { // 앉은 자세의 정점 자리(그룹 기준: 앞이 +z)와 정점마다 가장 센 뼈. 사람(모델)마다 한 번
+    const g = mesh.geometry, n = g.attributes.position.count, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, v = new THREE.Vector3(), P = new Float32Array(n * 3), dm = new Int16Array(n);
+    grp.updateMatrixWorld(true); for (let i = 0; i < n; i++) { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; dm[i] = domOf(si, sw, i); }
+    const jp = nm => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.bones[D.J[nm]].matrixWorld);
+    return { P, dm, n, hip: jp('Hips'), knee: Math.min(jp('LeftLeg').z, jp('RightLeg').z), piv: [jp('neck'), jp('Head')] };
+  }
+  function bodyProf(D, S, dy) { // 의자를 깎을 몸 치수 (바닥 기준: dy = 게임에서 앉힌 높이만큼 올린 값)
+    const J = D.J, P = S.P, dm = S.dm, n = S.n;
+    const shinB = new Set([J.LeftLeg, J.RightLeg, J.LeftFoot, J.RightFoot, J.LeftToeBase, J.RightToeBase]), seatB = new Set([J.Hips, J.LeftUpLeg, J.RightUpLeg]);
+    let low = 9; for (let i = 0; i < n; i++) if (seatB.has(dm[i]) && P[i * 3 + 2] < S.knee) low = Math.min(low, P[i * 3 + 1]);
+    let calf = 9; for (let i = 0; i < n; i++) if (shinB.has(dm[i]) && P[i * 3 + 1] > low - 0.1) calf = Math.min(calf, P[i * 3 + 2]);
+    const front = Math.min(S.knee, calf - 0.012); let seat = 9, back = 9;
+    for (let i = 0; i < n; i++) if (seatB.has(dm[i]) && P[i * 3 + 2] < front) seat = Math.min(seat, P[i * 3 + 1]);
+    for (let i = 0; i < n; i++) { const y = P[i * 3 + 1]; if (dm[i] === J.Hips && y > seat && y < seat + 0.35) back = Math.min(back, P[i * 3 + 2]); }
+    const arms = new Set([J.LeftArm, J.RightArm, J.LeftForeArm, J.RightForeArm, J.LeftHand, J.RightHand]), iH = J.Head;
+    let lowW = 0, armW = 0, neck = 9, top = -9;
+    for (let i = 0; i < n; i++) { const x = Math.abs(P[i * 3]), y = P[i * 3 + 1], d = dm[i];
+      if (seatB.has(d) && y < seat + 0.22 && P[i * 3 + 2] < front) lowW = Math.max(lowW, x);
+      if (arms.has(d)) armW = Math.max(armW, x);
+      if (d === iH) { neck = Math.min(neck, y); top = Math.max(top, y); } }
+    let rH = 0; for (let i = 0; i < n; i++) if (dm[i] === iH) for (const c of S.piv) rH = Math.max(rH, Math.hypot(P[i * 3] - c.x, P[i * 3 + 2] - c.z));
+    const minZ = (y0, y1, xh) => { let m = 9; y0 -= dy; y1 -= dy; for (let i = 0; i < n; i++) { const y = P[i * 3 + 1]; if (y >= y0 && y < y1 && dm[i] !== iH && Math.abs(P[i * 3]) < xh) m = Math.min(m, P[i * 3 + 2]); } return m; };
+    return { seat: seat + dy, front, back, lowW, armW, neck: neck + dy, top: top + dy, hx: S.piv[0].x, hz: Math.min(S.piv[0].z, S.piv[1].z), rH, minZ };
+  }
+  let WOOD = null, MAT = null;
+  function chairMats() { // 게임은 색 관리를 끄고 그린다: 나뭇결 그림도 색 공간을 따로 주지 않는다 (sRGB로 풀면 어둡고 붉게 뜬다)
+    if (MAT) return MAT;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); let sd = 7; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 24; i++) { const y = rn() * 128, a = 0.05 + rn() * 0.09, ph = rn() * 6.28; g.strokeStyle = `rgba(70,40,18,${a.toFixed(3)})`; g.lineWidth = 1 + rn() * 2.5; g.beginPath(); for (let x = 0; x <= 128; x += 8) { const yy = y + Math.sin(x / 128 * 6.283 + ph) * 3; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
+    WOOD = new THREE.CanvasTexture(c); WOOD.wrapS = WOOD.wrapT = THREE.RepeatWrapping; WOOD.repeat.set(2.5, 2.5); WOOD.anisotropy = 4;
+    const cm = (color, o) => new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true }, o || {}));
+    return (MAT = { honey: cm(0xc08b57, { map: WOOD }), honeyDk: cm(0x9c6b3f, { map: WOOD }), oak: cm(0x6b4529, { map: WOOD }), oakDk: cm(0x553520, { map: WOOD }),
+      leather: cm(0x2e2d32), metal: cm(0x5a5d64), wheel: cm(0x1e1e21), red: cm(0x9b2419, { map: WOOD }), redDk: cm(0x611611), gold: cm(0xc9a24a) });
+  }
+  function carveJit(g, j) { // 손으로 깎은 듯 정점을 조금씩 흔든다 (같은 자리 점은 같이 움직여 틈이 안 생긴다)
+    const a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = (Math.round(x * 500) * 73856093) ^ (Math.round(y * 500) * 19349663) ^ (Math.round(z * 500) * 83492791), h = q => (Math.sin(k * 0.001 + q) * 43758.5453) % 1;
+      a.setXYZ(i, x + h(1.1) * j, y + h(2.3) * j, z + h(3.7) * j); } g.computeVertexNormals(); }
+  function blk(sx, sy, sz, ax, r, b, mat) { // 모서리를 둥글게 깎은 나무 토막 (ax: 길게 뽑는 방향, r: 그 둘레 모서리, b: 끝 모서리 깎기)
+    const [w, h, L] = ax === 'y' ? [sx, sz, sy] : ax === 'x' ? [sz, sy, sx] : [sx, sy, sz]; b = Math.min(b, w / 4, h / 4, L / 4);
+    const W = w - 2 * b, Hh = h - 2 * b, rr = Math.max(0, Math.min(r - b, W / 2 - 1e-4, Hh / 2 - 1e-4)), s = new THREE.Shape(), x0 = -W / 2, y0 = -Hh / 2;
+    if (rr > 1e-3) { s.moveTo(x0 + rr, y0); s.lineTo(x0 + W - rr, y0); s.quadraticCurveTo(x0 + W, y0, x0 + W, y0 + rr); s.lineTo(x0 + W, y0 + Hh - rr); s.quadraticCurveTo(x0 + W, y0 + Hh, x0 + W - rr, y0 + Hh); s.lineTo(x0 + rr, y0 + Hh); s.quadraticCurveTo(x0, y0 + Hh, x0, y0 + Hh - rr); s.lineTo(x0, y0 + rr); s.quadraticCurveTo(x0, y0, x0 + rr, y0); }
+    else { s.moveTo(x0, y0); s.lineTo(x0 + W, y0); s.lineTo(x0 + W, y0 + Hh); s.lineTo(x0, y0 + Hh); s.lineTo(x0, y0); }
+    const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(1e-3, L - 2 * b), bevelEnabled: b > 1e-4, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 2 });
+    g.translate(0, 0, -(L - 2 * b) / 2); if (ax === 'y') g.rotateX(-Math.PI / 2); else if (ax === 'x') g.rotateY(Math.PI / 2);
+    carveJit(g, Math.min(0.004, w * 0.04, h * 0.04)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
+  }
+  function cyl(r, h, mat, seg, ax) { const g = new THREE.CylinderGeometry(r, r, h, seg || 8, 1); if (ax === 'x') g.rotateZ(Math.PI / 2); else if (ax === 'z') g.rotateX(Math.PI / 2); carveJit(g, Math.min(0.003, r * 0.05)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
+  const at = (G, m, x, y, z, rx, ry) => { m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); G.add(m); return m; };
+  function tiltFor(Pf, s, top, zb, xh) { // 등받이 앞면(아래 끝이 등 뒤)이 몸을 뚫지 않게 뒤로 눕히는 각도
+    let t = 0.04; for (let y = s + 0.06; y < top; y += 0.02) { const m = Pf.minZ(y, y + 0.02, xh) - 0.012; if (m < 8 && m < zb - (y - s) * Math.tan(t)) t = Math.max(t, Math.atan((zb - m) / (y - s))); }
+    return Math.min(t, 0.42); }
+  function chairWood(Pf) { // 두툼한 나무 의자: 넓고 깊은 판, 굵은 다리, 등판 하나
+    const M = chairMats(), mat = M.honey, matDk = M.honeyDk;
+    const G = new THREE.Group(), s = Pf.seat - 0.003, hw = Math.max(0.3, Pf.lowW + 0.06), zb = Pf.back - 0.012, zf = Pf.front - 0.005, L = 0.1, st = Math.min(0.085, s * 0.45);
+    const top = Math.min(Pf.neck - 0.045, s + 0.56), th = tiltFor(Pf, s, top, zb, hw), tn = Math.tan(th), zl = y => zb - (y - s) * tn, pz = zb - L * 0.45 - 0.004, zr = pz - L / 2, lh = s - st;
+    at(G, blk(hw * 2, st, zf - zr, 'y', 0.05, 0.014, mat), 0, s - st / 2, (zf + zr) / 2); // 앉는 판
+    for (const sx of [-1, 1]) { const x = sx * (hw - L / 2 - 0.02);
+      at(G, blk(L, lh, L, 'y', 0.022, 0.01, matDk), x, lh / 2, zf - L / 2 - 0.03); at(G, blk(L, lh, L, 'y', 0.022, 0.01, matDk), x, lh / 2, pz); // 앞·뒷다리
+      const yc = (s + top + 0.035) / 2; at(G, blk(L * 0.92, (top + 0.035 - s) / Math.cos(th), L * 0.92, 'y', 0.022, 0.01, matDk), x, yc, zl(yc) - L * 0.46 - 0.004, -th); // 등 기둥
+      if (lh > 0.13) at(G, blk(0.045, 0.045, zf - zr - L, 'z', 0.012, 0.006, matDk), x, lh * 0.42, (zf + zr) / 2); } // 옆 가로대
+    const bh = Math.min(0.32, (top - s) * 0.55), yb = top - bh / 2; at(G, blk(hw * 2 - 0.02, bh / Math.cos(th), 0.06, 'z', 0.07, 0.015, mat), 0, yb, zl(yb) - 0.03, -th); // 등판
+    const ym = s + 0.12; if (yb - bh / 2 - ym > 0.1) at(G, blk(hw * 2 - 0.08, 0.055, 0.045, 'z', 0.02, 0.01, mat), 0, ym, zl(ym) - 0.0225, -th); // 아래 가로대
+    return G;
+  }
+  function chairOffice(Pf) { // 월가 면접관: 검은 가죽 임원 의자 — 가로로 부푼 가죽 세 줄 등받이, 두꺼운 방석, 늘어진 팔 바깥 팔걸이, 다섯 갈래 바퀴 다리
+    const M = chairMats(), G = new THREE.Group(), s = Pf.seat - 0.003, hw = Math.max(0.3, Pf.lowW + 0.05), zb = Pf.back - 0.012, zf = Pf.front + 0.01, neck = Pf.neck;
+    const ct = Math.min(0.1, Math.max(0.055, s - 0.1)), top = neck - 0.02, th = tiltFor(Pf, s, top, zb, hw), tn = Math.tan(th), zl = y => zb - (y - s) * tn, zr = zb - 0.12, T = 0.12;
+    const ax = Math.max(hw, Pf.armW + 0.035) + 0.045, hs = Math.max(hw, ax - 0.02);
+    at(G, blk(hs * 2, ct, zf - zr, 'y', 0.09, 0.035, M.leather), 0, s - ct / 2, (zf + zr) / 2); // 방석
+    const n = 3, y0 = s - 0.01, hh = (top - y0) / n; // 등: 가로로 부푼 가죽 세 줄 (위로 갈수록 조금 좁게)
+    for (let k = 0; k < n; k++) { const yc = y0 + hh * (k + 0.5); at(G, blk(hw * 2 - 0.02 - k * 0.05, hh / Math.cos(th) + 0.014, T, 'z', Math.min(0.075, hh / 2), 0.035, M.leather), 0, yc, zl(yc) - T / 2, -th); }
+    const aY = s + 0.17, ad = (zf - zr) * 0.72, azc = zr + 0.05 + ad / 2; // 팔걸이
+    for (const sx of [-1, 1]) { at(G, blk(0.095, 0.06, ad, 'z', 0.03, 0.016, M.leather), sx * ax, aY, azc);
+      at(G, blk(0.05, aY - s + 0.02, 0.06, 'y', 0.015, 0.006, M.metal), sx * ax, (aY + s - 0.02) / 2 - 0.03, azc); }
+    const yb = s - ct, cz = (zf + zr) / 2 - 0.02, R = Math.min(0.46, hs * 0.92), yS = 0.062;
+    at(G, blk(0.3, 0.03, 0.3, 'y', 0.04, 0.008, M.metal), 0, yb - 0.015, cz); // 방석 밑 받침
+    if (yb - 0.03 > yS + 0.02) at(G, cyl(0.04, yb - 0.03 - yS, M.metal, 10), 0, (yb - 0.03 + yS) / 2, cz); // 기둥
+    at(G, cyl(0.075, 0.05, M.metal, 10), 0, yS, cz);
+    for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 + Math.PI / 5, dx = Math.sin(a), dzz = Math.cos(a);
+      at(G, blk(0.06, 0.04, R, 'z', 0.015, 0.008, M.metal), dx * R / 2, yS, cz + dzz * R / 2, 0, a); // 다섯 갈래 다리
+      at(G, cyl(0.032, 0.045, M.wheel, 10, 'x'), dx * (R - 0.02), 0.032, cz + dzz * (R - 0.02), 0, a); } // 바퀴
+    return G;
+  }
+  function chairHall(Pf) { // 옥스퍼드 교수: 짙은 참나무 팔걸이 의자 — 어깨 높이 등, 두꺼운 윗가로대 + 세로살 넷, 팔각 앞다리가 그대로 팔걸이 기둥
+    const M = chairMats(), G = new THREE.Group(), s = Pf.seat - 0.003, zb = Pf.back - 0.012, zf = Pf.front - 0.005, L = 0.08, st = Math.min(0.07, s * 0.4), neck = Pf.neck;
+    const hw = Math.max(0.28, Pf.lowW + 0.045), top = neck - 0.03, th = tiltFor(Pf, s, top, zb, hw), tn = Math.tan(th), zl = y => zb - (y - s) * tn, pz = zb - L * 0.5 - 0.004, zr = pz - L / 2, lh = s - st;
+    const bx = hw - L / 2 - 0.01, ax = Math.max(bx, Pf.armW + 0.045), hs = Math.max(hw, ax + 0.045), aY = s + 0.17;
+    at(G, blk(hs * 2, st, zf - zr, 'y', 0.04, 0.012, M.oak), 0, s - st / 2, (zf + zr) / 2); // 판
+    for (const sx of [-1, 1]) {
+      at(G, blk(L, lh, L, 'y', 0.02, 0.01, M.oakDk), sx * bx, lh / 2, pz); // 뒷다리
+      const yc = (s + top + 0.02) / 2; at(G, blk(L, (top + 0.02 - s) / Math.cos(th), L, 'y', 0.02, 0.01, M.oakDk), sx * bx, yc, zl(yc) - L / 2 - 0.004, -th); // 등 기둥
+      at(G, cyl(0.042, aY, M.oakDk, 8), sx * ax, aY / 2, zf - 0.08); // 팔각 앞다리 = 팔걸이 기둥
+      at(G, blk(0.08, 0.045, zf - 0.03 - zr, 'z', 0.02, 0.01, M.oak), sx * ax, aY + 0.02, (zf - 0.03 + zr) / 2); // 팔걸이
+      if (ax - bx > 0.03) at(G, blk(ax - bx + 0.05, 0.04, 0.045, 'x', 0.012, 0.006, M.oakDk), sx * (ax + bx) / 2, aY + 0.005, zr + 0.06); // 팔걸이 뒤끝을 등 기둥에
+      if (lh > 0.12) at(G, blk(0.04, 0.04, zf - zr - 0.12, 'z', 0.01, 0.006, M.oakDk), sx * ax, lh * 0.4, (zf + zr) / 2 - 0.02); }
+    const rail = (y, h, t, w, r) => at(G, blk(w, h / Math.cos(th), t, 'z', r, 0.012, M.oak), 0, y, zl(y) - t / 2, -th);
+    rail(s + 0.1, 0.06, 0.045, bx * 2, 0.02); rail(top - 0.055, 0.11, 0.065, bx * 2 + 0.07, 0.05); // 아래·윗가로대
+    const n = 4, y = (s + 0.1 + top - 0.055) / 2; for (let k = 0; k < n; k++) at(G, blk(0.05, (top - 0.055 - s - 0.1) / Math.cos(th), 0.03, 'z', 0.012, 0.006, M.oakDk), (k - (n - 1) / 2) * bx * 2 / (n + 0.4), y, zl(y) - 0.02, -th); // 세로살
+    return G;
+  }
+  function chairThrone(Pf) { // 염라대왕: 붉은 옻칠 옥좌 — 머리 뒤로 솟은 둥근 등판(앞면 금테), 금 장식, 양옆 팔걸이 판, 통짜 받침
+    const M = chairMats(), G = new THREE.Group(), s = Pf.seat - 0.003, zb = Pf.back - 0.012, zf = Pf.front - 0.005, neck = Pf.neck;
+    const sideX = Math.max(Pf.lowW + 0.06, Pf.armW + 0.05), th = tiltFor(Pf, s, neck - 0.03, zb, sideX), tn = Math.tan(th), zl = y => zb - (y - s) * tn;
+    const zp = Math.min(Pf.hz - Pf.rH - 0.04, zl(neck) - 0.01), pw = sideX * 2 + 0.12, ph = Pf.top + 0.08, pt = 0.08;
+    at(G, blk(pw, ph, pt, 'z', 0.24, 0.02, M.red), 0, ph / 2, zp - pt / 2); // 등판 (뒤도 붉게)
+    at(G, blk(pw - 0.06, ph - 0.06, 0.02, 'z', 0.21, 0.006, M.gold), 0, ph / 2, zp + 0.008); // 앞면 금테
+    at(G, blk(pw - 0.17, ph - 0.17, 0.02, 'z', 0.16, 0.006, M.red), 0, ph / 2, zp + 0.022);
+    at(G, blk(pw - 0.06, ph - 0.06, 0.02, 'z', 0.21, 0.006, M.gold), 0, ph / 2, zp - pt - 0.008); at(G, blk(pw - 0.17, ph - 0.17, 0.02, 'z', 0.16, 0.006, M.red), 0, ph / 2, zp - pt - 0.022); // 뒷면도 금테
+    at(G, blk(pw * 0.34, 0.15, 0.07, 'z', 0.07, 0.015, M.gold), 0, ph + 0.035, zp - 0.04); // 꼭대기 장식
+    const Tb = Math.max(0.03, zb - zp - 0.03), y0 = s - 0.02, y1 = neck - 0.03, yc = (y0 + y1) / 2;
+    at(G, blk(sideX * 2 - 0.04, (y1 - y0) / Math.cos(th), Tb, 'z', 0.08, 0.025, M.redDk), 0, yc, zl(yc) - Tb / 2, -th); // 등방석 (몸 뒤 ~ 등판 사이)
+    const bh = s - 0.075; at(G, blk(sideX * 2, bh, zf - zp - 0.02, 'y', 0.03, 0.012, M.red), 0, bh / 2, (zf + zp) / 2 - 0.01); // 통짜 받침
+    at(G, blk(sideX * 2 + 0.01, 0.03, 0.03, 'x', 0.01, 0.005, M.gold), 0, bh - 0.02, zf - 0.03); // 받침 앞 금줄
+    at(G, blk(sideX * 2, 0.08, zf - zp, 'y', 0.06, 0.025, M.redDk), 0, s - 0.04, (zf + zp) / 2); // 방석
+    const aT = s + 0.26, dep = zf - zp - 0.02;
+    for (const sx of [-1, 1]) { at(G, blk(0.08, aT, dep, 'x', 0.06, 0.014, M.red), sx * (sideX + 0.04), aT / 2, (zf + zp) / 2 - 0.01); // 팔걸이 판
+      at(G, blk(0.12, 0.035, dep + 0.03, 'z', 0.015, 0.008, M.gold), sx * (sideX + 0.04), aT + 0.012, (zf + zp) / 2 - 0.01); } // 금 덮개
+    return G;
+  }
+  const ROLE_CHAIR = { banker: chairOffice, sangmu1: chairOffice, hr3: chairOffice, don1: chairHall, don2: chairHall, yeomra: chairThrone };
+  const CHAIRS = {}; // 모델 이름 + 앉은 높이 → 깎아 둔 의자 (같은 사람은 복사해서 쓴다: 모양·재질은 함께 쓴다)
+  function chairFor(D, dy) {
+    if (!D.sit) return null;
+    const key = D.name + '@' + dy.toFixed(3);
+    if (!CHAIRS[key]) { try { CHAIRS[key] = (ROLE_CHAIR[D.name] || chairWood)(bodyProf(D, D.sit, dy)); } catch (e) { console.warn('carve-chair', D.name, e); CHAIRS[key] = new THREE.Group(); } }
+    const c = CHAIRS[key].clone(); c.name = 'carve-chair-' + D.name; return c;
+  }
+  function seatChair(m, D, scene, p, dy, sc, sit) { // 앉은 사람 발밑에 몸에 맞춘 의자. 일어나는 동안은 앉았던 자리에 그대로 둔다
+    const key = D.name + '@' + dy.toFixed(3);
+    if (!m.carveChair || m.carveChair.userData.key !== key) { if (m.carveChair && m.carveChair.parent) m.carveChair.parent.remove(m.carveChair); m.carveChair = chairFor(D, dy); if (!m.carveChair) return; m.carveChair.userData.key = key; m.carveChair.userData.placed = false; }
+    const c = m.carveChair; if (c.parent !== scene) scene.add(c); c.visible = true;
+    if (sit > 0.99 || !c.userData.placed) { c.position.set(p.x, p.y || 0, p.z); c.rotation.set(0, m.yaw || 0, 0); c.scale.setScalar(sc); c.userData.placed = true; }
+  }
+  function restore(m) { if (m._carveHid) { for (const o of m._carveHid) o.visible = true; m._carveHid = null; } if (m.carve) m.carve.visible = false; if (m.carveChair) m.carveChair.visible = false; }
   window.PROCTOR_GEN = {
-    get carve() { return MODELS.proctor; }, models: MODELS, _make: make, _setPose: setPose, KEYS, STAND,
+    get carve() { return MODELS.proctor; }, models: MODELS, _make: make, _load: load, modelFor, _setPose: setPose, KEYS, STAND, SIT,
+    fitChairs: CHAIR_ON, canCarve: type => TYPES.has(type), // world3d: 면접관이 모두 목각이면 예전 등판 대신 몸에 맞춘 의자 (p.chair)
     // 게임이 감독관마다 매 프레임 부른다. true면 상자 몸은 숨기고 목각 모델을 세운다 (시야 부채꼴은 그대로)
     pose(m, o) {
       const p = o.p;
-      const D = TYPES.has(m.type) ? modelFor(m.type) : null;
-      if (!D || (o.s && o.s.phase === 'peek') || m.robot || m.omega || m.holo || o.frisk || o.hold || p.seated || p.sit > 0.01 || p.raise) { restore(m); return false; }
+      const D = TYPES.has(m.type) ? modelFor(m.type, m.role) : null;
+      const sit = p.sit != null ? p.sit : p.seated ? 1 : 0; // 1 앉음 · 0 섬 (사이 값이면 일어나는 중)
+      if (!D || (o.s && o.s.phase === 'peek') || m.robot || m.omega || m.holo || o.frisk || o.hold || (p.raise && sit < 0.01)) { restore(m); return false; }
       if (!m.carve) { m.carve = make(D, o.snap); o.scene.add(m.carve); }
       const g = m.carve, u = g.userData, shown = m.root.visible;
       if (g.parent !== o.scene) o.scene.add(g);
       if (!m._carveHid) { m._carveHid = []; m.root.traverse(x => { if (x.isMesh && x !== m.cone && x.visible) { let c = false; for (let y = x; y; y = y.parent) if (y === m.cone) c = true; if (!c) { x.visible = false; m._carveHid.push(x); } } }); }
       if (m.props) for (const pp of m.props) pp.visible = false;
-      g.visible = shown; if (!shown) return true;
+      g.visible = shown; if (!shown) { if (m.carveChair) m.carveChair.visible = false; return true; }
       const dt = Math.min(0.1, Math.max(0, o.now - u.last)); u.last = o.now;
+      const rigid = RIGID.has(u.D.name), SP = K => { if (rigid) { K.tilt = (K.pitch || 0) + ((X && X.bend) || 0); K.pitch = 0; } sitPose(u.D, u.mesh, u.B, K, 0); }; // 망자: 고개·허리 대신 몸째
+      const X = o.extra, more = () => { if (X) { const J = u.D.J; for (const [k, b] of [['la', 'LeftArm'], ['ra', 'RightArm'], ['lfa', 'LeftForeArm'], ['rfa', 'RightForeArm']]) if (X[k]) turn(u.mesh, u.B[J[b]], 'x', X[k]); if (X.bend && !rigid) { turn(u.mesh, u.B[J.Spine], 'x', X.bend * 0.5); turn(u.mesh, u.B[J.Spine01], 'x', X.bend * 0.5); } } }; // 장면이 덧붙이는 자세 (망자 허리 숙이기·경찰 손전등 팔)
+      if (sit > 0.01) { // 앉은 자세: 걷지 않으니 매 프레임 그 자리에. 고개만 따라간다
+        const cl = (v, a, b) => Math.max(a, Math.min(b, v)), K = lerpK(STAND, SIT, sit); K.head = cl(m.headYaw || 0, -1.1, 1.1); K.pitch = cl(m.headPitch || 0, -0.8, 0.6);
+        if (p.raise) { K.ra = -2.7; K.rfa = 0; } // 앉아서 손 들기
+        sitPose(u.D, u.mesh, u.B, K, sit); more(); u.cut = null; u.cur = null; u.ph = null;
+        const sc = p.scale || 1, ds = Math.max(sc * u.D.footSit, (p.seatY || SEAT) - sc * u.D.hipY); // 크기를 줄여도 엉덩이는 의자 높이에 (p.seatY: 방마다 의자 높이)
+        g.position.set(p.x, (p.y || 0) + sc * u.D.drop[0] + (ds - sc * u.D.drop[0]) * sit + 0.004, p.z); g.rotation.set(0, m.yaw || 0, 0); g.scale.setScalar(sc);
+        if (CHAIR_ON && p.chair) seatChair(m, u.D, o.scene, p, (ds + 0.004) / sc, sc, sit);
+        return true;
+      }
       // 툭툭: 0.28초마다 한 번, 그때의 위치·방향·고개로 자세를 바꾼다. 걷는 중이면 걸음 자세 다음 장, 서 있으면 선 자세
       if (STOP) {
         const mv = p.moving ? 1 : 0, cutT = 1 / STOPFPS, cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -167,7 +377,7 @@
           const i0 = Math.floor(u.sph) % 4, i1 = (i0 + 1) % 4, f = u.sph - Math.floor(u.sph), mvq = u.smv > 0.5 ? 1 : u.smv < 0.08 ? 0 : u.smv;
           const K = lerpK(STAND, lerpK(KEYS[i0], KEYS[i1], f), mvq); K.head = head; K.pitch = cl(m.headPitch || 0, -0.8, 0.6) * 0.8; K.lean = 0;
           const dr = u.D.drop, drop = dr[0] + ((dr[1 + i0] + (dr[1 + i1] - dr[1 + i0]) * f) - dr[0]) * mvq;
-          setPose(u.D, u.mesh, u.B, K);
+          SP(K); more();
           u.cut = { x: p.x, y: (p.y || 0) + drop, z: p.z, yaw };
         }
         g.position.set(u.cut.x, u.cut.y + 0.004, u.cut.z); g.rotation.set(0, u.cut.yaw, 0); g.scale.setScalar(p.scale || 1);
@@ -183,7 +393,7 @@
         const i0 = Math.floor(u.ph) % 4, i1 = (i0 + 1) % 4, f = u.ph - Math.floor(u.ph), f2 = CRISP ? Math.max(0, (f - 0.64) / 0.36) : f, e = CRISP ? f2 * f2 * f2 * (f2 * (f2 * 6 - 15) + 10) : f * f * (3 - 2 * f);
         const K = lerpK(STAND, lerpK(KEYS[i0], KEYS[i1], e), u.mv); K.head = TURN === 'body' ? 0 : u.hy; K.pitch = u.hp;
         const dr = u.D.drop, drop = dr[0] + ((dr[1 + i0] + (dr[1 + i1] - dr[1 + i0]) * e) - dr[0]) * u.mv;
-        setPose(u.D, u.mesh, u.B, K);
+        SP(K); more();
         g.position.set(p.x, (p.y || 0) + drop + 0.004, p.z); g.rotation.set(0, u.yaw, CRISP ? 0 : -LEAN * K.lean); g.scale.setScalar(p.scale || 1);
         return true;
       }
@@ -193,7 +403,7 @@
       while (u.tk >= HOLD) { u.tk -= HOLD; if (p.moving) u.k = (u.k + 1) % 4; u.prev = u.cur; u.cur = snapNow(); }
       const a = u.prev, b = u.cur, s = 1;
       const K = lerpK(a.K, b.K, s), drop = u.D.drop[a.di] + (u.D.drop[b.di] - u.D.drop[a.di]) * s;
-      setPose(u.D, u.mesh, u.B, K);
+      SP(K); more();
       g.position.set(a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s + drop + 0.004, a.z + (b.z - a.z) * s);
       g.rotation.set(0, a.yaw + wrap(b.yaw - a.yaw) * s, -LEAN * K.lean); g.scale.setScalar(p.scale || 1);
       return true;

@@ -28,6 +28,8 @@ function rng() { // mulberry32; every gameplay random call reads this, never Mat
 const events = []; // window.game.events
 function loop(step) { events.push({ kind: 'loop', step }); } // the core loop's beats, for the check
 const FORCE_VIEW = params.get('view'); // check only: hold the head turned (left|right) for a screenshot
+const TAP_T = 0.22, TAP_MOVE = 14; // 이보다 짧게, 덜 움직이고 떼면 '톡'(보기 마킹)이다
+const TAPSCAN_OLD = params.get('tapscan') === 'old'; // 비교용: 예전처럼 누르는 순간부터 스캔으로 친다 (톡 쳐서 마킹해도 의심이 오르던 버그)
 let scene = 'title', state, G, E = null, RZ = null, now = 0;
 const UA = navigator.userAgent || '';
 const STATE = { shown: 0, pops: [], wipeArm: 0, away: null, note: null, hv: null, shownIds: new Set(),
@@ -421,7 +423,7 @@ const ptrUp = e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   ptrs.delete(e.pointerId);
   const wide = E && E.layout !== 'room'; // 마주 앉는 시험·노트북 시험은 화면 어디든 톡 쳐서 고른다
-  if (e.type === 'pointerup' && (p.zone === 'C' || wide) && performance.now() / 1000 - p.t0 < 0.22 && p.moved < 14) releases.push([p.x, p.y]);
+  if (e.type === 'pointerup' && (p.zone === 'C' || wide) && performance.now() / 1000 - p.t0 < TAP_T && p.moved < TAP_MOVE) releases.push([p.x, p.y]);
 };
 canvas.addEventListener('pointerup', ptrUp); canvas.addEventListener('pointercancel', ptrUp);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -430,7 +432,7 @@ function takeTaps() { const t = ptr.taps; ptr.taps = []; return t; }
 function takeReleases() { const r = releases; releases = []; return r; }
 function hitBtn(btns, x, y) { return (btns || []).find(b => x >= b.x && x <= b.x + b.w && y >= b.y - 2 && y <= b.y + b.h + 2); }
 const IVABC = params.get('iv') !== 'old'; // 면접을 버튼 순서 입력으로 (시험 중인 새 방식)
-function scanHeld() { return down.has('Space') || (E && E.layout === 'table' && !(IVABC && !E.T.mech.includes('gaze') && !E.T.mech.includes('eyeline')) && (down.has('ArrowLeft') || down.has('KeyA'))) || scanPointer(); }
+function scanHeld() { const sp = scanPointer(); return sp || down.has('Space') || (E && E.layout === 'table' && !(IVABC && !E.T.mech.includes('gaze') && !E.T.mech.includes('eyeline')) && (down.has('ArrowLeft') || down.has('KeyA'))); }
 function EXV(v) { return typeof WORLD !== "undefined" && !!WORLD.hasView && WORLD.hasView(v); }
 function setView(v) { // 고개를 그쪽으로 돌려 둔다 (다시 바꿀 때까지 그대로)
   if (!E || v === E.view) return;
@@ -453,8 +455,15 @@ function viewInput(taps) { // 화면 왼쪽·오른쪽·위를 누르고 있는 
   setView((mir ? wantR : wantL) ? 'left' : (mir ? wantL : wantR) ? 'right' : z === 'T' || down.has('ArrowUp') || down.has('KeyW') ? front : 'paper');
 }
 function scanPointer() { // 시험장: 가운데를 꾹. 면접: 화면 왼쪽(AI 답변이 뜨는 쪽)을 꾹
+  if (E) E.ptrLate = 0;
   if (IVABC && E && E.layout === 'table' && !E.T.mech.includes('gaze') && !E.T.mech.includes('eyeline')) return false;
-  for (const p of ptrs.values()) if (E && E.layout === 'table' ? p.y < 300 : p.zone === 'C') return true; return false; }
+  const t = performance.now() / 1000;
+  for (const p of ptrs.values()) if (E && E.layout === 'table' ? p.y < 300 : p.zone === 'C') {
+    if (E && E.layout === 'room' && !TAPSCAN_OLD) { // 시험장: 보기를 고르려고 톡 친 것은 스캔이 아니다. 톡이 될 수 없을 만큼 누르고 있거나 끌었을 때부터 스캔으로 친다 (12-01 고침, 테스트판 t94)
+      const age = t - p.t0; if (age < TAP_T && p.moved < TAP_MOVE) continue;
+      E.ptrLate = Math.max(E.ptrLate, Math.min(age, TAP_T)); } // 기다린 시간은 스캔이 시작될 때 한꺼번에 돌려준다 (꾹 누르는 스캔은 예전과 같게)
+    return true; }
+  return false; }
 
 // ---- Audio: started on first input, mute on M --------------------------------------------
 let audio = null, muted = false;
@@ -1184,6 +1193,7 @@ function updateExam(dt) {
   if (E.hz && E.hz.kind === 'lift') { const h = E.hz; if (h.phase === 'on' && manual && !E.hzWas) { h.phase = 'grab'; h.t = 0.5; sfx.hand(); } E.hzWas = manual; } // [은하수능] 떠오른 시험지는 손을 뗐다가 다시 눌러야 잡힌다
   const hold = (manual || autoHold) && !E.ai && !E.fb && !E.dead && !(E.gasp > 0) && !E.breathing && !(E.hz && E.hz.block); // 장비가 먹통이면 아무리 눌러도 스캔되지 않는다
   E.tryHold = !!E.dead && manual;
+  const late = hold && !E.wasHold && manual && E.ptrLate > 0 ? E.ptrLate : 0; // 손가락·마우스로 꾹 누른 스캔이 막 시작됐다: 톡인지 기다린 시간만큼 스캔과 의심도를 한꺼번에 반영
   const essay = q.kind === 'essay', table = E.layout === 'table', blind = table && E.staff.some(s => s.fixed && s.phase === 'watch'); // 면접관이 보는 동안은 읽히지 않는다
   if (essay) { // 서술형: 한 줄 읽기(위험) → 그 줄 옮겨 쓰기(안전). 읽은 줄은 손을 떼고 있으면 잊는다
     if (!E.es || E.es.q !== q) E.es = { q, done: 0, r: 0, w: 0, mem: 0 };
@@ -1278,7 +1288,7 @@ function updateExam(dt) {
   if (!hold && !E.ai && !E.fb && E.scan > 0) E.scan = table ? Math.floor(E.scan * 4 + 1e-6) / 4 : tune.scan_drop >= 10 ? 0 : Math.max(0, E.scan - tune.scan_drop * dt); // 손을 떼면 스캔이 처음으로 돌아간다
   E.wasHold = hold; E.holding = hold; E.autoHolding = autoHold && !manual;
   E.rising = (risky && th.r > 0) || th.idle > 0;
-  if (risky && th.r > 0) { E.sus += th.r * dt; E.source = th.src; }
+  if (risky && th.r > 0) { E.sus += th.r * (dt + late); E.source = th.src; }
   if (th.idle > 0) { E.sus += th.idle * dt; if (!(risky && th.r > 0)) E.source = { how: E.mindRead ? 'mind' : atDesk ? 'check' : 'webcam', by: E.staff.find(s => s.phase === 'check') || E.staff[0] }; }
   if (!E.rising) E.sus -= tune.sus_decay * dt;
   E.sus = clamp(E.sus, 0, 1);
@@ -1290,7 +1300,7 @@ function updateExam(dt) {
     const before = Math.floor(E.scan * 3 + 1e-6);
     const labSlow = (M_.includes('spin') ? 1 + 2.2 * Math.abs(E.roll || 0) : 1) * (M_.includes('helmet') ? 1 + 2.5 * (E.fog || 0) : 1) * (M_.includes('mirror') ? 1.6 : 1);
     const secs = scanSecondsAt(Math.max(3, g.lens - (E.omegaDown || 0))) * (E.jam || 1) * (E.edgeScan || 1) * labSlow * E.stickerSlow * (T.mech.includes('long') ? tune.long_scan : 1) * (T.mech.includes('fatigue') ? 1 + tune.fatigue_step * E.part * gearCut(g.eyedrop) : 1);
-    E.scan += dt / secs * (1 - tune.float_wobble * (g.floaty ? 0.4 : 1) * E.float) * (E.sigRate == null ? 1 : E.sigRate); // [용궁] 신호가 약하면 느리게
+    E.scan += (dt + late) / secs * (1 - tune.float_wobble * (g.floaty ? 0.4 : 1) * E.float) * (E.sigRate == null ? 1 : E.sigRate); // [용궁] 신호가 약하면 느리게
     E.tick += dt; if (E.tick > ((E.jam || 1) > 1 ? 0.3 : 0.12)) { E.tick = 0; ((E.jam || 1) > 1 ? sfx.scanJam : sfx.scan)(); } // 전파 방해 중에는 스캔 소리도 굼뜨게
     if (E.scan >= 1) completeScan();
     else if (Math.floor(E.scan * 3 + 1e-6) > before) sfx.elim();

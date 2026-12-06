@@ -1,6 +1,7 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // 테스트판 편의 기능. 게임 본체 파일(game.js · art.js · exam-art.js)은 고치지 않고, 그 함수들을 감싸서 덧붙인다.
 //  1) 시험·고시원 화면 왼쪽 위 작은 버튼 둘(소리 · 일시정지). 결과 화면은 소리만. 소리 끔은 이 기기에 기억한다
+//     시안(12-04) ?pausebtn=glass|dot: 소리 버튼 없음(일시정지 창에서만), PC는 일시정지 칸 없이 Esc·P, 손가락이면 옅은 안경·점(누를 때만 진하게) + 앱을 내리거나 화면이 꺼지면 저절로 멈춤
 //  2) 뒤로 가기: 게임 중에는 일시정지 창을 열고, 창에서 다시 누르면 닫는다. 타이틀에서는 원래대로 사이트를 나간다
 //  3) 일시정지 창: 계속하기 · 소리 · 타이틀로. 시험 중에 타이틀로 가려면 두 번 눌러야 하고, 그 시험은 포기(점수 없음, 낸 응시료는 그대로)
 //  4) 첫 시험 조작 안내는 안경 HUD 모양(초록 꺾쇠). 손가락이면 누를 자리, PC(키보드)면 키와 '어느 키' 힌트. ?guide=old 는 예전 흰 고리
@@ -155,10 +156,13 @@
     if (exam) { WORLD.renderExam(E, now); drawExamHud(B.k, B.L, E, now, hudSet()); } else scenes.hub.draw(B);
     BTNS = drawPauseMenu(B.k, B.L, now, { exam, muted, bgm: SND2.bgm && !muted, sfx: SND2.sfx && !muted, arm: STATE.pauseArm || 0, touch: STATE.touchUI, hover: STATE.hover });
   };
+  const PT = Q.get('pausetext') === '1'; // 시안(12-06, 승민 확인 전): 일시정지 화면 글씨를 타이틀·적발 화면처럼 (배경·큰 글씨는 text-tone.js TEXT_TONE.pauseBack, 버튼 글씨는 타이틀 글꼴)
   function drawPauseMenu(k, L, now, o) { // 기존 초록 일시정지 화면 위에 버튼 셋
     const b = k.b, W = L.W, R = k.R, G1 = '#74ff8e', RD = '#ff6a6a', btns = [];
-    drawLensScreen(k, L, now, { col: G1, glow: '#0a4018', tint: '#061e0e', big: '일시정지', y: 150, lines: o.exam ? ['LENS-OS 0.9b', '시험 ......... 멈춤', '감독관 ....... 멈춤'] : ['LENS-OS 0.9b', '고시원 ....... 멈춤'] });
-    const text = (str, x, y, size, col, glow) => { b.font = `400 ${size * BOOT_K}px ${BOOT_FONT}`; b.textAlign = 'center'; b.textBaseline = 'alphabetic'; b.shadowColor = glow || 'transparent'; b.shadowBlur = glow ? 4 * (k.S || HUD_SCALE) : 0; b.fillStyle = col; b.fillText(str, x, y); b.shadowBlur = 0; b.shadowColor = 'transparent'; };
+    const pt = PT && window.TEXT_TONE && typeof window.TEXT_TONE.pauseBack === 'function';
+    if (pt) window.TEXT_TONE.pauseBack(k, L, now, o.exam);
+    else drawLensScreen(k, L, now, { col: G1, glow: '#0a4018', tint: '#061e0e', big: '일시정지', y: 150, lines: o.exam ? ['LENS-OS 0.9b', '시험 ......... 멈춤', '감독관 ....... 멈춤'] : ['LENS-OS 0.9b', '고시원 ....... 멈춤'] });
+    const text = pt ? (str, x, y, size, col) => { k.T(str, x, y - size * 0.34, size, col, 'center', 700); } : (str, x, y, size, col, glow) => { b.font = `400 ${size * BOOT_K}px ${BOOT_FONT}`; b.textAlign = 'center'; b.textBaseline = 'alphabetic'; b.shadowColor = glow || 'transparent'; b.shadowBlur = glow ? 4 * (k.S || HUD_SCALE) : 0; b.fillStyle = col; b.fillText(str, x, y); b.shadowBlur = 0; b.shadowColor = 'transparent'; };
     const armed = o.exam && o.arm > 0, PM = Q.get('pm') === 'br' ? 'br' : Q.get('pm') === 'row' ? null : 'tr', /* 큰 버튼은 둘, 배경음·효과음은 오른쪽 위 작은 아이콘 (?pm=br 오른쪽 아래 · ?pm=row 예전 네 칸) */ defs = PM ? [['▶ 계속하기', 'P', 'resume'], [armed ? '한 번 더: 시험 포기' : '타이틀로', 'T', 'title']] : [['▶ 계속하기', 'P', 'resume'], [o.bgm ? '배경음 켜짐' : '배경음 꺼짐', 'B', 'bgm'], [o.sfx ? '효과음 켜짐' : '효과음 꺼짐', 'S', 'sfx'], [armed ? '한 번 더: 시험 포기' : '타이틀로', 'T', 'title']];
     const bw = PM ? 170 : 138, bh = 30, gap = 10, x0 = W / 2 - (bw * defs.length + gap * (defs.length - 1)) / 2, by = 196;
     defs.forEach(([label, keyName, key], i) => {
@@ -190,8 +194,14 @@
   };
 
   // ---- 1) 왼쪽 위 버튼 ----
+  // 시안(12-04) ?pausebtn=glass|dot: 일시정지 칸을 숨긴다. PC(마우스·키보드)는 칸 없이 Esc·P로 멈추고, 손가락이면 그 자리에 아주 옅은 안경(glass)이나 점(dot)만 두고
+  //  누르는 순간에만 진하게 밝힌 뒤 연다. 그리고 앱을 내리거나 화면이 꺼지면(페이지가 숨겨지면) 시험·고시원을 저절로 멈춘다.
+  //  소리 버튼은 어느 화면에서도 안 그린다 (12-04 승민: 소리는 일시정지 창의 배경음·효과음으로만). 그래서 휴대폰은 맨 구석에 안경 하나만 남는다
+  const PZ = /^(glass|dot)$/.test(Q.get('pausebtn') || '') ? Q.get('pausebtn') : null;
+  const PZP = { t: -1, from: null }; // 옅은 표시를 누른 때. 잠깐(0.15초) 진하게 보여 준 뒤 일시정지 창을 연다
   const cornerX0 = n => scene === 'play' && E && E.boss === 'ibank' ? 640 - 4 - (n * 26 - 4) : 4; // 보통은 왼쪽 위. 그 자리에 글자가 있는 보스전(면접)만 오른쪽 위
-  function cornerKeys() {
+  function cornerKeys() { const ks = cornerKeys0(); return PZ ? ks.filter(id => id !== 'sound' && (id !== 'pause' || STATE.touchUI)) : ks; } // 시안: 소리 버튼은 화면에서 빼고(소리는 일시정지 창에서, PC는 M도), PC에서는 일시정지 칸도 안 그린다 (Esc · P)
+  function cornerKeys0() {
     if (!WORLD.ok || dlgOpen() || Q.get('hud') === '0') return [];
     if (scene === 'play') return E && !E.over && !E.caught ? ['sound', 'pause'] : ['sound'];
     return scene === 'hub' ? ['sound', 'pause'] : scene === 'results' || (scene === 'title' && !(STATE.rank && STATE.rank.k > 0)) ? ['sound'] : []; // 타이틀에도 소리 버튼 (꺼 둔 소리가 기억돼 있으면 여기서 바로 보이게)
@@ -203,7 +213,9 @@
     for (let i = 0; i < keys.length; i++) {
       const id = keys[i], bx = x0 + i * 26; if (x < bx - 4 || x >= bx + 26 || y >= 32) continue; // 누르는 칸은 그림보다 넉넉하게
       e.stopImmediatePropagation(); e.preventDefault(); startAudio(); if (!Q.get('touch')) STATE.touchUI = e.pointerType !== 'mouse';
-      if (id === 'sound') { setMuted(!muted); if (!muted) sfx.flip(); } else openPause(scene);
+      if (id === 'sound') { setMuted(!muted); if (!muted) sfx.flip(); }
+      else if (PZ) { if (PZP.t < 0) { PZP.t = performance.now(); PZP.from = scene; setTimeout(() => { const f = PZP.from; PZP.t = -1; PZP.from = null; if (scene === f && cornerKeys0().includes('pause')) openPause(f); }, 150); } } // 시안: 누른 자리가 잠깐 진해진 뒤 열린다
+      else openPause(scene);
       return;
     }
   }, true);
@@ -215,6 +227,7 @@
     const R = k.R, b = k.b, INK = '#f4f1e8', x0 = cornerX0(keys.length), right = x0 > 320;
     keys.forEach((id, i) => {
       const x = x0 + i * 26, y = 4, hot = !!hover && hover[1] < 32 && hover[0] >= x - 4 && hover[0] < x + 26;
+      if (id === 'pause' && PZ) { drawSoftPause(k, x, y, PZP.t >= 0); return; } // 시안: 칸 없이 옅은 안경·점
       b.globalAlpha = hot ? 0.85 : 0.6; R(x, y, 22, 22, '#08090d'); b.globalAlpha = hot ? 0.95 : 0.5; k.frame(x, y, 22, 22, '#ffffff', 1); b.globalAlpha = 1;
       if (id === 'sound') {
         R(x + 4, y + 8, 3, 6, INK); R(x + 7, y + 7, 1, 8, INK); R(x + 8, y + 6, 1, 10, INK); R(x + 9, y + 5, 1, 12, INK);
@@ -223,6 +236,31 @@
       } else { R(x + 7, y + 6, 3, 10, INK); R(x + 12, y + 6, 3, 10, INK); }
       if (hot && !touch) { const lab = id === 'sound' ? (mu ? '소리 켜기 · M' : '소리 끄기 · M') : '일시정지 · P', w = k.TW(lab, 9, 700) + 12, lx = right ? x0 - 4 - w : x0 + keys.length * 26; b.globalAlpha = 0.78; R(lx, y + 3, w, 16, '#08090d'); b.globalAlpha = 1; k.T(lab, lx + w / 2, y + 11, 9, '#ffffff', 'center', 700); }
     });
+  }
+
+  function drawSoftPause(k, x, y, lit) { // 시안: 평소엔 바탕 칸 없이 아주 옅게, 누르는 순간에만 어두운 칸 + 초록(안경 화면 색)으로 진하게
+    const R = k.R, b = k.b, G1 = '#74ff8e';
+    const shape = (ox, oy, col) => {
+      if (PZ === 'dot') { R(x + 10 + ox, y + 9 + oy, 2, 1, col); R(x + 9 + ox, y + 10 + oy, 4, 2, col); R(x + 10 + ox, y + 12 + oy, 2, 1, col); return; } // 작은 점 (도트 동그라미)
+      for (const lx of [x + 2, x + 13]) { R(lx + ox, y + 8 + oy, 7, 1, col); R(lx + ox, y + 13 + oy, 7, 1, col); R(lx + ox, y + 9 + oy, 1, 4, col); R(lx + 6 + ox, y + 9 + oy, 1, 4, col); } // 렌즈 둘
+      R(x + 9 + ox, y + 9 + oy, 4, 1, col); R(x + 1 + ox, y + 8 + oy, 1, 1, col); R(x + 20 + ox, y + 8 + oy, 1, 1, col); // 코다리 · 안경다리 끝
+    };
+    if (lit) {
+      b.globalAlpha = 0.7; R(x, y, 22, 22, '#08090d'); b.globalAlpha = 0.9; k.frame(x, y, 22, 22, G1, 1);
+      b.globalAlpha = 1; b.save(); b.shadowColor = 'rgba(116,255,142,0.8)'; b.shadowBlur = 6 * (k.S || HUD_SCALE); shape(0, 0, G1); b.restore();
+    } else {
+      b.globalAlpha = 0.22; shape(0, 1, '#000000'); // 밝은 책상 위에서도 보이게 1칸 그늘
+      b.globalAlpha = 0.34; shape(0, 0, '#ffffff');
+    }
+    b.globalAlpha = 1;
+  }
+  if (PZ) { // 시안: 앱을 내리거나 다른 탭으로 가거나 화면이 꺼지면 저절로 멈춤. 돌아오면 일시정지 창이 떠 있다 (화면을 누르면 계속)
+    const autoPause = () => {
+      if (scene === 'play' && E && !E.over && !E.caught && !dlgOpen()) openPause('play');
+      else if (scene === 'hub' && !dlgOpen() && STATE.hv && !STATE.hv.tip) openPause('hub');
+    };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autoPause(); });
+    addEventListener('pagehide', autoPause);
   }
 
   // ---- 2) 뒤로 가기 ----

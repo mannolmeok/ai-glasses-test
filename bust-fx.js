@@ -4,8 +4,9 @@
 //  0초    소리가 가라앉고 심장 소리. 잡은 감독관이 목을 삐걱 천천히 돌려 나를 본다 (나도 그쪽으로 고개를 돌린다)
 //  1초    캐릭터가 한순간에 바뀐다 (화면이 그 얼굴로 확 당겨진다)
 //         - 감독관: 까만 구슬 눈이 그대로 빨간 구슬이 된다 (빛 점을 덧붙이지 않고 눈 모양 그대로)
-//         - 요원 ?bustagent=drop(기본): 선글라스가 툭 떨어져 바닥에 구르고, 밑에서 빨간 눈이 드러난다
-//         - 요원 ?bustagent=hud: 선글라스 렌즈에 빨간 '부정행위 감지' 화면이 켜진다 (목각 안경도 AI 안경)
+//         - 요원(기본, 12-05 승민 "선글라스 떨어지는 건 어색하고 기괴하니 선글라스를 쓴 채로"): 선글라스를 그대로 쓰고 노려본 뒤 걸어온다 (눈·얼굴은 안 바뀜)
+//         - 요원 ?bustagent=drop(지난 안): 선글라스가 툭 떨어져 바닥에 구르고, 밑에서 빨간 눈이 드러난다
+//         - 요원 ?bustagent=hud(지난 안): 선글라스 렌즈에 빨간 '부정행위 감지' 화면이 켜진다 (목각 안경도 AI 안경)
 //  1.45초 내 책상 앞까지 걸어온다. ?bustwalk=step(기본) 한 걸음씩 끊어서(목각 인형처럼) · ?bustwalk=smooth 끊김 없이 이어 걷기
 //         뒤에 있었으면 발소리가 뒤에서 다가와 옆으로 지나 앞에 선다
 //  도착   몸을 숙이고 내 안경 쪽으로 손을 뻗는다. 화면이 지직 → 지금 적발 화면(빨간 안경 화면·'적발'·삐삐)
@@ -17,7 +18,7 @@
 (() => {
   const Q = new URLSearchParams(location.search);
   if (Q.get('bustfx') === '0' || typeof THREE === 'undefined' || typeof getCaught !== 'function') return;
-  const SMOOTH = Q.get('bustwalk') === 'smooth', AGENT = Q.get('bustagent') === 'hud' ? 'hud' : 'drop';
+  const SMOOTH = Q.get('bustwalk') === 'smooth', AGENT = ['drop', 'hud'].includes(Q.get('bustagent')) ? Q.get('bustagent') : 'keep'; // keep = 선글라스 그대로 (기본)
   const DMAX = 5.2, TURN0 = 0.3, WALK = 1.1, YMAX = 2.1; // 연출 최대 길이, 고개 돌리기 시작, (끊어 걷기) 걷는 시간, 고개를 돌리는 한도(라디안, 어깨 너머 뒤까지)
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, seg = (t, a, b) => cl((t - a) / (b - a), 0, 1);
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (a, b, k) => a + (b - a) * k;
@@ -83,7 +84,26 @@
   }
   // 재질은 원래 감독관 재질의 '화면 격자에 맞추기'를 그대로 물려받아야 얼굴과 어긋나지 않는다
   const inherit = (m, m0, key) => { if (m0.onBeforeCompile) { m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = () => (m0.customProgramCacheKey ? m0.customProgramCacheKey() : '') + key; } return m; };
-  function eyeMat(u) { if (u.D._eyeM) return u.D._eyeM; return (u.D._eyeM = inherit(new THREE.MeshLambertMaterial({ color: 0xff3a22, emissive: 0xa01208, flatShading: true }), u.mesh.material, '-redeye')); }
+  // 빨간 눈 (12-04 승민 "빨간 눈이 너무 이질적, 모델이랑 자연스럽게" → 같은 날 칠한 빨강으로 가자고 함): ?busteye=paint(기본) 빛 없이 붉은 칠 — 원래 재질·텍스처 그대로 눈 구슬 자리만 칠을 바꾼다(명암·반짝이 점 그대로)
+  //  · deep 검붉은 칠 (까만 구슬에 붉은 기만, 더 조용하게) · glow 예전(b2·b3) 빛나는 빨강
+  const EYE = ['glow', 'deep'].includes(Q.get('busteye')) ? Q.get('busteye') : 'paint';
+  function eyeTex(D) { // 눈 구슬 삼각형이 덮는 텍스처 자리에서 어두운 칠만 붉은 칠로 (밝은 반짝이 점은 그대로)
+    if (D._eyeTex !== undefined) return D._eyeTex; const PT = D._parts, T = texPx(D); if (!PT || !T) return (D._eyeTex = null);
+    const c = document.createElement('canvas'), W = c.width = T.w, H = c.height = T.h, g = c.getContext('2d'), id = g.createImageData(W, H), d = id.data, UV = D.geo.attributes.uv.array, done = new Uint8Array(W * H); d.set(T.d);
+    for (let k = 0; k < PT.tri.length; k += 3) { const p = [0, 1, 2].map(j => [UV[PT.tri[k + j] * 2] * W, UV[PT.tri[k + j] * 2 + 1] * H]);
+      const x0 = Math.max(0, Math.floor(Math.min(p[0][0], p[1][0], p[2][0]) - 2)), x1 = Math.min(W - 1, Math.ceil(Math.max(p[0][0], p[1][0], p[2][0]) + 2)), y0 = Math.max(0, Math.floor(Math.min(p[0][1], p[1][1], p[2][1]) - 2)), y1 = Math.min(H - 1, Math.ceil(Math.max(p[0][1], p[1][1], p[2][1]) + 2));
+      const ar = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]); if (Math.abs(ar) < 1e-6) continue;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x + 0.5, py = y + 0.5, i = y * W + x; if (done[i]) continue;
+        let inside = true; for (let e = 0; e < 3 && inside; e++) { const A = p[e], B = p[(e + 1) % 3], ex = B[0] - A[0], ey = B[1] - A[1], L = Math.hypot(ex, ey) || 1; if (((ex * (py - A[1]) - ey * (px - A[0])) / L) * Math.sign(ar) < -1.6) inside = false; } // 1.6화소 넓혀 잡는다 (틈 없이)
+        if (!inside) continue; const o = i * 4, lum = 0.3 * T.d[o] + 0.59 * T.d[o + 1] + 0.11 * T.d[o + 2]; if (lum > 120) continue; done[i] = 1; // 반짝이 점·주변 살갗은 그대로
+        const t = Math.min(1, lum / 90); if (EYE === 'deep') { d[o] = 46 + 66 * t; d[o + 1] = 6 + 14 * t; d[o + 2] = 6 + 12 * t; } else { d[o] = 128 + 96 * t; d[o + 1] = 16 + 26 * t; d[o + 2] = 12 + 18 * t; } } }
+    g.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = D.tex.colorSpace; t.wrapS = D.tex.wrapS; t.wrapT = D.tex.wrapT; t.anisotropy = D.tex.anisotropy; t.needsUpdate = true;
+    return (D._eyeTex = t); }
+  function eyeMat(u) { const D = u.D; if (D._eyeM) return D._eyeM; const base = (S && S.mat0) || u.mesh.material, tex = EYE !== 'glow' && D.name !== 'agent' ? eyeTex(D) : null;
+    if (tex && !Array.isArray(base)) { const m = inherit(base.clone(), base, '-painteye'); m.map = tex; if (m.emissive) m.emissive.setRGB(0, 0, 0); return (D._eyeM = m); } // 원래 재질 그대로 (빛·그림자·격자 맞추기가 얼굴과 같다)
+    return (D._eyeM = inherit(new THREE.MeshLambertMaterial({ color: EYE === 'glow' ? 0xff3a22 : EYE === 'deep' ? 0x5c1410 : 0x9c1c14, emissive: EYE === 'glow' ? 0xa01208 : 0x000000, flatShading: true }), base, '-redeye' + EYE)); } // 요원(선글라스 밑 눈)은 텍스처 자리가 없어 색만
+  const eyeGlow = t => { const m = S && S.u && S.u.D._eyeM; if (!m || !m.emissive) return; const b = beatK(t);
+    if (EYE === 'glow') m.emissive.setRGB(0.63 + 0.25 * b, 0.07, 0.03); else m.emissive.setRGB(0, 0, 0); };
   const HIDE = new THREE.MeshBasicMaterial({ visible: false });
   // 머리 뼈 기준 좌표 (모델 좌표 → 머리 뼈에 붙일 자리)
   const headLocal = (u, p) => p.clone().applyMatrix4(u.mesh.skeleton.boneInverses[u.D.J.Head]);
@@ -170,7 +190,7 @@
     if (i < 0) { if (!E.scare) sfx.caught(); return; } // 연출 없이 지금처럼
     E.endT = -DMAX; S = { E, i, t: 0, dur: DMAX, init: false, rung: false, quiet0: E.quiet }; E.quiet = true; // 연출 동안 시험장 소리(초침·기침)도 멈춘다. 길이는 다음 화면에서 걸어올 길을 보고 정한다
   };
-  window.BUSTFX = { V: 'b2', walk: SMOOTH ? 'smooth' : 'step', agent: AGENT, get S() { return S; }, _parts: partsFor, _drop: u => dropKit(u), _hud: u => hudKit(u), _drawHud: (K, k, t, now) => drawHud(K, k, t, now) }; // _ 는 점검용
+  window.BUSTFX = { V: 'b4c', walk: SMOOTH ? 'smooth' : 'step', agent: AGENT, eye: EYE, get caseMode() { return CASE_MODE; }, get btnMode() { return BTN_MODE; }, get bare() { return BARE_ON; }, bareOf: e => bareOf(e || E), get S() { return S; }, _parts: partsFor, _eyeMat: u => eyeMat(u), _drop: u => dropKit(u), _hud: u => hudKit(u), _drawHud: (K, k, t, now) => drawHud(K, k, t, now) }; // _ 는 점검용
 
   // ---------- 걸어올 길: 통로를 따라 내 줄까지 → 옆으로 내 책상 앞까지 ----------
   function corners(X, P0, F) {
@@ -207,9 +227,15 @@
       const nSteps = Math.max(1, Math.round(L / S.stride)); for (let k = 0; k < nSteps; k++) { const s = (k + 0.5) / nSteps, p = at(S.rp.pts, S.rp.len, S.rp.L * s); wood(S.walk0 + S.walkT * walkInv(s) - S.t, 0.8, cl((p.x - X.eye.x) / 1.5, -0.8, 0.8)); }
     } else { S.path = stepPath(pts); S.stepT = Math.min(0.24, WALK / S.path.length); S.arrive = S.walk0 + S.path.length * S.stepT; S.dur = S.arrive + 0.65;
       S.path.forEach((p, k) => wood(S.walk0 + k * S.stepT - S.t, 1.1, cl((p.x - X.eye.x) / 1.5, -0.8, 0.8))); } // 발소리: 걸음마다 그쪽에서
-    S.E.endT = -S.dur + S.t; sound(S.dur, S.eyeT);
+    S.bare = S.E.layout === 'room' ? bareOf(S.E) : null; if (S.bare === 'goggle') S.bare = null;
+    if (S.bare && reachOf(S.bare)) { S.reach = S.bare; S.bare = null; } // 손 뻗기: 지금(안경) 연출 그대로, 대사·적발 화면만 그 장비 모양
+    S.press = (S.bare === 'case' || S.bare === 'eraser') && CASE_MODE === 'press';
+    if (S.reach) { const e = cam.position, fw = _v.set(S.front.x - e.x, 0, S.front.z - e.z).normalize(); S.reachT = e.clone().addScaledVector(fw, 0.1).add(_w.set(0, -0.2, 0)); }
+    if (S.bare) S.dur = S.arrive + (S.press ? PRESS_TAIL : BARE_TAIL[S.bare]); // 맨눈: 도착한 뒤 증거 쪽으로
+    S.fovA = lerp(S.fov0, 44, 1) + 16 * sm(seg(S.arrive, S.arrive - 0.25, S.dur));
+    S.E.endT = -S.dur + S.t; sound(S.dur, S.eyeT); if (S.bare) { S.bk = bareKit(X, cam); bareSound(S.bk, S.arrive - S.t); }
     S.others = X.staff.filter((mm, j) => j !== S.i && vis(mm));
-    if (S.kind === 'eyes') partsFor(u.D); else if (S.kind === 'drop') S.kit = dropKit(u); else S.kit = hudKit(u);
+    if (S.kind === 'eyes') partsFor(u.D); else if (S.kind === 'drop') S.kit = dropKit(u); else if (S.kind === 'hud') S.kit = hudKit(u); // keep: 아무것도 안 바꿈
     S.init = true;
   }
   // 이어 걷기 속도: 처음과 끝만 살짝 느리게 (나머지는 같은 빠르기)
@@ -224,6 +250,247 @@
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); } }
   function freezeOthers() { for (const mm of S.others) poseP(mm.carve.userData, STANDK()); } // 다른 감독관은 그 자리에 멈춰 선다
 
+  // ---------- 맨눈일 때 (12-03 승민 A '증거를 집어 든다'): 안경이 없으면 감독관이 장비마다 다른 것을 집어 든다 ----------
+  //  필통 폰: 필통을 탁 열어 폰을 들어 보인다 · 지우개 액정: 지우개를 집어 화면을 보인다 · 단추 카메라: 셔츠 단추를 잡아 뜯는다
+  //  콘택트렌즈: 펜라이트로 내 눈을 비춘다(렌즈 테두리·회로가 비친다) · 뉴럴링코·제3의 눈: 탐지봉을 내 머리에 댄다(삑삑삑 삐—)
+  //  안경·고글 단계는 지금처럼 안경으로 손. 대사와 적발 화면도 그 장비에 맞춘다 (고글은 대사만 '고글'). ?bustbare=0 이면 끈다
+  const BARE_ON = Q.get('bustbare') !== '0';
+  // 12-04 승민: 필통 폰·지우개·단추 카메라는 '집어 들기'가 어색하다 → 손 뻗기(지금 안경 적발처럼 카메라 쪽으로 손)로. 콘택트·뉴럴링코는 그대로
+  //  ?bustcase=press(기본, 12-04 승민 "옆 책상 탁이 더 좋아 보인다") 필통·지우개 바로 옆 책상을 주먹으로 탁 짚으면 그 물건이 떨며 빨개진다 · reach 손 뻗기 · pick b3 집어 들기
+  //  ?bustbtn=reach(기본) 손 뻗기(내 가슴 단추 카메라 쪽으로) · pluck b3 단추 뜯기
+  const CASE_MODE = ['reach', 'pick'].includes(Q.get('bustcase')) ? Q.get('bustcase') : 'press', BTN_MODE = Q.get('bustbtn') === 'pluck' ? 'pluck' : 'reach';
+  const reachOf = k => (k === 'case' || k === 'eraser') ? CASE_MODE === 'reach' : k === 'button' ? BTN_MODE === 'reach' : false;
+  const PRESS_TAIL = 1.5, FIST = 0.035;
+  function bareOf(E0) { if (!BARE_ON || !E0 || !E0.gear || typeof hudStage !== 'function') return null; const lv = E0.gear.lens || 0, st = hudStage(E0);
+    return st === 'case' ? 'case' : st === 'eraser' ? (lv >= 2 ? 'button' : 'eraser') : st === 'contact' ? 'contact' : st === 'brain' ? (lv >= 9 ? 'goggle' : 'brain') : st === 'mil' ? 'goggle' : null; }
+  const BARE_LINE = { // 안경을 말하던 여섯 감독관만 바꾼다 (나머지 대사는 어느 장비든 맞다)
+    case: { homeroom: '"필통 열어 봐. …이거 뭐야?"', dean: '"수험생, 필통 안에 휴대폰 있죠?"', ta: '"교수님, 여기요! 이 학생 필통에 폰이..."', teacher: '"Is that a phone in your pencil case?"', cnproctor: '"필통 이리 주세요. 검사합니다."', don: '"흥미롭군요. 그 대답은 필통이 한 거죠?"' },
+    eraser: { homeroom: '"그 지우개 좀 보자."', dean: '"수험생, 그 지우개 뒤집어 보세요."', ta: '"교수님, 여기요! 지우개에 화면이..."', teacher: '"Excuse me. The eraser, please."', cnproctor: '"지우개 이리 주세요. 검사합니다."', don: '"흥미롭군요. 그 대답은 지우개가 한 거죠?"' },
+    button: { homeroom: '"단추에 그거 뭐야?"', dean: '"수험생, 단추에 카메라 달았죠?"', ta: '"교수님, 여기요! 단추에 카메라가..."', teacher: '"What is that on your button?"', cnproctor: '"단추 검사합니다. 움직이지 마세요."', don: '"흥미롭군요. 그 대답은 단추가 한 거죠?"' },
+    contact: { homeroom: '"눈 좀 보자. 너 렌즈 꼈지?"', dean: '"수험생, 눈 좀 봅시다. 렌즈 빼 보세요."', ta: '"교수님, 여기요! 이 학생 눈에서 빛이..."', teacher: '"Excuse me. Contacts out, please."', cnproctor: '"렌즈 빼세요. 검사합니다."', don: '"흥미롭군요. 그 대답은 렌즈가 한 거죠?"' },
+    brain: { homeroom: '"머리에서 왜 삑 소리가 나니?"', dean: '"수험생, 머리에서 반응이 있네요?"', ta: '"교수님, 여기요! 이 학생 머리에서 삑 소리가..."', teacher: '"Your head is beeping."', cnproctor: '"머리 검사합니다. 움직이지 마세요."', don: '"흥미롭군요. 그 대답은 머릿속 칩이 한 거죠?"' },
+  };
+  function bareLine(E0) { // 지금 적발 화면에 나갈 대사 [열쇠, 바꿀 대사] (안 바꾸면 null)
+    const kind = bareOf(E0); if (!kind || typeof CAUGHT_LINE === 'undefined') return null;
+    const who = E0.caughtBy || (E0.T && E0.T.staff[0]), key = who && CAUGHT_LINE[who.type] ? who.type : 'dean', cur = CAUGHT_LINE[key];
+    if (kind === 'goggle') return /안경|Glasses/.test(cur) ? [key, cur.replace(/안경/g, '고글').replace(/Glasses/g, 'Goggles')] : null;
+    const ln = BARE_LINE[kind] && BARE_LINE[kind][key]; return ln ? [key, ln] : null;
+  }
+  const BARE_TAIL = { case: 2.15, eraser: 2.15, button: 2.35, contact: 2.05, brain: 2.2 }; // 도착한 뒤 증거를 집어 드는 시간 (지금 안경으로 손 뻗기는 0.65초)
+  const _a = new V3(), _b = new V3(), _c = new V3(), _e = new V3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion();
+  const boneW = (u, nm, out) => out.setFromMatrixPosition(u.B[u.D.J[nm]].matrixWorld);
+  function aimArm(u, tgt, k, side) { // 한 조각 팔을 어깨에서 돌려 손이 tgt 쪽을 가리키게 (k: 0 그대로 ~ 1 다 돌림, side: Left | Right)
+    if (k <= 0) return; side = side || 'Left'; const sh = u.B[u.D.J[side + 'Arm']]; S.g.updateMatrixWorld(true);
+    const s = boneW(u, side + 'Arm', _a), h = boneW(u, side + 'Hand', _b), v1 = _c.subVectors(h, s).normalize(), v2 = _e.subVectors(tgt, s).normalize();
+    _qa.setFromUnitVectors(v1, v2); _qb.slerpQuaternions(Q0, _qa, cl(k, 0, 1)); sh.parent.getWorldQuaternion(_qc);
+    sh.quaternion.premultiply(_qa.copy(_qc).invert().multiply(_qb).multiply(_qc)); S.g.updateMatrixWorld(true); }
+  function screenTo(obj, eye) { // 물건의 화면(+Y)이 내 눈을 보고, 글자 위쪽(-Z)이 하늘로
+    const pos = obj.getWorldPosition(_a), y = _b.subVectors(eye, pos).normalize(), z = _c.set(0, 1, 0).addScaledVector(y, -y.y).normalize().negate(), x = _e.crossVectors(y, z);
+    _m4.makeBasis(x, y, z); return _qa.setFromRotationMatrix(_m4); }
+  const BOX = new THREE.BoxGeometry(1, 1, 1);
+  const glowM = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
+  function bareKit(X, cam) { // 연출에 쓸 물건: 게임에 있는 책상 소품·옷·탐지봉을 빌려 쓰고, 끝나면 그대로 돌려놓는다
+    const kind = S.bare, G2 = X.gadget, eye = cam.position.clone(), K = { kind, back: [] };
+    const fwd = _a.set(S.front.x - eye.x, 0, S.front.z - eye.z).normalize().clone(), right = new V3(-fwd.z, 0, fwd.x); K.fwd = fwd; K.right = right; K.eye = eye;
+    const keep = o => { K.back.push({ o, parent: o.parent, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible }); };
+    const q = S.E.qs[Math.min(S.E.qi, S.E.qs.length - 1)] || {}; K.q = Object.assign({}, q, { aiPick: q.aiPick != null ? q.aiPick : (q.answer != null ? q.answer : 1), conf: q.conf || 92, elim: q.elim || [] });
+    K.fake = { qs: [K.q], qi: 0, ai: true, fb: false, scan: 0, pulse: null, dead: null, T: { pulse: null } }; // 들켰을 때 화면: AI가 고른 답 그대로
+    if ((kind === 'case' || kind === 'eraser') && G2) {
+      const P = kind === 'case' ? G2.pcase : G2.eraser; keep(P); if (kind === 'case') keep(G2.lid);
+      K.prop = P; K.desk = P.getWorldPosition(new V3()).add(_b.set(0, 0.02, 0)); K.q0 = P.getWorldQuaternion(new THREE.Quaternion()); X.scene.attach(P); K.p0 = P.position.clone(); K.press = S.press;
+      if (K.press) { const bb = new THREE.Box3().setFromObject(P); K.mid = bb.getCenter(new V3()); K.top = K.mid.clone().addScaledVector(fwd, kind === 'case' ? 0.11 : 0.125).addScaledVector(right, kind === 'case' ? 0 : -0.02); K.top.y = bb.min.y + 0.004; // 주먹은 물건 바로 너머 책상을 탁 짚는다 (물건이 주먹에 가리지 않게)
+        if (kind === 'case') { const sm0 = new THREE.MeshBasicMaterial({ color: 0xff2a22, transparent: true, opacity: 0, fog: false, depthWrite: false }), seam = new THREE.Mesh(BOX, sm0); seam.scale.set(0.158, 0.006, 0.078); seam.position.set(0, 0.0245, 0); P.add(seam); K.seam = seam; } } // 뚜껑 틈으로 새는 폰 빛
+      K.tex = kind === 'case' ? G2.caseT : G2.lcdT; K.face = kind === 'case' ? G2.caseFace : null; K.lid = kind === 'case' ? G2.lid : null; K.cw = kind === 'case' ? 260 : 128; K.ch = kind === 'case' ? 104 : 64;
+      K.hold = eye.clone().addScaledVector(fwd, 0.62).addScaledVector(right, -0.06).add(_b.set(0, -0.12, 0)); // 내 눈앞에 들이민다
+      const hb = S.u.B[S.u.D.J.RightHand]; K.clip = hb.children.find(o => o.isGroup || o.isMesh) || null; if (K.clip) keep(K.clip); // 소품은 내 왼쪽(감독관의 오른손 쪽): 서류판은 그동안 치운다
+    } else if (kind === 'button' && G2 && G2.shirt) {
+      const sh = G2.shirt; keep(sh); keep(G2.sArm); G2.stickers.forEach(keep);
+      K.btn = sh.children.filter(m => m.isMesh && Math.abs(m.position.y - 0.15) < 1e-3 && Math.abs(m.position.x) < 1e-3 && m.position.z < 0.026); K.btn.forEach(keep); // 맨 위 단추 (가운데 검은 점이 카메라)
+      K.sleeve = G2.sArm.children[0]; K.sleeveM = K.sleeve.material; K.sleeve.material = new THREE.MeshLambertMaterial({ color: S.u.D.name === 'agent' ? 0x1b1b20 : 0x4e3a2c }); // 소매 색: 그 감독관 옷
+      K.wire = new THREE.Mesh(BOX, glowM(0x15151a)); K.wire.visible = false; sh.add(K.wire);
+      K.led = new THREE.Mesh(BOX, glowM(0xff2a2a)); K.led.scale.set(0.006, 0.006, 0.004); K.led.position.set(0.012, 0.15 + 0.008, 0.027); K.led.visible = false; sh.add(K.led);
+      K.chest = eye.clone().addScaledVector(fwd, 0.12).add(_b.set(0, -0.42, 0));
+      const d = new THREE.Group(); d.visible = false; X.scene.add(d); K.dang = d; // 뜯어 든 단추: 앞은 흰 단추 + 가운데 렌즈, 뒤는 작은 기판, 위아래로 전선
+      const pb = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: 0xe8ecf2 })); pb.scale.set(0.024, 0.024, 0.006); d.add(pb);
+      const ln = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.003, 14), glowM(0x07070b)); ln.rotation.x = Math.PI / 2; ln.position.z = 0.0042; d.add(ln);
+      const gl = new THREE.Mesh(BOX, glowM(0xcfe6ff)); gl.scale.set(0.0016, 0.0016, 0.001); gl.position.set(-0.0017, 0.0017, 0.006); d.add(gl);
+      K.dLedM = glowM(0x3a1010); const dl = new THREE.Mesh(BOX, K.dLedM); dl.scale.set(0.003, 0.003, 0.002); dl.position.set(0.0078, 0.0078, 0.0036); d.add(dl);
+      const pcb = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: 0x1f4a2a })); pcb.scale.set(0.02, 0.028, 0.004); pcb.position.z = -0.005; d.add(pcb);
+      K.w1 = new THREE.Mesh(BOX, glowM(0x15151a)); K.w2 = new THREE.Mesh(BOX, glowM(0x15151a)); K.w1.visible = K.w2.visible = false; X.scene.add(K.w1); X.scene.add(K.w2);
+      K.hold = eye.clone().addScaledVector(fwd, 0.62).addScaledVector(right, 0.08).add(_b.set(0, -0.1, 0)); // 그 단추를 들어 내 눈앞에 보인다 (감독관 왼손 = 내 오른쪽)
+    } else if (kind === 'contact') {
+      const g = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.12, 10), new THREE.MeshLambertMaterial({ color: 0xc8ccd4 })); body.rotation.x = Math.PI / 2; g.add(body);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.012, 10), new THREE.MeshLambertMaterial({ color: 0x2a2c33 })); ring.rotation.x = Math.PI / 2; ring.position.z = 0.054; g.add(ring);
+      const clip = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: 0x2a2c33 })); clip.scale.set(0.003, 0.006, 0.05); clip.position.set(0, 0.0105, -0.02); g.add(clip);
+      K.bulbM = glowM(0x55585f); const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 10), K.bulbM); bulb.rotation.x = Math.PI / 2; bulb.position.z = 0.061; g.add(bulb);
+      g.scale.setScalar(1.45); g.visible = false; X.scene.add(g); K.pen = g; K.tipW = new V3(); // 감독관 주먹이 커서 펜라이트도 키운다
+    } else if (kind === 'brain' && G2 && G2.wand) {
+      const w = G2.wand.clone(true); w.visible = false; w.scale.setScalar(0.65); K.ledM = glowM(0x3a1010);
+      w.traverse(o => { if (o.isMesh && o.material === G2.wandLed) o.material = K.ledM; }); X.scene.add(w); K.wand = w; K.padW = new V3();
+      K.temple = eye.clone().addScaledVector(fwd, 0.2).add(_b.set(0, 0.07, 0)); K.side = eye.clone().addScaledVector(right, 0.35).addScaledVector(fwd, 0.25).add(_b.set(0, -0.12, 0)); // 내 오른쪽 아래에서 이마 앞으로 훑어 올라온다
+      K.beeps = [0.62, 0.86, 1.06, 1.22, 1.34, 1.44, 1.52, 1.58];
+    }
+    return K;
+  }
+  function bareRestore(K) { if (!K) return;
+    for (const r of K.back) { const o = r.o; if (r.parent && o.parent !== r.parent) r.parent.add(o); o.position.copy(r.p); o.quaternion.copy(r.q); o.scale.copy(r.s); o.visible = r.v; }
+    if (K.sleeve) K.sleeve.material = K.sleeveM; for (const o of [K.wire, K.led, K.pen, K.wand, K.dang, K.w1, K.w2, K.seam]) if (o && o.parent) o.parent.remove(o); }
+  function bareSound(K, a0) { // a0: 도착 시각 (지금 기준). 장비마다 소리
+    const d = x => a0 + x;
+    if (K.press) { noiseAt(0.12, 0.05, d(0.42), 1300, 0.8); // 휙
+      toneAt(90, 0.22, 'sine', 0.42, d(0.58)); wood(d(0.58), 1.6); noiseAt(0.06, 0.1, d(0.58), 2200, 1.2); toneAt(620, 0.05, 'triangle', 0.1, d(0.6)); // 쾅 (책상 위 나무)
+      toneAt(1760, 0.07, 'square', 0.04, d(0.85)); toneAt(1320, 0.2, 'square', 0.04, d(0.98)); // 삐빅
+      for (let i = 0; i < 3; i++) { toneAt(150, 0.32, 'sawtooth', 0.05, d(0.8 + i * 0.42)); toneAt(75, 0.32, 'sine', 0.09, d(0.8 + i * 0.42)); } return; } // 징— 징— 진동
+    if (K.kind === 'case') { toneAt(1900, 0.02, 'square', 0.05, d(0.44)); toneAt(720, 0.05, 'triangle', 0.13, d(0.44)); noiseAt(0.04, 0.07, d(0.44), 3000, 2); } // 필통 뚜껑이 탁
+    if (K.kind === 'case' || K.kind === 'eraser') { noiseAt(0.14, 0.06, d(0.5), 1500, 0.9); noiseAt(0.18, 0.05, d(0.72), 900, 0.8); // 낚아채고 들어 올리는 옷깃
+      toneAt(1760, 0.07, 'square', 0.04, d(1.72)); toneAt(1320, 0.2, 'square', 0.04, d(1.82)); } // 화면이 빨개질 때 삐빅
+    if (K.kind === 'button') { noiseAt(0.06, 0.05, d(0.95), 2400, 1.5); toneAt(300, 0.05, 'triangle', 0.12, d(1.02)); noiseAt(0.2, 0.09, d(1.02), 2800, 0.7); // 툭, 실밥 뜯기는 소리
+      toneAt(1760, 0.07, 'square', 0.04, d(1.78)); toneAt(1320, 0.2, 'square', 0.04, d(1.88)); }
+    if (K.kind === 'contact') { toneAt(3300, 0.012, 'square', 0.05, d(0.6)); noiseAt(0.015, 0.05, d(0.6), 5200, 3); toneAt(7200, 1.2, 'sine', 0.008, d(0.63)); // 딸깍, 아주 가는 윙
+      toneAt(1760, 0.07, 'square', 0.035, d(1.35)); toneAt(1320, 0.2, 'square', 0.035, d(1.45)); }
+    if (K.kind === 'brain') { K.beeps.forEach((x, i) => toneAt(2900, 0.05, 'square', 0.04 + i * 0.003, d(x), 0.35)); toneAt(2900, 0.55, 'square', 0.05, d(1.64), 0.35); } // 삑 삑 삑삑삑 삐—
+  }
+  function drawDev(K, red, now) { // 책상 소품 화면: 들킨 답 → 빨간 '적발'
+    const g = K.tex.g, w = K.cw, h = K.ch;
+    if (!red) drawGadgetScreen(g, K.fake, now, K.kind === 'case' ? 'case' : 'eraser');
+    else { g.fillStyle = Math.floor(now * 14) % 3 ? '#c8242a' : '#9a141c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      const big = Math.round(h * 0.62); g.font = `400 ${big}px ${typeof TITLE_FONT !== 'undefined' ? TITLE_FONT : 'sans-serif'}`; g.fillText('적발', w / 2, h / 2 + big * 0.36);
+      g.globalAlpha = 0.15; g.fillStyle = '#000000'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.globalAlpha = 1; }
+    K.tex.t.needsUpdate = true; }
+  function barePose(a, K) { // 도착한 뒤 몸: [기울기, 갸웃]. K.pitch 숙이기(+)·들기(-)
+    const kind = S.bare;
+    if (S.press) { const dn = sm(seg(a, 0, 0.4)), sl = seg(a, 0.42, 0.58); K.pitch = 0.42 * dn; K.roll = -0.05 * dn; return [lerp(0.26 * dn, pressLean(), sl * sl), 0]; } // 내려다보다가 → 탁 (내려칠 때 빨라진다)
+    if (kind === 'case' || kind === 'eraser') { const dn = sm(seg(a, 0, 0.42)), up = sm(seg(a, 0.7, 1.2)); K.pitch = 0.32 * dn - 0.6 * up; K.roll = -0.05 * dn; return [0.5 * dn - 0.38 * up, 0]; }
+    if (kind === 'button') { const dn = sm(seg(a, 0, 0.4)), up = sm(seg(a, 1.02, 1.4)); K.pitch = 0.3 * dn - 0.6 * up; return [0.42 * dn - 0.36 * up, 0]; }
+    const k = sm(seg(a, 0, 0.4)); K.pitch = -0.4 * k; K.roll = (kind === 'contact' ? 0.1 : 0.06) * k; return [(kind === 'contact' ? 0.22 : 0.24) * k, 0];
+  }
+  function pressLean() { // 주먹이 물건 윗면에 닿는 몸 기울기 (처음 한 번 잰다)
+    if (S.pLean != null) return S.pLean; const u = S.u, g = S.g, F = S.front, yaw = yawTo(S.X, F.x, F.z), top = S.bk.top, K2 = Object.assign(STANDK(), { pitch: 0.42, roll: -0.05 }), h = new V3(), sh = new V3();
+    const gap = L => { placeG(g, F, yaw, L, 0); poseP(u, K2); g.updateMatrixWorld(true); aimArm(u, top, 1, 'Right'); boneW(u, 'RightHand', h); boneW(u, 'RightArm', sh); return top.distanceTo(sh) - h.distanceTo(sh) - FIST; };
+    let lo = 0.1, hi = 0.95; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (gap(m) > 0) lo = m; else hi = m; }
+    return (S.pLean = (lo + hi) / 2); }
+  function wireAt(m, p, q, th) { const l = p.distanceTo(q); m.position.copy(p).add(q).multiplyScalar(0.5); m.scale.set(th, th, Math.max(0.001, l)); m.quaternion.setFromUnitVectors(_e.set(0, 0, 1), _w.subVectors(q, p).normalize()); m.visible = true; }
+  function bareAct(a, X, cam, now) { // 도착한 뒤: 팔·물건·카메라. 카메라는 여기서 정한다
+    const u = S.u, K = S.bk, kind = S.bare, eye = cam.position, f = faceW(new V3()), fovA = S.fovA;
+    let tgt = f.clone(), fov = fovA; const post = [];
+    if ((kind === 'case' || kind === 'eraser') && K.prop && K.press) { // 다른 방법: 필통·지우개 바로 옆 책상을 주먹으로 탁 짚는다 → 그 물건이 떨며 빨갛게 (폰이 들킨다)
+      if (K.clip) K.clip.visible = false;
+      const hov = sm(seg(a, 0.04, 0.4)), sl = seg(a, 0.42, 0.58), slam = sl * sl, hitT = a - 0.58, hit = hitT >= 0;
+      aimArm(u, _w.copy(K.top).add(_c.set(0, 0.22 * (1 - slam), 0)), Math.max(hov, slam), 'Right'); // 물건 위로 손을 들었다가 → 내리친다
+      const P = K.prop, jig = hit ? Math.exp(-hitT * 16) * Math.abs(Math.sin(hitT * 55)) * 0.006 : 0, buzz = a >= 0.8 ? 1 : 0; P.position.copy(K.p0); P.position.y += jig; // 주먹 밑에서 한 번 튄다
+      P.quaternion.copy(K.q0); if (buzz) P.rotateZ(Math.sin(now * 80) * 0.03); // 그리고 징징 떤다 (재난문자 때 필통이 떨던 것처럼)
+      if (!K.face) drawDev(K, hit, now); // 지우개 액정은 위를 보니 빨개지는 게 보인다
+      if (K.seam) K.seam.material.opacity = hit ? (a >= 0.85 && a < 0.92 || a >= 0.98 && a < 1.1 ? 0.95 : 0.55 + 0.2 * Math.sin(now * 23)) : 0; // 필통: 뚜껑 틈으로 빨간 빛
+      const look = sm(seg(a, -0.05, 0.38)), push = sm(seg(a, 0.62, 1.3)); tgt.lerp(_c.copy(K.mid).lerp(f, 0.3 * (1 - look)), look); // 그 사람 눈길을 따라 책상으로
+      fov = lerp(lerp(fovA, 46, look), 40, push);
+      if (hit) post.push(() => { cam.rotation.x += Math.exp(-hitT * 13) * Math.sin(hitT * 62) * 0.012; }); // 쾅: 화면이 한 번 흔들린다
+    } else if ((kind === 'case' || kind === 'eraser') && K.prop) {
+      const reach = sm(seg(a, 0.06, 0.48)), lift = sm(seg(a, 0.68, 1.2)), grab = sm(seg(a, 0.5, 0.64)); if (K.clip) K.clip.visible = false;
+      aimArm(u, _w.copy(K.desk).lerp(K.hold, lift), Math.max(reach, lift), 'Right');
+      const hand = boneW(u, 'RightHand', new V3()), sh = boneW(u, 'RightArm', new V3()), dir = _d.subVectors(hand, sh).normalize(), inHand = hand.clone().addScaledVector(dir, 0.1).add(_b.set(0, 0.11 * lift, 0)); // 주먹 위로 들어 보인다 (주먹에 가리지 않게)
+      const P = K.prop, wob = a > 1.2 ? Math.sin(now * 7) * 0.004 : 0; P.position.copy(K.desk).lerp(inHand, grab); P.position.y += wob;
+      P.updateMatrixWorld(true); const qF = screenTo(P, eye).clone(); P.quaternion.copy(K.q0).slerp(qF, sm(seg(a, 0.55, 1.15)));
+      if (K.lid) { const op = sm(seg(a, 0.4, 0.5)); K.lid.rotation.x = -1.95 * op; K.face.visible = op > 0.04; }
+      if (!K.face || K.face.visible) drawDev(K, a >= 1.72, now);
+      const look = sm(seg(a, -0.05, 0.4)), both = sm(seg(a, 0.55, 1.0)), push = sm(seg(a, 1.3, 1.62)); tgt.lerp(K.desk, look); // 책상 → 들어 올린 물건과 얼굴 → 물건 화면으로 다가간다
+      if (a > 0.5) { _c.copy(P.position).lerp(f, 0.4 * (1 - push)); tgt.copy(K.desk).lerp(_c, both); }
+      const dist = P.position.distanceTo(eye), tight = cl(2 * Math.atan(0.1 / dist) * 180 / Math.PI, 12, 40);
+      fov = lerp(lerp(lerp(fovA, 40, look), 32, both), tight, push);
+    } else if (kind === 'button' && K.btn) {
+      const dn = sm(seg(a, 0.22, 0.6)), upc = sm(seg(a, 1.08, 1.42)), raise = sm(seg(a, 1.02, 1.38)), push = sm(seg(a, 1.42, 1.72));
+      aimArm(u, _v.copy(K.chest).lerp(K.hold, raise), sm(seg(a, 0.05, 0.45))); // 내 가슴 → 뜯은 단추를 들어 보인다
+      const hand = boneW(u, 'LeftHand', new V3()), shd = boneW(u, 'LeftArm', new V3()), dir = new V3().subVectors(hand, shd).normalize();
+      const D = K.dang, wob = a > 1.4 ? Math.sin(now * 7) * 0.003 : 0; K.w1.visible = false;
+      D.visible = a >= 1.1; D.position.copy(hand).addScaledVector(dir, 0.1).add(_b.set(0, 0.1 + wob, 0)); D.lookAt(eye); // 주먹 위로 들어 보인다, 렌즈는 나를 본다
+      if (D.visible) wireAt(K.w2, new V3().copy(D.position).add(_b.set(0, -0.012, 0)), new V3().copy(eye).addScaledVector(K.fwd, 0.22).add(_b.set(0, -0.6, 0)), 0.0018); // 전선은 내 옷 속 기계로
+      else K.w2.visible = false;
+      K.red = a >= 1.78; K.dLedM.color.setHex(K.red ? 0xff1e1e : Math.floor(now * 5) % 2 ? 0xff3030 : 0x3a1010);
+      tgt.lerp(_b.copy(eye).addScaledVector(K.fwd, 0.25).add(_c.set(0, -1, 0)), dn);
+      if (upc > 0) tgt.lerp(D.position.clone().lerp(f, 0.45 * (1 - push)), upc);
+      const dist = D.position.distanceTo(eye), tight = cl(2 * Math.atan(0.055 / dist) * 180 / Math.PI, 8, 40);
+      fov = lerp(lerp(lerp(fovA, 50, dn), 36, upc), tight, push);
+      post.push(() => { // 고개를 숙이면 옷이 화면 아래에서 올라온다 (단추 스티커 장면과 같은 자리)
+        const G2 = X.gadget, sh = G2.shirt, inn = sm(seg(a, 0.3, 0.62)) * (1 - sm(seg(a, 1.12, 1.36))); sh.visible = inn > 0.002; G2.stickers.forEach(m => (m.visible = false));
+        sh.scale.setScalar(0.33); sh.quaternion.copy(cam.quaternion).multiply(_qb.setFromEuler(EU.set(-0.3, 0.05, 0.03, 'XYZ'))); EU.order = 'YXZ';
+        _b.set(0, -0.012 - (1 - inn) * 0.3, -0.2).applyQuaternion(cam.quaternion); sh.position.copy(cam.position).add(_b); sh.updateMatrixWorld(true);
+        const A = G2.sArm, come = sm(seg(a, 0.55, 0.95)), pull = sm(seg(a, 1.02, 1.3));
+        A.position.set(lerp(0.85, 0.075, come) + 0.05 * pull, 0.15 + 0.45 * pull, 0.05 + 0.12 * pull); A.rotation.set(0, -0.2 * pull, 0.2 * pull); // 뜯어서 위로 가져간다
+        if (a >= 1.02 && !K.plucked) { K.plucked = true; K.btn.forEach(m => A.attach(m)); K.wire.visible = true; }
+        if (K.plucked) { const p = _c.copy(K.btn[0].getWorldPosition(_c)); sh.worldToLocal(p); const s0 = _d.set(0, 0.15, 0.019), len = p.distanceTo(s0);
+          K.wire.position.copy(s0).add(p).multiplyScalar(0.5); K.wire.scale.set(0.0035, 0.0035, Math.max(0.001, len)); K.wire.quaternion.setFromUnitVectors(_e.set(0, 0, 1), p.sub(s0).normalize()); K.wire.visible = len > 0.004;
+          if (!K.led.parent || K.led.parent !== A) A.attach(K.led); K.led.visible = Math.floor(now * 6) % 2 === 0; }
+      });
+    } else if (kind === 'contact' && K.pen) {
+      const up = sm(seg(a, 0.05, 0.4)), tilt = sm(seg(a, 0.75, 1.05)); // 펜라이트를 얼굴 옆에 세워 들고 딸깍 → 내 눈으로 돌린다
+      aimArm(u, f.clone().addScaledVector(K.right, 0.15).addScaledVector(K.fwd, -0.24).add(_b.set(0, -0.06, 0)), up);
+      const hand = boneW(u, 'LeftHand', new V3()), adir = new V3().subVectors(hand, boneW(u, 'LeftArm', new V3())).normalize(), P = hand.clone().addScaledVector(adir, 0.1).add(_b.set(0, 0.09, 0)), toE = new V3();
+      P.lerp(hand.clone().addScaledVector(adir, 0.13).add(_b.set(0, 0.03, 0)), tilt); toE.subVectors(eye, P).normalize();
+      const ax0 = new V3(0, 1, 0).addScaledVector(toE, 0.45).normalize(), ax1 = new V3().copy(eye).add(_b.set(0, -0.025, 0)).sub(P).normalize();
+      _qa.setFromUnitVectors(_e.set(0, 0, 1), ax0); _qb.setFromUnitVectors(_e.set(0, 0, 1), ax1); K.pen.quaternion.slerpQuaternions(_qa, _qb, tilt);
+      K.pen.visible = a > 0.08; K.pen.position.copy(P); const ax = _e.set(0, 0, 1).applyQuaternion(K.pen.quaternion);
+      K.tipW.copy(P).addScaledVector(ax, 0.064 * 1.45); K.align = Math.max(0, ax.dot(_c.subVectors(eye, K.tipW).normalize()));
+      const on = a >= 0.6; K.bulbM.color.setHex(on ? 0xffffff : 0x55585f); K.on = on;
+      tgt.lerp(_c.copy(f).lerp(K.tipW, 0.5), 0.4 * sm(seg(a, 0.1, 0.5))); fov = lerp(fovA, 40, sm(seg(a, 0.05, 0.5)));
+    } else if (kind === 'brain' && K.wand) {
+      const up = sm(seg(a, 0.05, 0.3)), sweep = sm(seg(a, 0.25, 0.62)), T = _c.copy(K.side).lerp(K.temple, sweep).clone(); aimArm(u, T, up);
+      const hand = boneW(u, 'LeftHand', new V3()), dir = _d.subVectors(T, hand), dl = dir.length(); dir.normalize();
+      const sc = K.wand.scale.x, near = Math.min(0.55 * sc, Math.max(0.05, dl - 0.03)); // 탐지봉 머리가 이마 바로 앞에 오게
+      K.wand.visible = a > 0.06; K.wand.position.copy(hand).addScaledVector(dir, 0.45 * sc - (0.55 * sc - near));
+      K.padW.copy(K.wand.position).addScaledVector(dir, 0.1 * sc);
+      const yv = new V3().subVectors(eye, K.padW); yv.addScaledVector(dir, -yv.dot(dir)).normalize(); const xv = new V3().crossVectors(yv, dir);
+      _m4.makeBasis(xv, yv, dir); K.wand.quaternion.setFromRotationMatrix(_m4); // 탐지봉 판이 나를 본다 (불빛이 보이게)
+      let bp = 0; for (const x of K.beeps) if (a >= x && a < x + 0.05) bp = 1; if (a >= 1.64) bp = Math.floor(now * 30) % 2; K.ledM.color.setHex(bp ? 0xff2a2a : 0x3a1010);
+      tgt.lerp(K.padW, 0.55 * sm(seg(a, 0.2, 0.7))); fov = lerp(fovA, 52, sm(seg(a, 0.1, 0.6)));
+    }
+    camAt(cam, tgt, 1, fov, a > 1.2 ? 0.0015 : 0, now); for (const p of post) p();
+  }
+  function bareHud(t, b, W, H, now) { // 연출 동안 화면 위: 펜라이트 빛·렌즈 테두리, 탐지봉 삑 소리에 맞춘 붉은 번쩍임·지직
+    const K = S.bk; if (!K || t < S.arrive) return; const a = t - S.arrive, cam = S.cam;
+    if (K.kind === 'contact' && K.on && cam) { const p = _a.copy(K.tipW).project(cam), x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H, al = Math.pow(K.align || 0, 6), g = sm(seg(a, 0.6, 0.66)) * (0.3 + 0.5 * al) * (0.88 + 0.12 * Math.sin(now * 37));
+      let gr = b.createRadialGradient(x, y, 0, x, y, W * (0.06 + 0.84 * al)); gr.addColorStop(0, `rgba(255,255,252,${g})`); gr.addColorStop(0.12, `rgba(255,253,240,${0.85 * g})`); gr.addColorStop(0.45, `rgba(255,250,230,${0.35 * g})`); gr.addColorStop(1, 'rgba(255,250,230,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, H);
+      gr = b.createLinearGradient(0, y - 3, 0, y + 3); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${0.6 * g})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); if (al > 0.3) { b.fillStyle = gr; b.fillRect(0, y - 3, W, 6); } // 가로 빛줄기
+      const r = sm(seg(a, 0.85, 1.05)), red = a >= 1.35; if (r > 0) { // 빛에 비친 렌즈 테두리와 회로 (빨개지면 들킨 것)
+        const col = red ? '255,70,60' : '120,235,255', cx = W / 2, cy = H / 2, rx = W * 0.47, ry = H * 0.62; b.save(); b.globalAlpha = r * (0.75 + 0.25 * Math.sin(now * 20)); b.strokeStyle = `rgba(${col},0.95)`; b.lineWidth = 2;
+        b.beginPath(); b.ellipse(cx, cy, rx, ry, 0, 0, 7); b.stroke(); b.lineWidth = 1; b.beginPath(); b.ellipse(cx, cy, rx - 9, ry - 9, 0, 0, 7); b.stroke();
+        for (let i = 0; i < 72; i++) { const th = i / 72 * Math.PI * 2, l = i % 6 === 0 ? 24 : i % 2 ? 6 : 12, c = Math.cos(th), s = Math.sin(th), x1 = cx + c * (rx - 9), y1 = cy + s * (ry - 9), x2 = cx + c * (rx - 9 - l), y2 = cy + s * (ry - 9 - l * ry / rx);
+          b.beginPath(); b.moveTo(x1, y1); b.lineTo(x2, y2); b.stroke(); if (i % 6 === 0) { b.beginPath(); b.arc(x2, y2, 2.2, 0, 7); b.stroke(); } }
+        b.restore(); } }
+    if (K.press && cam && a >= 0.58) { const p = _a.copy(K.top).project(cam), x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H, on = a >= 0.85 && a < 0.92 || a >= 0.98 && a < 1.1 ? 1 : 0.55 + 0.15 * Math.sin(now * 23); // 주먹 밑에서 새는 빨간 빛 (삐빅에 맞춰 번쩍)
+      const gr = b.createRadialGradient(x, y, 0, x, y, W * 0.16); gr.addColorStop(0, `rgba(255,40,36,${0.35 * on})`); gr.addColorStop(1, 'rgba(255,40,36,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, H); }
+    if (K.kind === 'button' && cam && K.dang && K.dang.visible && K.red) { const p = _a.copy(K.dang.position).project(cam), x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H, g = 0.7 + 0.3 * (Math.floor(now * 14) % 2);
+      const gr = b.createRadialGradient(x, y, 0, x, y, W * 0.55); gr.addColorStop(0, `rgba(255,40,40,${0.55 * g})`); gr.addColorStop(1, 'rgba(255,40,40,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, H); } // 렌즈 옆 불이 빨갛게
+    if (K.kind === 'brain') { let fl = 0; for (const x of K.beeps) if (a >= x) fl = Math.max(fl, 1 - (a - x) / 0.12); if (a >= 1.64) fl = 0.55 + 0.45 * (Math.floor(now * 30) % 2);
+      if (fl > 0) { b.globalAlpha = 0.16 * fl; b.fillStyle = '#ff2030'; b.fillRect(0, 0, W, H); b.globalAlpha = 1; }
+      const tear = sm(seg(a, 0.7, 1.7)); if (tear > 0) { glitch(b, W, H, tear, now); if (a >= 1.64 && Math.floor(now * 17) % 3 === 0) { b.globalAlpha = 0.55; b.fillStyle = '#000000'; const y = (Math.sin(now * 91) * 0.5 + 0.5) * H; b.fillRect(0, y, W, 10 + 30 * tear); b.globalAlpha = 1; } } }
+  }
+  const brainOff = (t, now) => S && S.bk && S.bk.kind === 'brain' && t - S.arrive >= 1.64 && Math.floor(now * 13) % 3 !== 0; // 머릿속 화면이 지직 꺼졌다 켜졌다
+  function rr(b, x, y, w, h, r) { b.moveTo(x + r, y); b.arcTo(x + w, y, x + w, y + h, r); b.arcTo(x + w, y + h, x, y + h, r); b.arcTo(x, y + h, x, y, r); b.arcTo(x, y, x + w, y, r); b.closePath(); }
+  function bareScreen(k, L, now, o, kind) { // 맨눈 단계의 적발 화면: 안경 화면 대신 그 장비 화면이 빨갛게 (필통 폰 화면 · 지우개 액정 · 둥근 렌즈 시야 · 머릿속)
+    const b = k.b, W = L.W, HH = L.H, R = k.R, lv = (E.gear && E.gear.lens) || 0, nm = (E.caughtBy && E.caughtBy.name) || (E.T && E.T.staff[0] && E.T.staff[0].name) || '감독관';
+    const cm = CASE_MODE, how = (pick, press) => cm === 'pick' ? pick : cm === 'press' ? press : '정면 주시', got = cm === 'reach' ? '노출됨' : '압수'; // 화면 줄도 그 연출대로 (손 뻗기는 지금 안경 화면처럼 '정면 주시')
+    const lines = { case: ['답안봇 2.1', `${nm} ....... ${how('필통 열어 봄', '책상 짚음')}`, `필통 폰 ...... ${got}`, '연결 ......... 끊김'], eraser: ['ERASER-LCD', `${nm} ....... ${how('지우개 뒤집음', '책상 짚음')}`, `지우개 액정 ... ${got}`, '연결 ......... 끊김'],
+      button: ['BTN-CAM 1.0', `${nm} ....... ${BTN_MODE === 'pluck' ? '단추 뜯음' : '정면 주시'}`, `단추 카메라 ... ${BTN_MODE === 'pluck' ? '압수' : '노출됨'}`, '연결 ......... 끊김'], contact: ['C-LENS OS', `${nm} ....... 펜라이트`, '렌즈 ......... 노출됨', '연결 ......... 끊김'],
+      brain: ['NEURAL-OS', `${nm} ....... 탐지봉 반응`, `${lv >= 8 ? '제3의 눈' : '뉴럴링코'} ...... 노출됨`, '연결 ......... 차단'] }[kind];
+    const text = (str, x, y, font, col, align, glow) => { b.font = font; b.textAlign = align; b.textBaseline = 'alphabetic'; b.shadowColor = glow || 'transparent'; b.shadowBlur = glow ? 4 * (k.S || HUD_SCALE) : 0; b.fillStyle = col; b.fillText(str, x, y); b.shadowBlur = 0; b.shadowColor = 'transparent'; };
+    b.globalAlpha = 0.55; R(0, 0, W, HH, o.tint); b.globalAlpha = 0.13; for (let y = 0; y < HH; y += 1.5) R(0, y, W, 0.5, '#000000'); b.globalAlpha = 1;
+    if (kind === 'eraser' || kind === 'button') { b.globalAlpha = 0.14; for (let x = 0; x < W; x += 3) R(x, 0, 0.7, HH, '#000000'); b.globalAlpha = 1; } // 액정 화소 결
+    lines.forEach((ln, i) => text(ln, 65, 60 + i * 15.6, `400 ${12.5 * BOOT_K}px ${BOOT_FONT}`, o.col, 'left', o.glow));
+    const jit = (now * 0.29) % 1 < 0.05 ? Math.round(Math.sin(now * 90) * 3) : 0, f = `400 ${75 * TITLE_K}px ${TITLE_FONT}`, y = o.y || 178;
+    text(o.big, W / 2 + 2.5 + jit, y, f, 'rgba(255,60,60,0.45)', 'center'); text(o.big, W / 2 - 2 + jit, y, f, 'rgba(60,160,255,0.4)', 'center'); text(o.big, W / 2 + jit, y, f, o.col, 'center', o.glow);
+    b.globalAlpha = 0.35; R(0, 165, W, 5, o.col); b.globalAlpha = 0.3; R(0, 260, W, 2, o.col); b.globalAlpha = 1;
+    if (o.sub) text(o.sub, W / 2, y + 62, `400 ${13 * BOOT_K}px ${BOOT_FONT}`, o.col, 'center', o.glow);
+    b.save(); b.textAlign = 'left';
+    if (kind === 'case') { b.fillStyle = '#0a0a0e'; b.beginPath(); b.rect(0, 0, W, HH); rr(b, 9, 7, W - 18, HH - 14, 22); b.fill('evenodd'); // 폰 테두리
+      b.beginPath(); rr(b, W / 2 - 36, 7, 72, 12, 6); b.fill(); if (Math.floor(now * 2) % 2) { b.fillStyle = '#ff4a4a'; b.beginPath(); b.arc(30, 30, 3.2, 0, 7); b.fill(); } text('REC', 37, 34, `400 ${10 * BOOT_K}px ${BOOT_FONT}`, '#ff6a6a', 'left');
+      b.strokeStyle = o.col; b.lineWidth = 1.2; b.strokeRect(W - 50, 24, 20, 9); b.fillStyle = o.col; b.fillRect(W - 30, 26.5, 2, 4); b.fillRect(W - 48, 26, 5, 5); }
+    else if (kind === 'eraser' || kind === 'button') { b.fillStyle = '#111115'; b.beginPath(); b.rect(0, 0, W, HH); rr(b, 14, 12, W - 28, HH - 24, 6); b.fill('evenodd'); b.strokeStyle = 'rgba(255,255,255,0.07)'; b.lineWidth = 1.5; b.beginPath(); rr(b, 14, 12, W - 28, HH - 24, 6); b.stroke(); } // 액정 테
+    else if (kind === 'contact') { const cx = W / 2, cy = HH / 2, rx = W * 0.5, ry = HH * 0.7; b.fillStyle = 'rgba(16,0,4,0.86)'; b.beginPath(); b.rect(0, 0, W, HH); b.moveTo(cx + rx, cy); b.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); b.fill('evenodd'); // 둥근 렌즈 시야
+      b.strokeStyle = o.col; b.globalAlpha = 0.8; b.lineWidth = 2; b.beginPath(); b.ellipse(cx, cy, rx, ry, 0, 0, 7); b.stroke(); b.lineWidth = 1; b.globalAlpha = 0.45; b.beginPath(); b.ellipse(cx, cy, rx - 9, ry - 9, 0, 0, 7); b.stroke(); b.globalAlpha = 1; }
+    else { const gr = b.createRadialGradient(W / 2, HH / 2, HH * 0.35, W / 2, HH / 2, W * 0.66); gr.addColorStop(0, 'rgba(40,0,6,0)'); gr.addColorStop(1, 'rgba(40,0,6,0.88)'); b.fillStyle = gr; b.fillRect(0, 0, W, HH); // 머릿속: 테 없이 가장자리부터 붉게
+      b.strokeStyle = 'rgba(255,90,90,0.45)'; b.lineWidth = 1.5; b.beginPath(); rr(b, 7, 7, W - 14, HH - 14, 30); b.stroke(); }
+    b.restore();
+  }
+
   function change(t, now, X, cam) { // 캐릭터가 바뀌는 순간과 그 뒤
     const u = S.u, on = t >= S.eyeT, k = S.kit;
     if (on && !S.changed) { S.changed = true; sting(S.kind);
@@ -231,8 +498,8 @@
       if (S.kind === 'drop' && k) { k.free = true; X.scene.attach(k.glass); k.fill.visible = true; k.eyes.forEach(e => (e.visible = true)); const fw = _w.set(0, 0, 1).applyQuaternion(S.g.quaternion); k.v.copy(fw).multiplyScalar(0.55).add(_d.set(0, 0.75, 0)); k.w.set(3.2, 0.9, 1.6); k.last = now; }
     }
     if (S.kind === 'eyes') { const fl = on && (t - S.eyeT > 0.09 || (t - S.eyeT) % 0.06 < 0.035); u.mesh.material = fl && u.D._parts ? [S.mat0, eyeMat(u)] : S.mat0; // 켜질 때 한 번 깜박
-      if (u.D._eyeM) u.D._eyeM.emissive.setRGB(0.63 + 0.25 * beatK(t), 0.07, 0.03); }
-    else if (S.kind === 'drop' && k) { u.mesh.material = on && u.D._parts ? [S.mat0, HIDE] : S.mat0; if (u.D._eyeM) u.D._eyeM.emissive.setRGB(0.63 + 0.25 * beatK(t), 0.07, 0.03);
+      eyeGlow(t); }
+    else if (S.kind === 'drop' && k) { u.mesh.material = on && u.D._parts ? [S.mat0, HIDE] : S.mat0; eyeGlow(t);
       if (k.free) fall(k, now, X); }
     else if (S.kind === 'hud' && k) { k.mesh.visible = on; drawHud(k, on ? 1 : 0, t - S.eyeT, now); }
   }
@@ -259,9 +526,11 @@
       K.head = cl(wrapA(yawTo(X, pos.x, pos.z) - yaw), -1.1, 1.1); K.pitch = -0.05; }
     else if (t < arrive) { const path = S.path, n = path.length, st = Math.min(n, Math.floor((t - S.walk0) / S.stepT) + 1), prev = st > 1 ? path[st - 2] : P0; pos = path[st - 1]; // 끊어 걷기
       yaw = st < n ? Math.atan2(pos.x - prev.x, pos.z - prev.z) : yawTo(X, F.x, F.z); if (st < n) Object.assign(K, KEYS[(st - 1) % 4]); delete K.lean; K.head = st < n ? cl(wrapA(yawTo(X, pos.x, pos.z) - yaw), -1.1, 1.1) : 0; K.pitch = -0.05; }
-    else { pos = F; yaw = yawTo(X, F.x, F.z); const k = sm(seg(t, arrive, arrive + 0.4)), r = sm(seg(t, arrive + 0.15, D - 0.04)); lean = 0.34 * k + 0.1 * r; K.pitch = -0.42 * k - 0.08 * r; K.roll = 0.12 * k; K.lArm = 2.0 * r; K.lIn = -0.8 * r; } // 숙이고 안경으로 손
+    else if (S.bare) { pos = F; yaw = yawTo(X, F.x, F.z); [lean, roll] = barePose(t - arrive, K); } // 맨눈: 증거 쪽으로
+    else { pos = F; yaw = yawTo(X, F.x, F.z); const k = sm(seg(t, arrive, arrive + 0.4)), r = sm(seg(t, arrive + 0.15, D - 0.04)); lean = 0.34 * k + 0.1 * r; K.pitch = -0.42 * k - 0.08 * r; K.roll = 0.12 * k; K.lArm = 2.0 * r; K.lIn = -0.8 * r; if (S.reachT) K.lArm = K.lIn = 0; } // 숙이고 안경으로 손 (맨눈 손 뻗기는 아래 aimArm 으로 카메라 쪽, 조금 낮게)
     S.lastYaw = yaw; placeG(g, pos, yaw, lean, roll); poseP(u, K); freezeOthers();
-    g.updateMatrixWorld(true); change(t, now, X, cam); const f = faceW(_v);
+    if (S.reachT && t >= arrive) aimArm(u, S.reachT, sm(seg(t, arrive + 0.15, D - 0.04)), 'Left'); // 맨눈 손 뻗기(필통 폰·지우개·단추 카메라): 카메라 쪽으로, 안경보다 조금 낮게(가슴께) 손이 다가와 화면에 크게 보인다
+    g.updateMatrixWorld(true); change(t, now, X, cam); if (S.bare && t >= arrive) { bareAct(t - arrive, X, cam, now); return; } const f = faceW(_v);
     const hand = _w.setFromMatrixPosition(u.B[u.D.J.LeftHand].matrixWorld), hk = sm(seg(t, arrive + 0.3, D)); f.lerp(hand, 0.45 * hk);
     // 화면: 그쪽으로 고개를 돌리고(조금 당겨 보고), 바뀌는 순간 얼굴로 확 당겼다가 걸어오면 다시 풀고, 손이 다가오면 넓게
     const base = lerp(S.fov0, 44, sm(seg(t, 0, 0.8))) + 16 * sm(seg(t, arrive - 0.25, D)), dist = f.distanceTo(cam.position), tight = cl(2 * Math.atan(0.62 / dist) * 180 / Math.PI, 15, base);
@@ -272,9 +541,9 @@
 
   function cleanup() { if (!S) return;
     if (S.u) { S.u.mesh.material = S.mat0; const k = S.kit; if (k) { for (const o of [k.glass, k.fill, k.mesh, ...(k.eyes || [])]) if (o && o.parent) o.parent.remove(o); } }
-    if (S.E) S.E.quiet = S.quiet0; S = null; }
+    if (S.bk) bareRestore(S.bk); if (S.E) S.E.quiet = S.quiet0; S = null; }
   (window.EXAM_HOOKS = window.EXAM_HOOKS || []).push((E0, now, X, cam) => {
-    EXc = X; if (!S) return;
+    EXc = X; if (!S) return; S.cam = cam;
     if (S.E !== E0 || E0.result || !E0.caught || (S.X && S.X.scene !== X.scene)) { cleanup(); return; }
     if (!S.init) { const m = X.staff[S.i]; if (!vis(m)) { cleanup(); E0.endT = Math.max(E0.endT, 0); sfx.caught(); return; } S.t = Math.max(0, E0.endT + DMAX); initSeq(X, cam); }
     const t = Math.max(0, E0.endT + S.dur); S.t = t;
@@ -287,14 +556,17 @@
   function glitch(b, W, H, k, now) { if (k <= 0) return; const n = Math.floor(3 + 10 * k); for (let i = 0; i < n; i++) { const h = Math.abs(Math.sin(i * 12.9898 + Math.floor(now * 20) * 78.233) * 43758.5453) % 1, y = h * H, hh = 1 + ((h * 97) % 1) * 4 * k;
       b.globalAlpha = 0.25 * k; b.fillStyle = i % 3 ? '#ff4a5a' : '#7fe0ff'; b.fillRect(((h * 31) % 1) * 30 - 15, y, W, hh); } b.globalAlpha = 1; }
   function hud(t, b, W, H, now) { const D = S.dur, p = beatK(t);
-    vignette(b, W, H, '60,0,8', 0.12 + 0.2 * sm(seg(t, D - 1.7, D - 0.2)) + 0.14 * p, 0.32); glitch(b, W, H, sm(seg(t, D - 0.8, D - 0.05)), now); }
+    bareHud(t, b, W, H, now); vignette(b, W, H, '60,0,8', 0.12 + 0.2 * sm(seg(t, D - 1.7, D - 0.2)) + 0.14 * p, 0.32); glitch(b, W, H, sm(seg(t, D - 0.8, D - 0.05)), now); }
   function wrapOv() {
     const ov0 = window.drawExamOverlays; if (typeof ov0 !== 'function') return;
     window.drawExamOverlays = function (k, L, E0, now) {
-      if (!S || S.E !== E0 || !E0.caught || S.t >= S.dur || !S.init) return ov0.apply(this, arguments);
-      const c0 = E0.caught; E0.caught = false; try { ov0.apply(this, arguments); } finally { E0.caught = c0; } // 연출 동안은 빨간 적발 화면을 아직 그리지 않는다
+      if (!S || S.E !== E0 || !E0.caught || S.t >= S.dur || !S.init) { const sw = E0 && E0.caught ? bareLine(E0) : null; if (!sw) return ov0.apply(this, arguments); // 맨눈: 안경을 말하던 대사를 그 장비로
+        const old = CAUGHT_LINE[sw[0]]; CAUGHT_LINE[sw[0]] = sw[1]; try { return ov0.apply(this, arguments); } finally { CAUGHT_LINE[sw[0]] = old; } }
+      const c0 = E0.caught; E0.caught = false; try { if (!brainOff(S.t, now)) ov0.apply(this, arguments); } finally { E0.caught = c0; } // 연출 동안은 빨간 적발 화면을 아직 그리지 않는다
       const b = k.b; b.save(); hud(S.t, b, L.W, L.H, now); b.restore();
     };
   }
   wrapOv();
+  if (typeof window.drawLensScreen === 'function') { const ls0 = window.drawLensScreen; window.drawLensScreen = function (k, L, now, o) { // 맨눈 단계의 적발 화면
+    const kind = o && o.big === '적발' && typeof E !== 'undefined' && E && E.caught ? bareOf(E) : null; if (!kind || kind === 'goggle') return ls0.apply(this, arguments); return bareScreen(k, L, now, o, kind); }; }
 })();

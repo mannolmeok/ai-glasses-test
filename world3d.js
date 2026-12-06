@@ -17,6 +17,12 @@ const WORLD = (() => {
   // 시안 ?roomlook=a (12-03 8차, 승민이 고른 분위기 A '밝은 회벽'을 크레딧 없이 코드로): 보통 교실의 벽·천장을 무늬 없는 흰 칠로, 벽 아랫단 대신 낮은 나무 걸레받이.
   //   ?roomlook=a2: 거기에 창틀도 나무색으로 (분위기 그림 A처럼). 우주·저승·평행우주·서버실·밤 법정 같은 특별한 방은 그대로
   const ROOMLOOK = Q3.get('roomlook') || '', ROOMA = /^a2?$/.test(ROOMLOOK), ROOMA2 = ROOMLOOK === 'a2';
+  // 시안 ?ivroom=wide (12-05, 승민이 B 고름): 마주 앉는 방(면접·스피킹)을 목각 몸집에 맞춰 다시 짓는다 — 넓은 방, 면접관 수만큼 긴 탁자(낮게, 손을 올려 둔다)와 큰 의자,
+  //   나는 따로 작은 책상, 카메라는 뒤로. 홀로그램·로봇 면접관 방은 그대로. 월가 보스전 2·3페이즈 연출 자리도 이 방에 맞춰 옮긴다(boss-ibank.js layFor)
+  const IVROOM = Q3.get('ivroom') === 'wide' ? 'wide' : '';
+  // 넓은 면접방 치수: 방 x1·z0·z1·hy · 면접관 탁자 윗면 ty·폭 tw(면접관 1·2·3명 tw1·tw2·tw)·면접관 쪽 끝 tz0·깊이 pd · 면접관 엉덩이 z sz·의자 등받이 cz
+  //   의자 간격 sx·등받이 높이 ch·폭 cw·밑 cb · 내 눈 ey·ez(1·2·3명 ez1·ez2·ez) · 내 책상 깊이 md·폭 mw(눈 0.7m 앞에서 시작) · 고개 pit·화각 fov · 면접관 엉덩이 높이 seat
+  const IVW = { x1: 3.7, z0: -3.5, z1: 3.0, hy: 3.6, ty: 0.64, tw: 4.3, tw2: 3.4, tw1: 2.5, tz0: -1.22, pd: 0.9, sz: -1.3, cz: -1.64, sx: 1.45, ch: 1.27, cw: 0.74, cb: 0.45, ey: 1.2, ez: 1.8, ez2: 1.65, ez1: 1.5, md: 0.55, mw: 1.0, pit: -0.1, fov: 62, seat: 0.55 };
   const WIDE = Q3.get('room') === 'wide'; // 시안 ?room=wide: 목각 감독관 몸집에 맞춘 넓은 시험장 (통로·줄 간격·천장·창문·책상·의자 다시)
   // ?res=540|720: 3D를 그리는 해상도만 올린다 (화면 좌표·HUD·카메라 비율은 그대로 640x360 기준). 잡티·디더링·정점 떨림 격자도 같은 배율로 촘촘해진다
   const RES = LOOK_PIXEL ? 1 : Math.max(1, Math.min(3, (Number(new URLSearchParams(location.search).get('res')) || 360) / 360)), DW = Math.round(RW * RES), DH = Math.round(RH * RES);
@@ -488,7 +494,7 @@ const WORLD = (() => {
       for (let i = 0; i < m.dseed.length; i++) { const d = m.dseed[i], h = (d[1] + t * d[3]) % 1, r = (0.07 + 0.22 * h) * d[2], a = d[0] + t * 0.2; P[i * 3] = Math.cos(a) * r; P[i * 3 + 1] = -0.11 + h * 0.24; P[i * 3 + 2] = Math.sin(a) * r * 0.7; }
       m.dust.geometry.attributes.position.needsUpdate = true; }
   }
-  function makeStaff(type) { const m = type === 'holo' && !IV2_ROBOT ? makeHolo() : type === 'robot' || type === 'holo' ? makeRobot() : type === 'omega' ? makeOmega() : type === 'webcam' ? null : makeHuman(STAFF_LOOK[type] || STAFF_LOOK.dean); if (m) m.type = type; return m; }
+  function makeStaff(type, role) { const m = type === 'holo' && !IV2_ROBOT ? makeHolo() : type === 'robot' || type === 'holo' ? makeRobot() : type === 'omega' ? makeOmega() : type === 'webcam' ? null : makeHuman(STAFF_LOOK[type] || STAFF_LOOK.dean); if (m) { m.type = type; m.role = role; } return m; } // role: 이름 (목각 모델을 사람마다 고를 때: 월가 상무·인사 담당)
   function poseModel(m, o) { // o: {x, y, z, yaw, moving, walk, phase, now, headYaw, headPitch, coneLen, predict, away, hidden, seated}
     if (m.holo) { m.last = o.now; return poseHolo(m, o); }
     const dt = clamp(o.now - m.last, 0, 0.1); m.last = o.now;
@@ -759,6 +765,8 @@ const WORLD = (() => {
     else { const b = aisle(g.to.side, g.to.u), k = ease(clamp(g.k, 0, 1)); p = { x: lerp(over.x, b.x, k), z: lerp(over.z, b.z, k) }; yaw = Math.atan2(b.x - over.x, b.z - over.z); lean = 0.15 * (1 - k); }
     poseModel(m, { x: p.x, y: 0.03 + Math.sin(now * 1.7) * 0.02, z: p.z, yaw, moving: false, walk: 0, phase: 'stand', now, headPitch: hp, hidden: false }); // 발이 닿지 않고 조금 떠서 미끄러진다
     m.body.rotation.x = lean; m.arms[0].rotation.set(0.25, 0, 0.06); m.arms[1].rotation.set(0.25, 0, -0.06); // 팔은 등 뒤로 늘어뜨린다 (시험지를 보는 동안 화면에 손이 들어오지 않게)
+    if (window.PROCTOR_GEN) { m.type = 'ghost'; // 시안(12-04): 목각 망자. 상자처럼 조금 떠서, 허리를 숙이고, 팔은 뒤로. 몸은 조금 비친다
+      if (PROCTOR_GEN.pose(m, { p: { x: p.x, y: 0.03 + Math.sin(now * 1.7) * 0.02, z: p.z, moving: false }, now, scene: U.sc, snap: REAL ? null : SNAP, extra: { bend: lean * 2, la: 0.25, ra: 0.25 } }) && m.carve && !m.carve.userData.ghostly) { m.carve.userData.ghostly = 1; m.carve.traverse(o => { if (o.isMesh) { o.material.transparent = true; o.material.opacity = 0.86; } }); } }
     if (EX.views && !EX.views.ghostlook) EX.views.ghostlook = { yaw: 0, pitch: 0.22, fov: 56 }; // 올려다본 순간: 내려다보는 망자의 얼굴
     const P = EX.paper ? EX.paper.position : { x: EX.my.x, z: EX.my.z - 0.02 }, pw = 0.31, ph = 0.43;
     U.drops.forEach((d, i) => { const dd = g.drops[i]; d.visible = !!dd; if (dd) { const k = clamp(dd.t / 0.32, 0, 1); d.position.set(P.x + (dd.u - 0.5) * pw, 1.3 - 0.55 * k * k, P.z + (dd.v - 0.5) * ph); } }); // 떨어지는 물방울
@@ -915,7 +923,8 @@ const WORLD = (() => {
     const GENR = GEN_ROOM && !R.candles && R.sky !== 'space' && !vd; // 사람이 치는 보통 시험장만 생성 모델로
     const put = (name, x, y, z, sx, sy, sz, ry) => { const m = modelInst(name); if (m) { m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry || 0; sc.add(m); } return m; };
     const desks = [], PXS = PXD && !R.candles && R.sky !== 'space'; // 사람 수험생만 그림으로 바꾼다
-    const SCB = WD && window.STU_CARVE && !R.candles && R.sky !== 'space' && !vd && !GENR && !PXS ? window.STU_CARVE.begin() : null; // 시안 ?stu3d=1: 목각 수험생·책상·의자 (stu-carve.js)
+    const SCSET = R.sky === 'space' ? 'alien' : R.candles ? 'dead' : null; // 12-06: 우주 방은 목각 외계 수험생, 저승은 목각 망자 (stu-carve.js SETS, 없으면 예전처럼 상자 수험생)
+    const SCB = WD && window.STU_CARVE && (!SCSET || window.STU_CARVE.sets) && !vd && !GENR && !PXS ? window.STU_CARVE.begin(SCSET) : null; // 시안 ?stu3d=1: 목각 수험생·책상·의자 (stu-carve.js)
     const FRONTZ = Math.max(...ROWS.filter(r => r < MY.z - 0.01), -99), MOLET = tier.mech.includes('mole'), BART = tier.id === 'bar';
     ROWS.forEach(z => COLS.forEach(x => {
       const mine = x === MY.x && z === MY.z;
@@ -948,7 +957,7 @@ const WORLD = (() => {
       if (PXS) plane(sc, 0.62, 0.44, PXDESK || (PXDESK = new THREE.MeshLambertMaterial({ map: pxTex(PXD.tex.desk, 1, 1) })), x, 0.7412 + fy, dz, -Math.PI / 2);
       if (mine) return;
       desks.push({ x, z });
-      if (S3) B.box(0.24, 0.004, 0.32, 0xf4f1e6, x - 0.04, S3.top + 0.008, S3.deskZ + 0.02, 0, 0.1); else
+      if (S3) B.box(0.24, 0.004, 0.32, R.candles ? 0xe8d8b0 : 0xf4f1e6, x - 0.04, S3.top + 0.008, S3.deskZ + 0.02, 0, 0.1); else
       B.box(0.24, 0.004, 0.32, R.candles ? 0xe8d8b0 : 0xf4f1e6, x - 0.04, 0.743 + fy, dz + 0.02, 0, 0.1);
       const cl = CLOTH[Math.floor(rnd() * CLOTH.length)], hr = HAIRS[Math.floor(rnd() * HAIRS.length)], lean = 0.18 + rnd() * 0.12, sk = SKINS[Math.floor(rnd() * SKINS.length)];
       const front = x === MY.x && z === Math.max(...ROWS.filter(r => r < MY.z - 0.01), -99), mole = m => { if (!front || !m || !(tier.mech.includes('mole') || tier.id === 'bar')) return; const eyes = pivot(sc, x, 1.02, z + 0.56); bx(eyes, 0.035, 0.025, 0.01, 0, -0.045, 0, 0, glowMat(0xff3048)); bx(eyes, 0.035, 0.025, 0.01, 0, 0.045, 0, 0, glowMat(0xff3048)); eyes.visible = false; MOLE = { obj: m, eyes, y0: m.position.y, ry0: m.rotation.y, sx: m.scale.x, sprite: !!m.isSprite || !!(m.material && m.material.map && !m.children.length), sc }; };
@@ -992,7 +1001,7 @@ const WORLD = (() => {
     }
     if (tier.id === 'afterlife') uwBuild(sc, MY); // [저승] 떠도는 망자·물방울·물자국
     const dev = secDevices(sc, tier, X1, HY, Z0, X0, MY);
-    const staff = tier.staff.map(d => { const m = makeStaff(d.type); if (m) sc.add(m.root); return m; });
+    const staff = tier.staff.map(d => { const m = makeStaff(d.type, d.name); if (m) sc.add(m.root); return m; });
     // 손 드는 수험생 (다른 수험생 이벤트)
     const raise = pivot(sc, 0, 0, 0); bx(raise, 0.08, 0.36, 0.08, 0x3f4f78, 0, 0.18, 0); bx(raise, 0.07, 0.09, 0.07, 0xe2b48e, 0, 0.4, 0); raise.visible = false;
     // 염라대왕 책상
@@ -1006,52 +1015,62 @@ const WORLD = (() => {
   function buildTable(ti, tier, R) { // 마주 앉는 방: 면접관·심사위원이 테이블 건너편에
     const S = SKY[R.sky], sc = new THREE.Scene(), B = batch();
     sc.background = new THREE.Color(S.fog); sc.fog = new THREE.Fog(S.fog, 4, 12);
-    lights(sc, S, R.sky, REAL ? { X0: -2.6, X1: 2.6, Z0: -2.4, Z1: 2.2, HY: 2.8 } : null);
+    const IW = IVROOM === 'wide' && !R.holo && !tier.staff.some(s => s.type === 'holo' || s.type === 'robot'), KR = IW ? 1.35 : 1, K = IVW; // wide: 방 폭·깊이·천장, 책장·창 크기 (홀로그램·로봇 면접관 방은 그대로)
+    const NFX = tier.staff.filter(d => d.fixed).length, NN = Math.max(1, Math.min(3, NFX)), EZ = IW ? [0, K.ez1, K.ez2, K.ez][NN] : 0; // 넓은 방: 면접관 수에 따라 탁자 폭·내 자리
+    lights(sc, S, R.sky, REAL ? (IW ? { X0: -K.x1, X1: K.x1, Z0: K.z0, Z1: K.z1, HY: K.hy } : { X0: -2.6, X1: 2.6, Z0: -2.4, Z1: 2.2, HY: 2.8 }) : null);
     const warm = new THREE.PointLight(R.holo ? 0x6fe8d8 : 0xffd8a0, R.holo ? 1.6 : 2.4, 6, 1.5); warm.position.set(0, R.holo ? 1.5 : 2.4, R.holo ? -0.55 : -0.4); sc.add(warm); // 홀로그램 면접실: 빛은 면접관(홀로그램)에서 나온다
-    const X1 = 2.6, X0 = -2.6, Z0 = -2.4, Z1 = 2.2, HY = 2.8;
-    const ft = floorTex(R.floor); ft.repeat.set(4, 4);
+    const X1 = IW ? K.x1 : 2.6, X0 = -X1, Z0 = IW ? K.z0 : -2.4, Z1 = IW ? K.z1 : 2.2, HY = IW ? K.hy : 2.8;
+    const TY = IW ? K.ty : 0.77, TW = IW ? [0, K.tw1, K.tw2, K.tw][NN] : 2.6, TZ0 = IW ? K.tz0 : -0.725, TZ1 = IW ? EZ - 0.7 : 0.225, SZ = IW ? K.sz : -0.95, CZ = IW ? K.cz : -1.12; // 탁자 윗면 높이·폭·앞뒤 끝, 면접관 자리, 의자 등받이
+    const ft = floorTex(R.floor); ft.repeat.set(4 * (X1 - X0) / 5.2, 4 * (Z1 - Z0) / 4.6);
     plane(sc, X1 - X0, Z1 - Z0, psx(new THREE.MeshLambertMaterial({ map: ft })), 0, 0, (Z0 + Z1) / 2, -Math.PI / 2);
     B.box(X1 - X0, HY, 0.1, R.wall, 0, HY / 2, Z0); B.box(0.1, HY, Z1 - Z0, R.wall, X0, HY / 2, (Z0 + Z1) / 2); B.box(0.1, HY, Z1 - Z0, R.wall, X1, HY / 2, (Z0 + Z1) / 2);
     B.box(X1 - X0, 0.05, Z1 - Z0, 0x2a2018, 0, HY, (Z0 + Z1) / 2);
     B.box(X1 - X0, 0.9, 0.06, R.wain, 0, 0.45, Z0 + 0.05);
     if (R.holo) { // 어두운 벽에 가는 빛 줄, 양옆에는 서버 장, 뒷벽에 회사 이름 판
-      for (const x of [-1.55, 1.55]) bx(sc, 0.03, 1.7, 0.02, 0, x, 1.45, Z0 + 0.07, glowMat(0x2fb8a8));
+      for (const x of [-1.55, 1.55]) bx(sc, 0.03, 1.7, 0.02, 0, x * KR, 1.45, Z0 + 0.07, glowMat(0x2fb8a8));
       bx(sc, X1 - X0 - 0.2, 0.02, 0.02, 0, 0, 0.92, Z0 + 0.09, glowMat(0x1f6a72));
       for (const x of [-2.0, 2.0]) { B.box(0.7, 2.0, 0.5, 0x0d1218, x, 1.0, Z0 + 0.3); for (let k = 0; k < 7; k++) bx(sc, 0.5, 0.012, 0.01, 0, x, 0.35 + k * 0.24, Z0 + 0.56, glowMat(k % 3 ? 0x1f4a52 : 0x3a8a7a)); }
       const sign = canvasTex(256, 64, true); { const g = sign.g; g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(0,0,0,0)'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#7ff0e0'; g.font = `700 22px ${FONT}`; g.textAlign = 'center'; g.fillText('AI INTERVIEW', 128, 30); g.fillStyle = '#3a8a84'; g.font = `500 14px ${FONT}`; g.fillText('FINAL ROUND', 128, 52); sign.t.needsUpdate = true; }
       plane(sc, 0.9, 0.225, new THREE.MeshBasicMaterial({ map: sign.t, transparent: true, fog: false }), 0.95, 2.05, Z0 + 0.07); // 면접관 머리 뒤에 겹치지 않게 오른쪽 위
-    } else if (R.shelves) for (const x of [-1.9, 1.9]) { B.box(1.1, 2.2, 0.36, 0x4a3020, x, 1.1, Z0 + 0.25); for (let k = 0; k < 5; k++) for (let j = 0; j < 9; j++) B.box(0.09, 0.3, 0.24, [0x7a2a2a, 0x2a4a6a, 0x6a5a2a, 0x2a5a3a][(j + k) % 4], x - 0.45 + j * 0.11, 0.3 + k * 0.42, Z0 + 0.32); }
-    else for (const x of [-1.9, 1.9]) { B.box(1.0, 1.6, 0.4, 0x2a1418, x, 0.8, Z0 + 0.3); for (let k = 0; k < 4; k++) for (let j = 0; j < 6; j++) B.box(0.08, 0.3, 0.08, j % 2 ? 0x5a1a2a : 0x2a3a1a, x - 0.35 + j * 0.14, 0.25 + k * 0.38, Z0 + 0.35); }
-    if (!R.holo) { const win = new THREE.MeshBasicMaterial({ map: skyTex(R.sky), fog: false }); plane(sc, 1.0, 1.1, win, 0, 1.8, Z0 + 0.06); }
+    } else if (R.shelves) for (const x0 of [-1.9, 1.9]) { const x = x0 * (IW ? 1.42 : 1), k2 = KR; B.box(1.1 * k2, 2.2 * k2, 0.36 * k2, 0x4a3020, x, 1.1 * k2, Z0 + 0.25 * k2); for (let k = 0; k < 5; k++) for (let j = 0; j < 9; j++) B.box(0.09 * k2, 0.3 * k2, 0.24 * k2, [0x7a2a2a, 0x2a4a6a, 0x6a5a2a, 0x2a5a3a][(j + k) % 4], x + (-0.45 + j * 0.11) * k2, (0.3 + k * 0.42) * k2, Z0 + 0.32 * k2); }
+    else for (const x0 of [-1.9, 1.9]) { const x = x0 * (IW ? 1.42 : 1), k2 = KR; B.box(1.0 * k2, 1.6 * k2, 0.4 * k2, 0x2a1418, x, 0.8 * k2, Z0 + 0.3 * k2); for (let k = 0; k < 4; k++) for (let j = 0; j < 6; j++) B.box(0.08 * k2, 0.3 * k2, 0.08 * k2, j % 2 ? 0x5a1a2a : 0x2a3a1a, x + (-0.35 + j * 0.14) * k2, (0.25 + k * 0.38) * k2, Z0 + 0.35 * k2); }
+    if (!R.holo) { const win = new THREE.MeshBasicMaterial({ map: skyTex(R.sky), fog: false }); plane(sc, 1.0 * KR, 1.1 * KR, win, 0, 1.8 * KR, Z0 + 0.06); }
     // 테이블
-    B.box(2.6, 0.06, 0.95, R.holo ? 0x10161d : R.cloth ? 0xf2f0ea : 0x5a3a24, 0, 0.74, -0.25); B.box(2.5, 0.7, 0.06, R.holo ? 0x0c1117 : R.cloth ? 0xe8e6e0 : 0x4a3020, 0, 0.36, -0.68);
+    const TZ1a = IW ? TZ0 + K.pd : TZ1; // 넓은 방: 면접관 탁자 내 쪽 끝 (내 책상은 따로, TZ1 에서 시작)
+    B.box(TW, 0.06, TZ1a - TZ0, R.holo ? 0x10161d : R.cloth ? 0xf2f0ea : 0x5a3a24, 0, TY - 0.03, (TZ0 + TZ1a) / 2); B.box(TW - 0.1, TY - 0.07, 0.06, R.holo ? 0x0c1117 : R.cloth ? 0xe8e6e0 : 0x4a3020, 0, IW ? (TY - 0.07) / 2 : 0.36, TZ0 + 0.045);
+    if (IW) B.box(TW - 0.1, TY - 0.07, 0.06, R.holo ? 0x0c1117 : 0x4a3020, 0, (TY - 0.07) / 2, TZ1a - 0.05); // 긴 탁자: 내 쪽 가림판
+    if (IW) { B.box(K.mw, 0.05, K.md, 0x5a3a24, 0, TY - 0.025, TZ1 - K.md / 2); for (const sx of [-1, 1]) for (const sz of [0, 1]) B.box(0.05, TY - 0.05, 0.05, 0x3a2416, sx * (K.mw / 2 - 0.05), (TY - 0.05) / 2, TZ1 - 0.05 - sz * (K.md - 0.1)); } // 내 책상
     if (R.holo) { bx(sc, 2.6, 0.012, 0.012, 0, 0, 0.772, 0.225, glowMat(0x2fb8a8)); // 테이블 앞 가장자리 빛 줄과 투사기
       B.box(0.26, 0.035, 0.26, 0x1a222c, 0, 0.785, -0.6); const pr = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 4, 24), glowMat(0x6ff0e0)); pr.rotation.x = Math.PI / 2; pr.position.set(0, 0.805, -0.6); sc.add(pr);
       }
-    if (R.cloth) B.box(2.62, 0.3, 0.02, 0xf2f0ea, 0, 0.6, 0.23);
-    const chairs = R.holo ? [] : [-0.9, 0, 0.9].map(x => bx(sc, 0.42, 0.9, 0.08, 0x2a1a12, x, 0.9, -1.12)); // 면접관 의자 등받이 (해외 보스전 3페이즈에서 낮춘다). 홀로그램 면접관은 의자가 없다
+    if (R.cloth) B.box(TW + 0.02, 0.3, 0.02, 0xf2f0ea, 0, TY - 0.17, TZ1a + 0.005);
+    const SX = IW ? K.sx : 0.9, CH = IW ? K.ch : 0.9, CW = IW ? K.cw : 0.42, CB = IW ? K.cb : 0.45; // 의자 간격·등받이 높이·폭·밑(앉는 판) 높이
+    const SEATW = IW ? { 1: [0], 2: [-SX * 0.54, SX * 0.54], 3: [-SX, 0, SX] } : null; // 넓은 방: 앉는 자리 (둘이면 가운데 둘)
+    const FITCH = !R.holo && window.PROCTOR_GEN && PROCTOR_GEN.fitChairs && tier.staff.filter(d => d.fixed).every(d => PROCTOR_GEN.canCarve(d.type)); // 12-05 승민 '자리마다 다른 의자': 면접관이 모두 목각이면 등판 대신 몸에 맞춘 의자 (proctor-carve.js)
+    const chairs = R.holo || FITCH ? [] : (IW ? SEATW[NN] : [-SX, 0, SX]).map(x => { const c = bx(sc, CW, CH, 0.08, 0x2a1a12, x, CB + CH / 2, CZ); c.userData.h = CH; c.userData.y0 = CB; return c; }); // 면접관 의자 등받이 (해외 보스전 3페이즈에서 낮춘다). 홀로그램 면접관은 의자가 없다
     if (R.holo) { B.box(0.3, 0.02, 0.22, 0xd8dee6, -0.75, 0.78, -0.1, 0, 0.2); } // 내 이력서 한 장
-    else if (!R.glasses) { B.box(0.3, 0.02, 0.22, 0xf4f1e6, -0.55, 0.78, -0.4, 0, 0.2); B.box(0.08, 0.07, 0.08, 0xf4f4f0, 0.6, 0.8, -0.3); }
-    else { B.box(0.2, 0.18, 0.2, 0x8a8f99, 1.05, 0.86, -0.4); B.box(0.24, 0.02, 0.16, 0xd8b884, -1.05, 0.78, -0.4); }
+    else if (!R.glasses) { const ty = TY + 0.01, tz = IW ? TZ1 - 0.3 : -0.4; B.box(0.3, 0.02, 0.22, 0xf4f1e6, IW ? -0.22 : -0.55, ty, tz, 0, 0.2); B.box(0.08, 0.07, 0.08, 0xf4f4f0, IW ? 0.32 : 0.6, ty + 0.02, tz + 0.1); }
+    else { B.box(0.2, 0.18, 0.2, 0x8a8f99, 1.05, TY + 0.09, IW ? TZ1a - 0.4 : -0.4); B.box(0.24, 0.02, 0.16, 0xd8b884, -1.05, TY + 0.01, IW ? TZ1a - 0.4 : -0.4); }
     sc.add(B.mesh());
     // 심사위원·면접관 자리
-    const staff = tier.staff.map(d => { const m = makeStaff(d.type); if (m) sc.add(m.root); return m; });
+    const staff = tier.staff.map(d => { const m = makeStaff(d.type, d.name); if (m) sc.add(m.root); return m; });
     // 와인잔 6개
     let glasses = null;
     if (R.glasses) {
       glasses = [];
       for (let i = 0; i < 6; i++) {
-        const g = pivot(sc, -0.75 + i * 0.3, 0.77, 0.02);
+        const g = pivot(sc, -0.75 + i * 0.3, TY, IW ? TZ1a - 0.2 : 0.02);
         bx(g, 0.08, 0.01, 0.08, 0xe8eef4, 0, 0, 0); bx(g, 0.012, 0.09, 0.012, 0xe8eef4, 0, 0.05, 0);
         bx(g, 0.07, 0.08, 0.07, 0xdfe8f2, 0, 0.13, 0, new THREE.MeshBasicMaterial({ color: 0xdfe8f2, transparent: true, opacity: 0.35, fog: false }));
         const wine = new THREE.Mesh(UNIT, glowMat(0x6a0a1a)); wine.scale.set(0.06, 0.04, 0.06); wine.position.set(0, 0.11, 0); g.add(wine);
         glasses.push({ g, wine });
       }
     }
-    const cam = new THREE.PerspectiveCamera(62, RW / RH, 0.03, 40); cam.rotation.order = 'YXZ';
-    const eye = new THREE.Vector3(0, 1.17, 0.9); cam.position.copy(eye);
+    const cam = new THREE.PerspectiveCamera(IW ? K.fov : 62, RW / RH, 0.03, 40); cam.rotation.order = 'YXZ';
+    const eye = new THREE.Vector3(0, IW ? K.ey : 1.17, IW ? EZ : 0.9); cam.position.copy(eye);
+    const VW = IW ? { paper: { yaw: 0, pitch: K.pit, fov: K.fov }, left: { yaw: 0, pitch: K.pit, fov: K.fov }, right: { yaw: 0, pitch: K.pit, fov: K.fov } } : null; // 넓은 방 시야
     Object.assign(EX, { scene: sc, tier: ti, paper: null, paperTex: null, paperSig: '', staff, cctv: null, pulse: null, drone: null, cam, eye, watch: null, pen: null, clock: null, clockSec: -1,
-      AL: -0.9, AR: 0.9, zFront: -1, zBack: 1, my: { x: 0, z: 0.6 }, desks: [], raise: null, candle: null, lamps: [], views: R.holo ? VIEWS_HOLO : VIEWS_TABLE, layout: 'table', floaty: false, glasses, frontZ: -1, chairs });
+      AL: -0.9, AR: 0.9, zFront: -1, zBack: 1, my: { x: 0, z: eye.z - 0.3 }, desks: [], raise: null, candle: null, lamps: [], views: R.holo ? VIEWS_HOLO : VW || VIEWS_TABLE, layout: 'table', floaty: false, glasses, frontZ: -1, chairs, fitChairs: FITCH, ty: TY, tz: SZ, seats: SEATW, tseat: IW ? K.seat : null, room: IW ? { X0, X1, Z0, Z1, HY, TZ0, TZ1, CZ, wide: true } : null });
   }
   function buildHomeExam(ti) { // 토플 홈에디션: 고시원 방 노트북 화면이 시험지
     buildHub();
@@ -1118,13 +1137,13 @@ const WORLD = (() => {
   function staffPlace0(s, i, E) { // 게임 규칙의 위치(왼쪽·오른쪽 통로, 앞뒤 u, 자리)를 방 좌표로
     const T = E.T;
     if (s.fixed) {
-      const toMe = x => Math.atan2(EX.eye.x - x, EX.eye.z - (EX.layout === 'table' ? -0.95 : EX.frontZ - 1.55));
+      const toMe = x => Math.atan2(EX.eye.x - x, EX.eye.z - (EX.layout === 'table' ? (EX.tz || -0.95) : EX.frontZ - 1.55));
       const pitch = s.phase === 'stand' ? 0.55 : s.phase === 'tell' ? 0.22 : 0;
-      if (EX.layout === 'table') { const fx = T.staff.map((d, j) => j).filter(j => T.staff[j].fixed), n = fx.length, k = fx.indexOf(i), x = (SEATS[n] || SEATS[3])[Math.max(0, k)];
+      if (EX.layout === 'table') { const fx = T.staff.map((d, j) => j).filter(j => T.staff[j].fixed), n = fx.length, k = fx.indexOf(i), ST = EX.seats || SEATS, x = (ST[n] || ST[3])[Math.max(0, k)];
         if (s.type === 'holo' && !IV2_ROBOT) { const hm = !!holoModel(); return { x: 0, z: -0.6, y: hm ? 0.93 : 0.86, scale: hm ? 1.15 : 1.25, yaw: 0, moving: false, headPitch: 0, seated: false }; } // 투사기(테이블 위) 바로 위에 떠 있는 상반신
-        const bigAI = s.type === 'robot' || s.type === 'holo'; return { x, z: bigAI ? -0.7 : -0.95, y: bigAI ? -1.15 : 0, scale: bigAI ? 2.2 : 1, yaw: toMe(x) * (s.phase === 'stand' ? 0.3 : 1), moving: false, headPitch: pitch, seated: !bigAI }; }
+        const bigAI = s.type === 'robot' || s.type === 'holo'; return { x, z: bigAI ? -0.7 : (EX.tz || -0.95), y: bigAI ? -1.15 : 0, scale: bigAI ? 2.2 : 1, seatY: EX.tseat || undefined, yaw: toMe(x) * (s.phase === 'stand' ? 0.3 : 1), moving: false, headPitch: pitch, seated: !bigAI, chair: !bigAI && EX.fitChairs ? 1 : 0 }; }
       if (s.type === 'omega') return { x: 0, y: 2.3, z: -5.5, yaw: s.asleep ? 0 : s.phase === 'stand' ? (s.away ? 0.7 : -0.7) : 0, headPitch: s.phase === 'stand' ? -0.2 : 0.18, moving: false };
-      return { x: -1.8, z: EX.frontZ - 1.55, yaw: toMe(-1.8), moving: false, headPitch: pitch, seated: true };
+      return { x: -1.8, z: EX.frontZ - 1.55, yaw: toMe(-1.8), moving: false, headPitch: pitch, seated: true, chair: s.type === 'yeomra' ? 1 : 0 }; // 염라대왕(제우스): 붉은 책상 뒤 옥좌 (목각일 때)
     }
     let x = s.side === 'L' ? EX.AL : EX.AR, z = zOf(s.u), yaw, moving = s.phase === 'walk', headPitch = 0;
     if (s.phase === 'cross' && WIDE) { // 넓은 방 시안(12-02 4차): 책상 줄을 다 지난 끝(맨 뒤·맨 앞 줄 너머)에서 건너고, 새 통로로 조금 들어와 선다 — 수험생·책상을 뚫지 않게
@@ -1550,6 +1569,7 @@ const WORLD = (() => {
     sc.updateMatrixWorld(true);
     HUB.pickables.push(mail, tv, choco);
     HUB.poses = { tv: (() => { const p = poseAt(tvFace, 0.36, 0); p.pos.y -= 0.075; p.look.y -= 0.022; return p; })(), mail: { pos: new THREE.Vector3(-0.56, 1.1, 0.26), look: new THREE.Vector3(-0.62, 0.76, -0.02) }, laptop: poseAt(shopFace, 0.24, 0.0), board: (() => { const p = poseAt(corkFace, 0.5, 0.0); return { pos: new THREE.Vector3(p.look.x + 0.07, p.look.y + 0.015, p.look.z + 0.52), look: p.look }; })(), phone: { pos: new THREE.Vector3(0.0, 1.12, 0.22), look: new THREE.Vector3(0.05, 0.77, -0.2) } };
+    if (window.HUB_CARVE) window.HUB_CARVE.build(HUB, sc, { X0, X1, Z0, Z1, HY, ROOM_POSE, poseAt }); // 시안 ?hubcarve=1: 고시원 방 물건을 목각 모델로 (hub-carve.js)
   }
   function drawCork(G) { // 방에서 보이는 일정표: 이번 막에서 합격한 시험과 다음 시험만
     const g = HUB.cork.g, nt = nextTierIndex(G), act = CONFIG.tiers[nt].act;
@@ -1613,6 +1633,7 @@ const WORLD = (() => {
     HUB.parcel.visible = !!pc;
     if (pc) { const k = pc.phase === 'open' ? clamp(pc.t / 0.5, 0, 1) : 0, drop = pc.phase === 'arrive' ? clamp(1 - pc.t / 0.35, 0, 1) : 0; HUB.lidA.rotation.x = -k * 2.0; HUB.lidB.rotation.x = k * 2.0; HUB.parcel.position.y = 0.94 + drop * 0.4; }
     for (const key in HUB.hot) for (const m of HUB.hot[key]) if (m.emissive) m.emissive.setHex(key === hover ? 0x3a3424 : 0x000000);
+    if (HUB.carve) window.HUB_CARVE.update(HUB, G, now, hover, hv);
   }
   const ROOM_POSE = { pos: new THREE.Vector3(-0.3, 1.2, 0.66), yaw: -0.12, pitch: -0.1, fov: 60 }; // 선반 위 TV와 빨간 등까지 한 화면에
   const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _look = new THREE.Object3D();
@@ -1920,7 +1941,13 @@ const WORLD = (() => {
     PB.led.color.setHex(P.phase === 'in' && t < 2.2 && Math.floor(now * 6) % 2 ? 0x62d84a : 0x1a2a1c);
     const open = fail ? ease(clamp((t - 1.6) / 0.45, 0, 1)) : 0; PB.door.rotation.y = open * 1.45; PB.glow.visible = open > 0.05;
     PB.cop.root.visible = fail && t > 1.75;
-    if (PB.cop.root.visible) { const u = ease(clamp((t - 1.75) / 1.3, 0, 1)); poseModel(PB.cop, { x: lerp(2.25, 1.22, u), z: -0.78, yaw: -1.05, moving: u < 1, walk: t * 1.1, phase: 'watch', now, raise: true }); PB.cop.arms[1].rotation.set(-1.25, 0, 0); }
+    if (PB.cop.root.visible) { const u = ease(clamp((t - 1.75) / 1.3, 0, 1)); poseModel(PB.cop, { x: lerp(2.25, 1.22, u), z: -0.78, yaw: -1.05, moving: u < 1, walk: t * 1.1, phase: 'watch', now, raise: true }); PB.cop.arms[1].rotation.set(-1.25, 0, 0);
+      if (window.PROCTOR_GEN) { const C = PB.cop; C.type = 'police'; // 시안(12-04): 목각 경찰. 손전등을 든 오른팔을 앞으로
+        if (PROCTOR_GEN.pose(C, { p: { x: lerp(2.25, 1.22, u), z: -0.78, y: 0, moving: u < 1 }, now, scene: PB.scene, snap: null, extra: { ra: -1.25 } }) && C.carve && !C.carve.userData.torch) {
+          const g = C.carve, q = g.userData, hb = q.B[q.D.J.RightHand]; PROCTOR_GEN._setPose(q.D, q.mesh, q.B, PROCTOR_GEN.STAND); g.updateMatrixWorld(true); const hp = new THREE.Vector3().setFromMatrixPosition(hb.matrixWorld);
+          const T = new THREE.Group(); bx(T, 0.05, 0.16, 0.05, 0x2a2c34, 0, 0, 0); bx(T, 0.045, 0.01, 0.045, 0, 0, -0.085, 0, glowMat(0xfffbe0)); T.position.set(hp.x, hp.y - 0.06, hp.z + 0.02); T.rotation.y = g.rotation.y; T.updateMatrix();
+          T.matrix.premultiply(hb.matrixWorld.clone().invert()); T.matrix.decompose(T.position, T.quaternion, T.scale); hb.add(T); q.torch = T; } } }
+    else if (PB.cop.carve) PB.cop.carve.visible = false;
     PB.cuffs.visible = fail && t > 3.1; if (PB.cuffs.visible) PB.cuffs.position.y = 0.78 + Math.max(0, 0.32 * (1 - (t - 3.1) / 0.22));
     PB.amb.color.setHex(fail && t > 2.0 ? (Math.floor(now / 0.32) % 2 ? 0xff8a8a : 0x8aa2ff) : 0xffffff);
     PB.paperT.t.needsUpdate = true;

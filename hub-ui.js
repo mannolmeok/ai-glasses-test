@@ -341,7 +341,7 @@ const HUBUI = (() => {
     let gr = b.createLinearGradient(x, y, x, y + h); gr.addColorStop(0, 'rgba(0,0,0,0.10)'); gr.addColorStop(0.12, 'rgba(0,0,0,0)'); gr.addColorStop(0.9, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(60,30,0,0.14)'); b.globalAlpha = 1; b.fillStyle = gr; b.fillRect(x, y, w, h);
     b.globalAlpha = 0.06; b.fillStyle = '#000000'; b.fillRect(x + w / 2 - 0.5, y + 6, 1, h - 12);
     b.restore(); b.globalAlpha = 1;
-    for (const px of [x + 16, x + w - 16]) { k.disc(px + 1, y + 9, 5, 'rgba(0,0,0,0.35)'); k.disc(px, y + 8, 5, '#c0392b'); k.disc(px - 1, y + 7, 2, '#f08a7a'); }
+    if (!(window.HUB_CARVE && window.HUB_CARVE.pins)) for (const px of [x + 16, x + w - 16]) { k.disc(px + 1, y + 9, 5, 'rgba(0,0,0,0.35)'); k.disc(px, y + 8, 5, '#c0392b'); k.disc(px - 1, y + 7, 2, '#f08a7a'); } // 목각 고시원 방(?hubcarve=1)은 목각 압정이 종이를 잡는다
   }
   function drawMail(k, L, z) { // 우편으로 온 성적 통지표: 집어 든 종이(3D) 위에 그린다
     const doc = G.mail || G.audit; if (!doc) return null;
