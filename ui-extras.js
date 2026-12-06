@@ -156,7 +156,7 @@
     if (exam) { WORLD.renderExam(E, now); drawExamHud(B.k, B.L, E, now, hudSet()); } else scenes.hub.draw(B);
     BTNS = drawPauseMenu(B.k, B.L, now, { exam, muted, bgm: SND2.bgm && !muted, sfx: SND2.sfx && !muted, arm: STATE.pauseArm || 0, touch: STATE.touchUI, hover: STATE.hover });
   };
-  const PT = Q.get('pausetext') === '1'; // 시안(12-06, 승민 확인 전): 일시정지 화면 글씨를 타이틀·적발 화면처럼 (배경·큰 글씨는 text-tone.js TEXT_TONE.pauseBack, 버튼 글씨는 타이틀 글꼴)
+  const PT = Q.get('pausetext') === '1'; // 시안(12-06 승민 '시안대로 적용해 보자', 테스트판 t95 기본): 일시정지 화면 글씨를 타이틀·적발 화면처럼 (배경·큰 글씨는 text-tone.js TEXT_TONE.pauseBack, 버튼 글씨는 타이틀 글꼴)
   function drawPauseMenu(k, L, now, o) { // 기존 초록 일시정지 화면 위에 버튼 셋
     const b = k.b, W = L.W, R = k.R, G1 = '#74ff8e', RD = '#ff6a6a', btns = [];
     const pt = PT && window.TEXT_TONE && typeof window.TEXT_TONE.pauseBack === 'function';
