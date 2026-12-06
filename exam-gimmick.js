@@ -7,7 +7,7 @@
 // 새 틀(GLASS.ON)에서만 켜지고, ?gimmick=old 면 예전 그대로. game.js 앞에서 불러온다(choiceConf·drawExamHud·drawPaperTexture 를 감싼다).
 const GMK = (() => { const on = typeof GLASS !== 'undefined' && GLASS.ON && new URLSearchParams(location.search).get('gimmick') !== 'old'; return { on, wet: on, stk: on, lc: on, WETQ: 4, PEEL: 0.6 }; })();
 const gmkRnd = n => { const h = Math.sin(n * 12.9898) * 43758.5453; return h - Math.floor(h); };
-var gmkNow = 0;
+var gmkNow = 0, gmkC0 = null; // gmkC0: 둘로 갈린 동안 그리는 사이 원래 확신도
 
 // ---- 시험 시작: game.js 의 입실 검사 자리에서 부른다 ----
 function gmkStart(E, T, glassOn, N) {
@@ -50,10 +50,10 @@ function gmkRescan(q, manual) { // 젖은 안경: 손을 뗐다가 다시 누르
   const cc0 = choiceConf;
   choiceConf = function (q) {
     if (!(GMK.wet && q && q.wetAlt != null && typeof E !== 'undefined' && E && E.ai)) return cc0(q);
-    const t = Math.floor(gmkNow * 7), o = [0, 1, 2, 3].map(i => Math.floor(gmkRnd(t + i * 5) * 9));
-    o[q.wetA] = 38 + Math.floor(gmkRnd(t + 31) * 22); o[q.wetAlt] = 38 + Math.floor(gmkRnd(t + 47) * 22); return o;
+    const t = Math.floor(gmkNow * 7), o = [0, 1, 2, 3].map(i => Math.floor(gmkRnd(t + i * 5) * 9)), c = gmkC0 != null ? gmkC0 : q.conf; /* 두 답 모두 원래 확신도의 50~80%: 다시 읽으면 확신이 오른다 */
+    o[q.wetA] = Math.max(1, Math.floor(c * (0.5 + gmkRnd(t + 31) * 0.3))); o[q.wetAlt] = Math.max(1, Math.floor(c * (0.5 + gmkRnd(t + 47) * 0.3))); return o;
   };
-  const swap = (E, now, fn) => { const q = gmkWetLive(E); gmkNow = now; if (!q) return fn(); const p0 = q.aiPick, c0 = q.conf; q.aiPick = gmkWetPick(q, now); q.conf = choiceConf(q)[q.aiPick]; try { return fn(); } finally { q.aiPick = p0; q.conf = c0; } };
+  const swap = (E, now, fn) => { const q = gmkWetLive(E); gmkNow = now; if (!q || gmkC0 != null) return fn(); const p0 = q.aiPick, c0 = q.conf; gmkC0 = c0; q.aiPick = gmkWetPick(q, now); q.conf = choiceConf(q)[q.aiPick]; try { return fn(); } finally { q.aiPick = p0; q.conf = c0; gmkC0 = null; } };
   const hud0 = drawExamHud; drawExamHud = function (k, L, E, now, H) { const r = swap(E, now, () => hud0(k, L, E, now, H)); try { gmkHud(k, L, E, now); } catch (_) { } return r; };
   const pt0 = drawPaperTexture; drawPaperTexture = function (g, E, now) { return swap(E, now, () => pt0(g, E, now)); };
   const in0 = drawIntro; drawIntro = function (k, L, E, now) { // 입실 검사 자막: 새 틀에 맞춘 말
