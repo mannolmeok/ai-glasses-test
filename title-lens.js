@@ -387,4 +387,5 @@
   }
   window.drawTitle = lensTitle;
   window.drawTitleOut = lensTitleOut;
+  window.TITLE_LENS = { titleArt, rankPanel, startPanel, newButton, ticker, NB }; // [새 틀 4단계 ②] title-glass.js 가 같은 제목 글자·석차표·버튼을 쓴다
 })();
