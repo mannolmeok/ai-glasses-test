@@ -443,7 +443,7 @@ function viewInput(taps) { // 화면 왼쪽·오른쪽·위를 누르고 있는 
   if (E.evict && E.evict.end && E.evict.t < E.evict.end) { setView(EXV('evict') ? 'evict' : 'front'); return; } // 앞자리가 끌려 나가는 동안은 그쪽을 보게 된다
   if (E.caught && E.caughtHow === 'ghost' && E.view === 'ghostlook') return; // [저승] 망자와 눈이 마주친 채로 멈춘다
   if (E.sheetLook) { setView('sheet'); return; } // 장학관이 답안지를 들어 읽는 동안은 고개가 그쪽으로 따라 올라간다
-  { const q = E.qs && E.qs[E.qi]; if (q && q.kind === 'listen' && G.gear.earbud > 0 && G.gear.earbud < 4 && !E.ai) { setView('paper'); return; } } // 듣기 중에는 고개를 돌리지 않고 귀를 가린다
+  { const q = E.qs && E.qs[E.qi]; if (q && q.kind === 'listen' && G.gear.earbud > 0 && G.gear.earbud < 4 && !E.ai && !gmkListenOn(q)) { setView('paper'); return; } } // 듣기 중에는 고개를 돌리지 않고 귀를 가린다
   const front = E.layout === 'room' ? 'front' : 'paper'; let z = null;
   for (const p of ptrs.values()) if (p.zone === 'L' || p.zone === 'R' || p.zone === 'T') z = p.zone;
   const mir = E.T.mech.includes('mirror'), wantL = z === 'L' || down.has('ArrowLeft') || down.has('KeyA'), wantR = z === 'R' || down.has('ArrowRight') || down.has('KeyD');
@@ -700,11 +700,13 @@ function startExam(ti) {
     const a = []; if (E.edgeScan < 0.999) a.push(`스캔 ${Math.round((1 - E.edgeScan) * 100)}% 빠름`); if (ed.cover > 0) a.push(`의심 ${Math.round((1 - E.edgeSus) * 100)}% 덜 오름`); if (ed.model > 0) a.push('AI 정답률 99%'); if (a.length) N.push({ text: '장비가 이 시험장을 앞선다 · ' + a.join(' · '), col: PAL.good }); }
   const glassOn = R === 'room' && g.lens >= tune.glass_level && (GLASS.ON ? GLASS.glassOn(g) : g.lens <= 5), camOn = g.lens < tune.glass_level; // 안경을 쓰고 있나 · 단추 카메라를 쓰고 있나
   if (T.mech.includes('metal')) { E.sus = tune.metal_sus * stealth; E.intro = { kind: 'metal', t: 0, dur: 3.8 }; N.push({ text: `탐지봉이 울렸다. 의심 ${Math.round(E.sus * 100)}%에서 시작`, col: PAL.bad }); }
-  if (T.mech.includes('glasscheck')) { // 안경을 물에 담근다: 방수가 아니면 그 시험 내내 먹통
-    if (glassOn) { E.intro = { kind: 'water', t: 0, dur: 4.6, ok: g.glasscase > 0 }; if (g.glasscase < 1) E.deadNext = 'water'; else if (g.glasscase < 2) E.wetT = 8; N.push({ text: g.glasscase > 0 ? '안경 물 검사 통과 (방수)' : '안경이 물을 먹었다. 이 시험은 AI 없이', col: g.glasscase > 0 ? PAL.good : PAL.bad }); }
-    else N.push({ text: '안경 물 검사: 안경이 없어 그냥 지나감', col: PAL.good });
+  if (!gmkStart(E, T, glassOn, N)) { // [새 틀 5단계 ①] 물 검사·스티커는 exam-gimmick.js (새 틀이 아니면 아래 예전 그대로)
+    if (T.mech.includes('glasscheck')) { // 안경을 물에 담근다: 방수가 아니면 그 시험 내내 먹통
+      if (glassOn) { E.intro = { kind: 'water', t: 0, dur: 4.6, ok: g.glasscase > 0 }; if (g.glasscase < 1) E.deadNext = 'water'; else if (g.glasscase < 2) E.wetT = 8; N.push({ text: g.glasscase > 0 ? '안경 물 검사 통과 (방수)' : '안경이 물을 먹었다. 이 시험은 AI 없이', col: g.glasscase > 0 ? PAL.good : PAL.bad }); }
+      else N.push({ text: '안경 물 검사: 안경이 없어 그냥 지나감', col: PAL.good });
+    }
+    if (T.mech.includes('sticker')) { E.intro = { kind: 'sticker', t: 0, dur: 3.6 }; if (camOn) E.deadNext = 'sticker'; N.push({ text: camOn ? '단추 카메라가 스티커에 가려졌다. 이 시험은 AI 없이' : '옷 단추마다 스티커 (안경이라 상관없음)', col: camOn ? PAL.bad : PAL.good }); }
   }
-  if (T.mech.includes('sticker')) { E.intro = { kind: 'sticker', t: 0, dur: 3.6 }; if (camOn) E.deadNext = 'sticker'; N.push({ text: camOn ? '단추 카메라가 스티커에 가려졌다. 이 시험은 AI 없이' : '옷 단추마다 스티커 (안경이라 상관없음)', col: camOn ? PAL.bad : PAL.good }); }
   const names = [...T.mech.filter(m => !['tutorial', 'metal', 'glasscheck', 'sticker'].includes(m)).map(m => m === 'idcheck' && T.check === 'calc' ? MECH_NAME.calc : MECH_NAME[m]), ...T.sec.map(s => s === 'pulse' && T.pulse ? SEC_NAME[T.pulse] : SEC_NAME[s])].filter(Boolean); // 이름이 없는 장치(시선 추적·재배열 등)는 빼서 '마주 보는 면접 · '처럼 꼬리가 남지 않게
   if (names.length) N.push({ text: names.join(' · '), col: PAL.warn });
   if (T.noAuto && (g.autoscan > 0 || g.lens >= 7)) N.push({ text: 'AI 감독관이 이어폰·자동 스캔을 막는다', col: PAL.bad });
@@ -970,7 +972,7 @@ function ivDone(score, why) { // 면접 한 문항 끝: 부분 점수를 쌓고,
     const ev = E.ivEv; if (ev && ev.ph !== 'idle') { ev.ph = 'idle'; ev.t = 0; ev.next = between(tune.iv_gap_min, tune.iv_gap_max) * (1 - 0.12 * Math.min(4, E.qi + 1)); } } } // 답이 끝나면 하던 표정 분석도 끝난다 (붉은 선이 멈춘 채 남지 않게)
 const FAMILY_LINES = ['아들, 과일 먹고 해~', '빨래 여기 둔다?', '밥은 먹고 하니?', '택배 온 거 네 거니?'];
 function earCheck() { // 듣기 방송 중 귀 확인: 이어폰을 귀에 꽂고 있을 때(어금니 스피커 전)만. 나를 보러 오는 감독관을 돌려준다
-  const q = E.qs[E.qi]; if (!q || q.kind !== 'listen' || E.ai || E.fb || E.dead) return null; const e = G.gear.earbud; if (!(e > 0 && e < 4)) return null;
+  const q = E.qs[E.qi]; if (!q || q.kind !== 'listen' || E.ai || E.fb || E.dead) return null; const e = G.gear.earbud; if (!(e > 0 && e < 4) || gmkListenOn(q)) return null;
   return E.staff.find(s => !s.fixed && !s.out && !(s.blink > 0) && (s.phase === 'watch' || s.phase === 'tell')) || null; }
 function earCover() { let z = null; for (const p of ptrs.values()) if (p.zone === 'L' || p.zone === 'R') z = p.zone; return z === 'L' || down.has('ArrowLeft') || down.has('KeyA') ? 'L' : z === 'R' || down.has('ArrowRight') || down.has('KeyD') ? 'R' : null; }
 // [외계 방해 요소] 시험마다 하나: 예고(warn) → 발동(on). lift 시험지가 떠오름(다시 눌러 잡기), dead 전원이 끊김, watch 그동안 스캔하면 의심, sweep 지나는 순간 스캔 중이면 의심이 크게
@@ -1035,6 +1037,7 @@ function markAnswer(i, how) { // 정답인지는 시험이 끝날 때까지 모�
   events.push({ type: 'mark', q: E.qi, pick: i, how }); loop('act');
 }
 function completeScan() {
+  if (GMK.wet && E.wetQ > 0) gmkWetScan(E.qs[E.qi]); // [새 틀 5단계 ①] 가오카오 물 검사
   E.scan = 1; E.ai = true; E.earbudT = 0; G.hints.scan = true; sfx.ai(); G.stats.scans++; E.downT = Math.max(E.downT, tune.answer_keep);
   G.data = (G.data || 0) + 1; // [새 틀 2단계] 스캔한 문제 하나 = AI 학습 데이터 1
   if (E.ms && !E.finalQ) { const M = E.ms, myU = typeof WORLD !== 'undefined' && WORLD.uwMyU ? WORLD.uwMyU() : 0.5, live = s => !s.out && !(s.blink > 0) && !s.blocked && !s.asleep; // 미션: 어떤 상황에서 스캔을 끝냈나
@@ -1063,6 +1066,7 @@ function endPart(all) {
   if (E.adaptHard && E.part === 1) flash('Module 2: 어려운 문제 배정 (AI 정답률 하락)', PAL.warn);
 }
 function nextQuestion() {
+  gmkNext(E.qs[E.qi]); // [새 틀 5단계 ①] 젖은 문제 수 · 듣기 음성 끊기
   E.fb = null; E.scan = 0; E.ai = false; E.earbudT = 0; E.unsafeT = 0; E.listen = 0;
   if (E.qi + 1 >= E.qs.length) { endPart(true); return; }
   E.qi++; sfx.flip();
@@ -1144,6 +1148,7 @@ function examHint() { // 첫 시험(모의평가)에서만, 한 번에 하나
   E.guide = null;
   if (E.dead) return E.dead === 'water' ? '안경이 물을 먹어 켜지지 않는다 · 직접 풀기' : E.dead === 'sticker' ? '단추 카메라가 가려졌다 · 직접 풀기' : E.dead === 'storm' ? '모래폭풍에 전원이 끊겼다 · 다시 켜질 때까지 기다리기' : E.dead === 'bolt' ? '번개에 안경이 꺼졌다 · 다시 켜질 때까지 기다리기' : 'EMP에 장비가 전부 꺼졌다 · 직접 풀기';
   const q0 = E.qs[E.qi]; if (E.rising && (E.layout === 'table' || (q0 && q0.kind === 'essay'))) return '보고 있어요! 손 떼기';
+  { const gh = gmkHint(q0); if (gh) return gh; } // [새 틀 5단계 ①] 듣기 녹음 · 스티커 · 젖은 안경
   if (q0 && q0.kind === 'essay' && !G.hints.essay) return '서술형: 꾹 눌러 읽고 옮겨 쓰기 · 손을 떼면 지워진다 · 볼 때는 멈추기';
   if (q0 && q0.kind === 'speak' && E.T.mech.includes('eyeline')) return null; // [AI 대면 면접] 조작 안내는 왼쪽 대본 탭 옆에 (drawEyeline)
   if (q0 && q0.kind === 'speak' && E.T.mech.includes('gaze') && !G.hints.iv) return '화면 아무 데나 꾹 누르고 있으면 대본을 읽는다 · LIVE일 때는 떼기';
@@ -1197,7 +1202,7 @@ function updateExam(dt) {
     return;
   }
   msFrame(); // [새 틀 2단계] 미션 재기 (보스전도)
-  ITEMS.update(dt); GLASS.update(dt); // [새 틀 3단계] 가방에 담아 온 장비 · [4단계] 안경 갈래
+  ITEMS.update(dt); GLASS.update(dt); gmkStep(dt); // [새 틀 3단계] 가방에 담아 온 장비 · [4단계] 안경 갈래
   if (E.boss && BOSS[E.boss].step(dt, taps)) return; // 보스전: 해외는 규칙을 통째로, 외계는 연출·패턴만 맡고 나머지는 아래 규칙을 그대로 쓴다
   if (E.emp && E.emp.phase === 'draw') { const m = E.emp, k0 = m.k; m.k += dt; // [변호사시험 3교시 시작] 쉬는 시간에 정면을 보는 동안, 앞쪽의 AI 감독관이 EMP 총을 꺼내 들어 보인다
     if (k0 < 0.45 && m.k >= 0.45) sfx.empCharge(1.1); if (k0 < 1.6 && m.k >= 1.6) sfx.empCock();
@@ -1257,6 +1262,7 @@ function updateExam(dt) {
     autoHold = onPaper && (safe || E.unsafeT < autoDelayAt(g.autoscan));
   }
   if (E.hz && E.hz.kind === 'lift') { const h = E.hz; if (h.phase === 'on' && manual && !E.hzWas) { h.phase = 'grab'; h.t = 0.5; sfx.hand(); } E.hzWas = manual; } // [은하수능] 떠오른 시험지는 손을 뗐다가 다시 눌러야 잡힌다
+  gmkRescan(q, manual); // [새 틀 5단계 ①] 젖은 안경: 떼었다가 다시 꾹 = 한 번 더 읽기
   const hold = (manual || autoHold) && !E.ai && !E.fb && !E.dead && !(E.gasp > 0) && !E.breathing && !(E.hz && E.hz.block) && !ITEMS.noScan(); // 장비가 먹통이면 아무리 눌러도 스캔되지 않는다
   E.tryHold = !!E.dead && manual;
   const late = hold && !E.wasHold && manual && E.ptrLate > 0 ? E.ptrLate : 0; // 손가락·마우스로 꾹 누른 스캔이 막 시작됐다: 톡인지 기다린 시간만큼 스캔과 의심도를 한꺼번에 반영
@@ -1331,7 +1337,7 @@ function updateExam(dt) {
   if (M_.includes('telepathy')) { E.noise = clamp(E.noise + (hold ? dt / 1.4 : -dt / 5), 0, 1); // [텔레파시] 생각 소음: 스캔을 몰아서 하면 생각이 새어 나간다
     if (E.noise >= 1 && !(E.noiseT > 0)) { E.noise = 0.35; E.noiseT = 3; E.sus = Math.min(1, E.sus + 0.12); E.source = { how: 'noise', by: E.staff[0] }; E.labSay = { text: '(생각이 새어 나갔다. 모두가 돌아본다!)', t: 0 }; sfx.pulse();
       for (const s of E.staff) if (!s.out && !s.fixed && s.phase !== 'check' && s.phase !== 'help' && s.phase !== 'peek') { setPhase(s, 'watch', 2.6); s.away = false; } } }
-  const penHold = listen && !E.ai && !E.fb && !E.dead && !ITEMS.noScan() && ITEMS.holding('rec'), risky = (hold || penHold) && !E.sheetUp; // 녹음 볼펜을 꾹 누르는 것도 들키면 의심 // 서술형도 감독관이 볼 때 읽거나 쓰고 있으면 의심이 오른다 (답안지를 뺏긴 동안은 쓸 게 없다)
+  const penHold = listen && !E.ai && !E.fb && !E.dead && !ITEMS.noScan() && ITEMS.holding('rec'), risky = (hold || penHold || E.lcOn || !!(E.stk && E.stk.on)) && !E.sheetUp; // 녹음 볼펜을 꾹 누르는 것도 들키면 의심 // 서술형도 감독관이 볼 때 읽거나 쓰고 있으면 의심이 오른다 (답안지를 뺏긴 동안은 쓸 게 없다)
   if (hold && !E.wasHold && T.mech.includes('omega') && E.scan < 0.05 && !E.boss) { // Ω는 스캔 박자를 읽는다: 지난번과 같은 간격이면 들킨다
     const t = E.clockT, gap = E.lastScanT == null ? null : t - E.lastScanT, win = tune.omega_window * (1 + 0.35 * E.part + tune.omega_grow * E.qi * 0.5) * Math.max(tune.omega_floor, gearCut(g.offbeat));
     if (gap != null && E.lastGap != null && Math.abs(gap - E.lastGap) < win) { E.sus = Math.min(1, E.sus + tune.omega_jump); E.source = { how: 'omega', by: E.staff[0] }; flash('Ω가 박자를 읽었다! 간격을 바꿔라', PAL.bad); sfx.pulse(); }
@@ -1359,8 +1365,9 @@ function updateExam(dt) {
   if (!E.rising) E.sus -= tune.sus_decay * dt * ITEMS.decayK(); // 목캔디 · 명상 염주
   E.sus = clamp(E.sus, 0, 1);
   if (E.sus >= 1) { getCaught(); return; }
-  E.cover = listen && g.earbud > 0 && g.earbud < 4 ? earCover() : null; // 듣기 중에 화면 왼쪽·오른쪽을 누르면 그쪽 귀를 손으로 가린다 (그동안은 받아 적지 못한다)
-  if (listen && !E.ai && !E.fb && !E.dead && ((g.earbud > 0 && !E.cover) || penHold)) { E.listen += dt / tune.listen_time; if (E.listen >= ITEMS.listenNeed()) { E.listen = 1; completeScan(); } } // 이어폰이 방송을 받아쓴다
+  E.cover = listen && g.earbud > 0 && g.earbud < 4 && !gmkListenOn(q) ? earCover() : null; // 듣기 중에 화면 왼쪽·오른쪽을 누르면 그쪽 귀를 손으로 가린다 (그동안은 받아 적지 못한다)
+  if (gmkListenOn(q)) gmkListen(q, dt, held || penHold); // [새 틀 5단계 ①] 토익 듣기: 방송 중 꾹 누른 만큼 녹음
+  else if (listen && !E.ai && !E.fb && !E.dead && ((g.earbud > 0 && !E.cover) || penHold)) { E.listen += dt / tune.listen_time; if (E.listen >= ITEMS.listenNeed()) { E.listen = 1; completeScan(); } } // 이어폰이 방송을 받아쓴다
   if (hold && !essay && !speak && !blind) { // 스캔: 1/3, 2/3에서 오답이 하나씩 지워지고, 끝나면 AI의 답
     if (table) G.hints.iv = true;
     const before = Math.floor(E.scan * 3 + 1e-6);
@@ -1372,7 +1379,7 @@ function updateExam(dt) {
     if (E.scan >= 1) { if (ITEMS.scanEnd(q)) E.scan = 2 / 3 + 1e-6; else completeScan(); } // 저전력 모드 · AI 성격 '신중'은 오답 둘만
     else if (Math.floor(E.scan * 3 + 1e-6) > before) sfx.elim();
   }
-  if (E.ai && !E.fb && g.lens >= 7 && !T.noAuto && !essay && q.conf >= tune.earbud_threshold) { /* 자동 마킹은 뇌 임플란트부터: 그 전에는 답을 직접 고른다 */ E.earbudT += dt; if (E.earbudT >= tune.earbud_delay) markAnswer(q.aiPick, 'auto'); }
+  if (E.ai && !E.fb && g.lens >= 7 && !T.noAuto && !essay && q.conf >= tune.earbud_threshold && q.wetAlt == null) { /* 자동 마킹은 뇌 임플란트부터: 그 전에는 답을 직접 고른다 */ E.earbudT += dt; if (E.earbudT >= tune.earbud_delay) markAnswer(q.aiPick, 'auto'); }
   if (E.fb) { E.fb.t += dt; if (E.fb.t >= (E.fb.hold || 0.35) && !E.caught) nextQuestion(); }
   if (E.sus > 0.3) { E.beat -= dt; if (E.beat <= 0) { E.beat = 1 - 0.55 * E.sus; sfx.beat(0.08 + 0.12 * E.sus); } } else E.beat = 0;
   E.hint = examHint();

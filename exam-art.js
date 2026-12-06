@@ -1111,7 +1111,7 @@ function drawExamHud(k, L, E, now, H) {
   }
   // 시험마다 다른 장치: 꼭 필요할 때만
   if (live && q && q.kind === 'listen' && !E.ai && !E.fb) {
-    if (E.gear.earbud > 0) { // 이어폰이 없으면 아무 표시도 없다: 방송만 들린다
+    if (E.gear.earbud > 0 && !(typeof gmkListenOn === 'function' && gmkListenOn(q))) { // 이어폰이 없으면 아무 표시도 없다: 방송만 들린다 (새 틀 토익은 꾹 눌러 녹음: exam-gimmick.js)
       for (let i = 0; i < 10; i++) R(30 + i * 4, L.H - 62 - (4 + Math.abs(Math.sin(now * 9 + i * 1.7)) * 12) / 2, 2, 4 + Math.abs(Math.sin(now * 9 + i * 1.7)) * 12, '#ffffff');
       k.SUB(`(이어폰) 받아쓰는 중 ${Math.round(E.listen * 100)}%`, 80, L.H - 62, 10, '#ffffff', 'left'); }
   }

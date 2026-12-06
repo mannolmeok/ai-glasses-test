@@ -327,7 +327,7 @@ const ITEMS = (() => {
   }
   function deny(d, text) { sfx.no(); say(`${d.n}: ${text}`, PAL.warn); return false; }
   const EFFECT = {
-    cam(R, d) { const q = cur(); if (!scanQ(q) || E.ai || E.fb || R.camQ) return deny(d, '지금은 찍을 문제가 없다'); R.camQ = { qi: E.qi, t: 8 }; sfx.flip(); say('찰칵! 브로커에게 보냄 · 8초 뒤 풀이', PAL.hud); return true; }, // [새 틀 4단계] 초소형 단추 카메라: 기다리는 동안 고개를 들어도 된다
+    cam(R, d) { if (typeof gmkCamBlocked === 'function' && gmkCamBlocked()) return false; /* [5단계 ①] 감정평가사 스티커: 꾹 눌러 들춰야 찍힌다 (exam-gimmick.js) */ const q = cur(); if (!scanQ(q) || E.ai || E.fb || R.camQ) return deny(d, '지금은 찍을 문제가 없다'); R.camQ = { qi: E.qi, t: 8 }; sfx.flip(); say('찰칵! 브로커에게 보냄 · 8초 뒤 풀이', PAL.hud); return true; }, // [새 틀 4단계] 초소형 단추 카메라: 기다리는 동안 고개를 들어도 된다
     flick(R, d) { const w = watcher(); if (w) { E.sus = 1; E.source = { how: 'watch', by: w }; say('지우개를 튕기다 들켰다!', PAL.bad); getCaught(); return true; } // 12-05 승민: 나를 볼 때 튕기면 적발
       const my = myU(), c = E.staff.filter(s => !s.fixed && !s.out && !s.bossCtl && !(s.blink > 0) && s.type !== 'webcam' && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'tell'));
       if (!c.length) return deny(d, '지우개를 맞힐 데가 없다');
@@ -544,7 +544,7 @@ const ITEMS = (() => {
       const per = Math.PI / rate, fill = on ? 1 : 1 - left / per; k.R(x + 96, y + 7, 32, 4, '#3a4252'); k.R(x + 96, y + 7, 32 * Math.max(0, Math.min(1, fill)), 4, on ? '#e8453e' : '#f5cc4a'); }
     else if (R.act.laser > 0) chip(k, `CCTV 하얗게 ${Math.ceil(R.act.laser)}초`, L.W / 2, 112, '#1d5a7a');
     if (R.mis > 0 && E.part === 0) chip(k, `파본 확인 ${Math.ceil(R.mis)}초 · 시계 멈춤 · 마킹은 뒤에`, L.W / 2, 92, '#3a4660');
-    if (q && R.has.rec && q.kind === 'listen' && !E.ai) { const need = listenNeed(), f = Math.min(1, (E.listen || 0) / need), x = L.W / 2 - 70, y = 124, h0 = holding('rec');
+    if (q && R.has.rec && q.kind === 'listen' && !E.ai && !(typeof gmkListenOn === 'function' && gmkListenOn(q))) { const need = listenNeed(), f = Math.min(1, (E.listen || 0) / need), x = L.W / 2 - 70, y = 124, h0 = holding('rec');
       b.globalAlpha = 0.75; k.R(x - 30, y - 9, 170, 18, '#0a0a0e'); b.globalAlpha = 1; if (!h0 || Math.floor(t * 3) % 2) k.disc(x - 21, y, 4, '#e8453e'); k.T('REC', x - 14, y, 9, '#ffffff', 'left', 800); k.R(x + 12, y - 3, 120, 6, '#3a4252'); k.R(x + 12, y - 3, 120 * f, 6, h0 ? '#e8453e' : '#ff8a80'); }
     if (q && R.has.second && E.ai && !E.fb && q.conf < 70 && scanQ(q)) { const alt = [0, 1, 2, 3].find(i => i !== q.aiPick && !(q.elim || []).includes(i)); if (alt != null) chip(k, `AI 두 번째 의견: ${alt + 1}번`, L.W / 2, 92, '#2a6a8a'); }
     if (q && R.capQ === q && !E.ai && !E.fb) chip(k, R.capWhy === 'low' ? '저전력: 오답 둘만 지웠다 · 나머지는 직접' : 'AI(신중): 모름 · 남은 둘 중 직접', L.W / 2, 92, '#5a4a20');
