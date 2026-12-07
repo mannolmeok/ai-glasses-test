@@ -1382,7 +1382,7 @@ const WORLD = (() => {
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
     if (NOCONE || (typeof BOON !== 'undefined' && BOON.warnOff())) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false; // [5단계 ②] 뉴럴링코 베타: 시선 뿔(경고)도 끈다
     if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)
-    draw(EX.scene, cam, now);
+    draw(EX.scene, cam, now, E.stkCut ? 0 : 1); // [t107] 단추 스티커 컷(감독관 시점)은 렌즈 가장자리 그늘도 뺀다 (exam-gimmick.js STK3D)
   }
   let BAPI = null;
   function bossApi() { return BAPI || (BAPI = { THREE, EX, bx, pivot, plane, glowMat, mat, ownMat, makeHuman, makeStaff, poseModel, canvasTex, batch, psx, RW, RH, clamp, lerp, ease, angTo, renderer: () => renderer }); } // 보스 연출이 쓰는 3D 도구

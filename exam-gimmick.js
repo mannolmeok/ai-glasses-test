@@ -3,11 +3,13 @@
 //   감정평가사 단추 스티커 (2번 안): 단추 카메라에 스티커. 카메라를 꾹 누르는 동안만 들춰지고(0.6초), 다 들춰지면 찍힌다. 왼쪽 아래에 카메라 화면
 //   [t104] 12-07 승민: 모든 AI 장비는 옷 어딘가에 숨긴 카메라로 본다는 설정 → 초소형 카메라가 없어도 스티커는 늘 붙고, 스캔(꾹)도 먼저 스티커를 다 들춘 뒤에야 읽는다.
 //          붙이는 장면은 예전 상자 셔츠 대신 목각 주인공 몸통 + 목각 감독관 팔 (아래 STK3D). t105: 고개를 숙여 화면 가득한 내 몸통에 붙인다
+//          t106: 감독관이 마주 보는 시점(바로 세운 내 재킷 앞모습이 화면 가득). t107: 그 화면으로 컷처럼 바로 바뀌고(안경 HUD·필터 없음), 다 붙이면 다시 원래 시점으로
 //   토익 듣기: 방송이 나오는 동안 꾹 누른 만큼만 녹음 → 80% 이상 답 하나, 50~80% 둘 중 하나(확률), 그 아래는 못 품. 시작 종소리 + 영어 음성
 // 새 틀(처음부터 AI 안경)에 맞춘 것: 단추 카메라 = 브로커 카메라(가방에 넣어 왔을 때만), 듣기 결과는 지우개 액정 대신 안경 화면에.
 // 예전 사다리가 저절로 주던 방수(glasscase)·이어폰(earbud)은 이 장치들을 지우지 않는다. 목각 감정평가사 화면의 몸 보기·손 들기 안은 안 씀.
 // 새 틀(GLASS.ON)에서만 켜지고, ?gimmick=old 면 예전 그대로. game.js 앞에서 불러온다(choiceConf·drawExamHud·drawPaperTexture 를 감싼다).
-const STK_AT = [1.05, 1.6], STK_DUR = 3.6; // [t104] 단추 스티커 장면: 스티커가 붙는 시각(소리도 이때) · 장면 길이
+const STK_CUT = new URLSearchParams(location.search).get('stkcut') !== '0'; // [t107] 12-07 승민: 옷이 아래에서 올라오지 않고 카메라가 바로 바뀌듯(컷) → 안경 HUD·필터 없이 보여 주고 다시 원래 시점으로. ?stkcut=0 이면 t106 처럼 올라옴
+const STK_AT = STK_CUT ? [1.25, 1.8] : [1.05, 1.6], STK_DUR = STK_CUT ? 3.8 : 3.6, STK_CUTT = [0.7, 3.2]; // [t104] 단추 스티커 장면: 스티커가 붙는 시각(소리도 이때) · 장면 길이 · [t107] 감독관 시점으로 바뀌는 시각·돌아오는 시각
 const GMK = (() => { const on = typeof GLASS !== 'undefined' && GLASS.ON && new URLSearchParams(location.search).get('gimmick') !== 'old'; return { on, wet: on, stk: on, lc: on, WETQ: 4, PEEL: 0.6 }; })();
 const gmkRnd = n => { const h = Math.sin(n * 12.9898) * 43758.5453; return h - Math.floor(h); };
 var gmkNow = 0, gmkC0 = null; // gmkC0: 둘로 갈린 동안 그리는 사이 원래 확신도
@@ -190,6 +192,7 @@ function gmkHint(q0) { // 아래쪽 조작 안내 (examHint 맨 앞)
 //  내 몸통(목각 주인공 boy.json 의 재킷, 금단추 둘)이 화면 아래에서 올라와 화면을 채우고, 목각 감독관(proctor.json)의
 //  오른팔이 들어와 단추마다 스티커를 하나씩 꾹 붙이고 빠진다. 카메라에 붙여 맨 위에 그린다(책상에 묻히지 않게). 예전 상자 셔츠는 숨긴다.
 //  t106: 감독관이 마주 보는 시점(바로 세운 앞모습, 팔은 화면 오른쪽에서 가로로) — 예전 상자 셔츠 구도 그대로
+//  t107: 아래에서 올라오지 않는다. STK_CUTT[0] 에 화면이 감독관 시점으로 바로 바뀌고(이동 없음, 안경 HUD·렌즈 필터를 안 그림 = E.stkCut → game.js), STK_CUTT[1] 에 원래 시점으로 바로 돌아온다
 //  목각 모델을 못 쓰면(?mokgak=0 · 모델을 아직 받는 중) 예전 연출 그대로. 시각은 위의 STK_AT·STK_DUR
 const STK3D = (() => {
   // [t105] 12-07 승민: t104 장면(시험지 위에 몸통이 떠 있음)이 어색 → 예전 상자 셔츠처럼 고개를 숙여 시점을 내 몸통으로 옮기고, 화면 가득한 내 가슴 단추에 붙인다
@@ -262,10 +265,12 @@ const STK3D = (() => {
   (window.EXAM_HOOKS = window.EXAM_HOOKS || []).push((E0, now, EX, cam) => {
     const I = E0 && E0.intro, want = I && I.kind === 'sticker' && EX.layout === 'room' && !EX.home;
     if (S && S.sc !== EX.scene) { S.sc.remove(S.root); S = null; }
+    if (E0) E0.stkCut = false;
     if (!want) { if (S) S.root.visible = false; return; }
     if (!S) S = build(EX.scene); if (!S) return; // 모델이 아직 없으면 예전 상자 셔츠 그대로
     if (EX.gadget && EX.gadget.shirt) EX.gadget.shirt.visible = false;
-    const t = I.t, inn = ease(cl(t / 0.5)) * (1 - ease(cl((t - 3.05) / 0.5))); // 몸통이 화면 아래에서 올라와 화면을 채우고, 끝에 내려간다 (예전 상자 셔츠와 같은 움직임)
+    const t = I.t, cut = STK_CUT && !DIP, inn = cut ? (t >= STK_CUTT[0] && t < STK_CUTT[1] ? 1 : 0) : ease(cl(t / 0.5)) * (1 - ease(cl((t - 3.05) / 0.5))); // [t107] 컷: 그 사이만 통째로 감독관 시점 · (?stkcut=0) 몸통이 화면 아래에서 올라와 화면을 채우고, 끝에 내려간다 (t106)
+    E0.stkCut = cut && inn > 0; if (!inn) { S.root.visible = false; return; } // 컷 동안은 안경 화면(HUD·렌즈 필터)을 그리지 않는다 (game.js 입실 장면 그리기)
     if (DIP) { cam.rotation.x -= DIP * inn; cam.updateMatrixWorld(); } // (t105 고개 숙이기: ?stkdip=0.6 일 때만. 이 프레임만 바꾸고 다음 프레임은 원래 자리에서 다시 계산된다)
     S.root.visible = true; S.root.position.copy(cam.position); S.root.quaternion.copy(cam.quaternion);
     const vh = 2 * DIST * Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), vw = vh * cam.aspect, SC = vw * FILL / B.w; // 화면 폭을 몸통으로 꽉 채우는 크기
@@ -274,8 +279,8 @@ const STK3D = (() => {
     const bt = BTN.map(p => p.clone().applyMatrix4(S.torso.matrix)), nm = _n.set(0, 0, 1).applyQuaternion(S.torso.quaternion).clone(), R = vw * 0.9; // R: 화면 밖까지
     STK_AT.forEach((a, i) => { const m = S.stk[i], u = cl((t - a) / 0.1); m.visible = t >= a - 0.02; m.scale.setScalar(1 + 0.25 * (1 - u)); });
     const lift = SC * 0.03, near = SC * 0.004;
-    const K = [[0.55, bt[0].clone().addScaledVector(ADIR, R)], [0.92, bt[0].clone().addScaledVector(nm, lift).addScaledVector(ADIR, SC * 0.01)], [STK_AT[0] - 0.03, bt[0].clone().addScaledVector(nm, near)], [STK_AT[0] + 0.1, bt[0].clone().addScaledVector(nm, lift)],
-      [STK_AT[1] - 0.12, bt[1].clone().addScaledVector(nm, lift)], [STK_AT[1] - 0.03, bt[1].clone().addScaledVector(nm, near)], [STK_AT[1] + 0.1, bt[1].clone().addScaledVector(nm, lift)], [2.35, bt[1].clone().addScaledVector(ADIR, R)]];
+    const K = [[STK_AT[0] - 0.5, bt[0].clone().addScaledVector(ADIR, R)], [STK_AT[0] - 0.13, bt[0].clone().addScaledVector(nm, lift).addScaledVector(ADIR, SC * 0.01)], [STK_AT[0] - 0.03, bt[0].clone().addScaledVector(nm, near)], [STK_AT[0] + 0.1, bt[0].clone().addScaledVector(nm, lift)],
+      [STK_AT[1] - 0.12, bt[1].clone().addScaledVector(nm, lift)], [STK_AT[1] - 0.03, bt[1].clone().addScaledVector(nm, near)], [STK_AT[1] + 0.1, bt[1].clone().addScaledVector(nm, lift)], [STK_AT[1] + 0.75, bt[1].clone().addScaledVector(ADIR, R)]]; // (t106 시각 0.55 · 0.92 · 2.35 를 스티커 시각에 맞춰 옮김)
     S.armG.visible = t > K[0][0] && t < K[K.length - 1][0];
     if (S.armG.visible) { const tip = key(t, K); _w.copy(S.A.tip).multiplyScalar(SC * ASC).applyQuaternion(S.armG.quaternion); S.armG.position.copy(tip).sub(_w); }
   });

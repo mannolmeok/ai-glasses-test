@@ -1883,7 +1883,7 @@ const scenes = {
   },
   play: {
     update(dt) { state.t += dt; if (STATE.titleOut > 0) STATE.titleOut = Math.max(0, STATE.titleOut - dt); updateExam(dt); },
-    draw(B) { if (E.intro && params.get('hud') !== '0') { WORLD.renderExam(E, now); drawExamHud(B.k, B.L, E, now, hudSet()); drawIntro(B.k, B.L, E, now); return; } if (E.stairs) { WORLD.renderStairs(E.stairs, now); drawStairsHud(B.k, B.L, E, now); return; } WORLD.renderExam(E, now); if (params.get('hud') !== '0') { drawExamHud(B.k, B.L, E, now, hudSet()); ITEMS.drawHud(B.k, B.L, E, now); GLASS.drawHud(B.k, B.L, E, now); } if (STATE.titleOut > 0) drawTitleOut(B.k, B.L, now, STATE.titleOut / 0.9); },
+    draw(B) { if (E.intro && params.get('hud') !== '0') { WORLD.renderExam(E, now); if (!E.stkCut) drawExamHud(B.k, B.L, E, now, hudSet()); drawIntro(B.k, B.L, E, now); return; } /* [t107] 단추 스티커 컷(감독관 시점) 동안은 안경 화면을 안 그린다 (exam-gimmick.js STK3D) */ if (E.stairs) { WORLD.renderStairs(E.stairs, now); drawStairsHud(B.k, B.L, E, now); return; } WORLD.renderExam(E, now); if (params.get('hud') !== '0') { drawExamHud(B.k, B.L, E, now, hudSet()); ITEMS.drawHud(B.k, B.L, E, now); GLASS.drawHud(B.k, B.L, E, now); } if (STATE.titleOut > 0) drawTitleOut(B.k, B.L, now, STATE.titleOut / 0.9); },
   },
   pause: {
     update() {
