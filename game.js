@@ -621,10 +621,12 @@ function resetWatch(T) { // 새 교시: 감독관은 그 자리에서 처음 상
   if (T.mech.includes('crowd')) E.crowdT = between(tune.crowd_gap_min, tune.crowd_gap_max) * 0.6;
   if (T.mech.includes('idcheck')) E.checkT = between(tune.check_gap_min, tune.check_gap_max) * 0.6;
 }
-// ---- [새 틀 2단계] 미션: 시험마다 조심 하나 + 모험 하나 (config.js missions). 시험 중에는 재기만 하고, 합격해야 별이 된다 ----
+// ---- [새 틀 2단계] 미션: 시험마다 둘 (config.js missions). 시험 중에는 재기만 하고, 합격해야 별이 된다 ----
+// [t106] 12-07 승민: 조심·모험 이름을 빼고 시험마다 종류·순서를 섞은 새 표(config.js missions). ?msset=old 면 예전 표(missions_v1: 조심·모험)
 const MS_COUNT = { near: 'near', crowd: 'crowd', visitscan: 'visit', tilt: 'tilt', fog: 'fog', warp: 'warp', ivhi: 'ivHi' }; // 그 상황에서 몇 번 해내는 미션 → 세는 칸
-function missionsOf(ti) { const T = TIERS[ti]; return (T && CONFIG.missions && CONFIG.missions[T.id]) || []; }
-function msNew(ti) { return { list: missionsOf(ti), susMax: 0, aiMax: 0, eyeMin: 1, gazeN: 0, gw: false, hit: {}, near: 0, crowd: 0, visit: 0, tilt: 0, fog: 0, warp: 0, ivHi: 0, lisN: 0, lisOk: 0, boltOk: 0, part0: null, told: [false, false] }; }
+const MS_OLD = (v => v === 'old' || v === '1')(params.get('msset')); // [t106] 예전 미션 표 비교용
+function missionsOf(ti) { const T = TIERS[ti], tab = MS_OLD ? CONFIG.missions_v1 : CONFIG.missions; return (T && tab && tab[T.id]) || []; }
+function msNew(ti) { return { list: missionsOf(ti), susMax: 0, aiMax: 0, eyeMin: 1, gazeN: 0, gw: false, hit: {}, near: 0, crowd: 0, visit: 0, tilt: 0, fog: 0, warp: 0, ivHi: 0, lisN: 0, lisOk: 0, boltOk: 0, part0: null, scans: 0, told: [false, false] }; }
 function msHad(ti, j) { return !!((G.stars[ti] || 0) & (2 << j)); } // 이 미션의 별을 이미 땄나
 function msState(M, j) { // 시험 중 미션 상태: 'ok' 지키는 중·채움 · 'bad' 깨짐 · 숫자 = 채우는 중 · 'end' 끝나야 안다
   const m = M.list[j]; if (!m) return null; const [k, v] = m;
@@ -634,6 +636,8 @@ function msState(M, j) { // 시험 중 미션 상태: 'ok' 지키는 중·채움
   if (k === 'nogaze') return M.gazeN > 0 ? 'bad' : 'ok';
   if (k === 'eye') return M.eyeMin < v - 1e-6 ? 'bad' : 'ok';
   if (k === 'aisus') return M.aiMax > v + 1e-6 ? 'bad' : 'ok';
+  if (k === 'scans') return M.scans > v ? 'bad' : 'ok'; // [t106] 스캔 n번 이하로 합격
+  if (k === 'stone') return E.ven && E.ven.n > 0 ? 'bad' : 'ok'; // [t106] 신들의 수능: 메두사와 눈이 마주쳐 굳은 적 없음 (exam-venue.js V.n)
   if (MS_COUNT[k]) { const n = M[MS_COUNT[k]] || 0; return n >= v ? 'ok' : n; }
   return 'end';
 }
@@ -661,6 +665,7 @@ function msEval(perfect) { // 합격한 시험의 미션 둘을 판정한다 →
       case 'bossall': { const r = E.B && E.B.res; return !!r && [0, 1, 2].every(i => r[i] && r[i].ok && r[i].score >= v - 1e-6); }
       case 'self': return selfOk >= v;
       case 'bolt': return M.boltOk >= v;
+      case 'wet': { const ws = E.qs.map((q, i) => [q, i]).filter(([q]) => q.wetA != null); return ws.length > 0 && ws.every(([q, i]) => E.answers[i] != null && E.answers[i] === q.answer); } // [t106] 가오카오: 물 먹은 안경으로 읽은(답이 갈렸던) 문제를 다 맞힘
       default: return msState(M, M.list.findIndex(m => m[0] === k && m[1] === v)) === 'ok';
     }
   };
@@ -1059,7 +1064,7 @@ function completeScan() {
     if (E.staff.some(s => s.visit && !s.out)) M.visit++;
     if (Math.abs(E.roll || 0) > 0.3) M.tilt++;
     if ((E.fog || 0) > 0.5) M.fog++;
-    if ((E.warp || 1) >= 1.5) M.warp++; }
+    if ((E.warp || 1) >= 1.5) M.warp++; M.scans++; }
   if (E.qs[E.qi].final) { E.glitch = 1; sfx.pulse(); sfx.warp(); }
   for (let j = 1; j <= G.gear.wide; j++) { const nq = E.qs[E.qi + j]; if (nq && !nq.final && !['listen', 'speak', 'essay'].includes(nq.kind)) nq.pre = true; } // 시제품 안경부터: 한 번 스캔에 다음 문제까지 읽는다 // 광각 렌즈: 다음 문제도 미리 읽음
   events.push({ type: 'scan', q: E.qi });

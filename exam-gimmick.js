@@ -187,17 +187,20 @@ function gmkHint(q0) { // 아래쪽 조작 안내 (examHint 맨 앞)
 }
 
 // ---- [t104] 단추 스티커 입실 장면을 새 목각 모델로 (12-07 승민: '예전 픽셀 연출이라 새 모델에 맞게 새로 연출') ----
-//  고개를 숙이면 내 가슴(목각 주인공 boy.json 의 몸통, 금단추 둘)이 화면 아래에서 올라오고, 앞쪽(화면 위)에서 목각 감독관(proctor.json)의
+//  내 몸통(목각 주인공 boy.json 의 재킷, 금단추 둘)이 화면 아래에서 올라와 화면을 채우고, 목각 감독관(proctor.json)의
 //  오른팔이 들어와 단추마다 스티커를 하나씩 꾹 붙이고 빠진다. 카메라에 붙여 맨 위에 그린다(책상에 묻히지 않게). 예전 상자 셔츠는 숨긴다.
+//  t106: 감독관이 마주 보는 시점(바로 세운 앞모습, 팔은 화면 오른쪽에서 가로로) — 예전 상자 셔츠 구도 그대로
 //  목각 모델을 못 쓰면(?mokgak=0 · 모델을 아직 받는 중) 예전 연출 그대로. 시각은 위의 STK_AT·STK_DUR
 const STK3D = (() => {
   // [t105] 12-07 승민: t104 장면(시험지 위에 몸통이 떠 있음)이 어색 → 예전 상자 셔츠처럼 고개를 숙여 시점을 내 몸통으로 옮기고, 화면 가득한 내 가슴 단추에 붙인다
+  // [t106] 12-07 승민: '내가 내려다보는 1인칭이 아니라, 상대방(감독관)이 내 옷을 바라보는 시점. 화면은 내 옷이 정방향으로 꽉 차게' (예전 상자 셔츠 그대로)
+  //   → 고개를 숙이지 않고, 몸통을 바로 세워(깃이 위) 앞에서 본 모습으로 화면 가득. 감독관 팔은 예전처럼 화면 오른쪽에서 가로로 들어와 단추마다 붙인다
   const QS = new URLSearchParams(location.search);
   if (!GMK.on || typeof THREE === 'undefined' || typeof WORLD === 'undefined' || QS.get('me3d') !== 'carve') return null;
   const V3 = THREE.Vector3, num = (k, d) => QS.get(k) != null ? +QS.get(k) : d;
   const BTN = [new V3(0.010, 0.457, 0.0035), new V3(0.008, 0.414, 0.0035)], MID = new V3(0.009, 0.4355, 0); // 목각 주인공 금단추 두 개 (모델 좌표, 단추 앞면)
-  const DIST = num('stkz', 0.3), FILL = num('stksc', 1.15), TILT = num('stktilt', -0.5), OY = num('stky', 0.04), DIP = num('stkdip', 0.6); // 몸통까지 거리 · 화면 폭의 몇 배로 채우나 · 기울기(가슴이 나를 보게) · 단추 가운데 높이(화면 높이 비율) · 고개 숙이는 각
-  const ADIR = new V3(num('stkdx', 0.95), num('stkdy', 0.6), num('stkdz', 0.15)).normalize(), ROLL = num('stkroll', 0), ASC = num('stkas', 0.28), EM = num('stkem', 0x70); // 감독관 팔이 들어오는 쪽(주먹 → 어깨: 화면 오른쪽 위 = 앞 통로에 선 감독관이 내려다보며 손을 뻗음) · 팔 크기(몸통 대비) · 몸통 밝기
+  const DIST = num('stkz', 0.3), FILL = num('stksc', 1.4), TILT = num('stktilt', -0.2), OY = num('stky', -0.1), DIP = num('stkdip', 0), YAW = num('stkyaw', 0.05), RZ = num('stkrz', 0.03); // 몸통까지 거리 · 화면 폭의 몇 배로 채우나 · 기울기(위가 조금 멀게, 예전 상자 셔츠 -0.3) · 단추 가운데 높이(화면 높이 비율) · 고개 숙이는 각(t106: 0 = 안 숙임) · 살짝 돌린 각
+  const ADIR = new V3(num('stkdx', 1), num('stkdy', 0.06), num('stkdz', 0.3)).normalize(), ROLL = num('stkroll', 0), ASC = num('stkas', 0.24), EM = num('stkem', 0x70), ARMS = QS.get('stkarm') !== '0'; // ARMS: 소매까지 (?stkarm=0 몸통만) // 감독관 팔이 들어오는 쪽(주먹 → 어깨: 화면 오른쪽에서 가로로, 예전 상자 셔츠의 팔처럼) · 팔 크기(몸통 대비) · 몸통 밝기
   const B = { ok: false };
   const b64 = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
   fetch('assets/carve/boy.json?v=b1').then(r => r.json()).then(meta => { // me-carve.js 와 같은 주소 (한 번만 받는다)
@@ -206,8 +209,9 @@ const STK3D = (() => {
     const uv = new Float32Array(take(n * 8)), idx = new Uint16Array(take(meta.tris * 6)), si = new Uint16Array(new Uint8Array(take(n * 4))), w8 = new Uint8Array(take(n * 4));
     const dom = v => { let b = 0; for (let k = 1; k < 4; k++) if (w8[v * 4 + k] > w8[v * 4 + b]) b = k; return meta.joints[si[v * 4 + b]]; };
     const ok = v => { const j = dom(v), y = pos[v * 3 + 1], z = pos[v * 3 + 2]; return z < 0.03 && (j === 'Spine' || (j === 'Hips' && y > 0.37)); }; // 몸통(재킷)만: 무릎·팔·머리·가슴 앞 오른손 조각은 뺀다
-    const keep = []; for (let t = 0; t < idx.length; t += 3) if (ok(idx[t]) && ok(idx[t + 1]) && ok(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
-    let x0 = 9, x1 = -9; for (const v of keep) { const y = pos[v * 3 + 1]; if (y > 0.4 && y < 0.48) { x0 = Math.min(x0, pos[v * 3]); x1 = Math.max(x1, pos[v * 3]); } } B.w = Math.max(0.2, Math.min(0.36, (x1 - x0) || 0.3)); // 단추 높이의 몸통 폭
+    const ARMJ = ['RightArm', 'RightForeArm', 'LeftArm', 'LeftForeArm'], okA = v => ARMS && ARMJ.includes(dom(v)); // [t106] 앞에서 보면 양옆에 소매가 보여야 화면이 옷으로 꽉 찬다 (손은 뺌)
+    const keep = [], body = []; for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; if (ok(a) && ok(b) && ok(c)) { keep.push(a, b, c); body.push(a, b, c); } else if ((ok(a) || okA(a)) && (ok(b) || okA(b)) && (ok(c) || okA(c))) keep.push(a, b, c); }
+    let x0 = 9, x1 = -9; for (const v of body) { const y = pos[v * 3 + 1]; if (y > 0.4 && y < 0.48) { x0 = Math.min(x0, pos[v * 3]); x1 = Math.max(x1, pos[v * 3]); } } B.w = Math.max(0.2, Math.min(0.36, (x1 - x0) || 0.3)); // 단추 높이의 몸통 폭 (소매 빼고)
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(keep); g.computeVertexNormals(); B.geo = g;
     const tx = new THREE.Texture(), img = new Image(); tx.flipY = false; img.onload = () => { tx.image = img; tx.needsUpdate = true; B.ok = true; }; img.src = 'assets/carve/boy.jpg?v=b1'; B.tex = tx;
   }).catch(e => { B.fail = true; console.warn('stk3d', e); });
@@ -242,9 +246,10 @@ const STK3D = (() => {
     const A = armPiece(); if (!A || !B.ok) return null;
     const root = new THREE.Group(), torso = new THREE.Group(), armG = new THREE.Group();
     const tm = new THREE.Mesh(B.geo, mat(B.tex, 'boy', EM)); tm.renderOrder = 9990; tm.onBeforeRender = r => r.clearDepth(); torso.add(tm); // 몸통을 그리기 전에 깊이를 지워 책상·손 위에 그린다
-    const st = stickerTex(), stk = BTN.map(p => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0135, 18), new THREE.MeshBasicMaterial({ map: st, transparent: true, fog: false })); m.position.copy(p).add(new V3(0, 0, 0.0025)); m.rotation.z = Math.PI; m.renderOrder = 9991; m.visible = false; torso.add(m); return m; }); // 스티커는 빛과 상관없이 또렷한 주황
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.275), new THREE.MeshBasicMaterial({ color: 0x24232a, transparent: true, fog: false })); bg.position.set(0, 0.4375, 0); bg.renderOrder = 9989; torso.add(bg); // [t106] 몸통·소매 사이 틈으로 책상·바닥이 비치지 않게 뒤에 깔아 두는 어두운 천 (몸통이 덮은 곳은 안 보인다)
+    const st = stickerTex(), stk = BTN.map(p => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0135, 18), new THREE.MeshBasicMaterial({ map: st, transparent: true, fog: false })); m.position.copy(p).add(new V3(0, 0, 0.0025)); m.renderOrder = 9991; m.visible = false; torso.add(m); return m; }); // 스티커는 빛과 상관없이 또렷한 주황
     const am = new THREE.Mesh(A.g, mat(A.tex, 'parm')); am.renderOrder = 9992; armG.add(am);
-    torso.quaternion.setFromEuler(new THREE.Euler(TILT, 0, Math.PI, 'XYZ')); // 뒤집어 '내려다본' 모습: 깃은 화면 아래, 배는 위. 가슴은 나를 보게 조금 기울인다
+    torso.quaternion.setFromEuler(new THREE.Euler(TILT, YAW, RZ, 'XYZ')); // [t106] 바로 세운 앞모습(깃이 위): 감독관이 내 옷을 마주 보는 시점
     armG.quaternion.setFromUnitVectors(A.ax.clone().negate(), ADIR); if (ROLL) armG.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ADIR, ROLL));
     root.add(torso); root.add(armG); root.visible = false; sc.add(root);
     return { root, torso, armG, A, stk, sc };
@@ -260,8 +265,8 @@ const STK3D = (() => {
     if (!want) { if (S) S.root.visible = false; return; }
     if (!S) S = build(EX.scene); if (!S) return; // 모델이 아직 없으면 예전 상자 셔츠 그대로
     if (EX.gadget && EX.gadget.shirt) EX.gadget.shirt.visible = false;
-    const t = I.t, inn = ease(cl(t / 0.5)) * (1 - ease(cl((t - 3.05) / 0.5))); // 고개를 숙이면 몸통이 화면 아래에서 올라와 화면을 채우고, 끝에 고개를 들며 내려간다
-    cam.rotation.x -= DIP * inn; cam.updateMatrixWorld(); // 시점이 내 몸통 쪽으로 (이 프레임만: 다음 프레임은 원래 자리에서 다시 계산된다)
+    const t = I.t, inn = ease(cl(t / 0.5)) * (1 - ease(cl((t - 3.05) / 0.5))); // 몸통이 화면 아래에서 올라와 화면을 채우고, 끝에 내려간다 (예전 상자 셔츠와 같은 움직임)
+    if (DIP) { cam.rotation.x -= DIP * inn; cam.updateMatrixWorld(); } // (t105 고개 숙이기: ?stkdip=0.6 일 때만. 이 프레임만 바꾸고 다음 프레임은 원래 자리에서 다시 계산된다)
     S.root.visible = true; S.root.position.copy(cam.position); S.root.quaternion.copy(cam.quaternion);
     const vh = 2 * DIST * Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), vw = vh * cam.aspect, SC = vw * FILL / B.w; // 화면 폭을 몸통으로 꽉 채우는 크기
     S.torso.scale.setScalar(SC); S.armG.scale.setScalar(SC * ASC);
