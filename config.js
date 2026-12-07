@@ -72,7 +72,7 @@ window.CONFIG = {
   check_gap_max: { value: 15, min: 3, max: 40, step: 0.5 },
   check_time: { value: 2.6, min: 0.5, max: 6, step: 0.1 },         // 내 책상 앞에 서 있는 시간(초)
   check_rate: { value: 2, min: 1, max: 5, step: 0.25 },            // 책상 앞에서 스캔하면 주시의 몇 배
-  glow_rate: { value: 0.35, min: 0, max: 2, step: 0.05 },          // 책상 앞에서 AI 답이 렌즈에 떠 있으면 (주시의 몇 배)
+  // [t110] glow_rate(책상 앞에서 렌즈에 답이 떠 있으면 의심이 오르던 규칙)는 12-08 승민이 뺐다
   calc_sus: { value: 0.3, min: 0, max: 0.9, step: 0.05 },          // 계산기 검사에 걸리면 오르는 의심도
   long_scan: { value: 1.5, min: 1, max: 3, step: 0.05 },           // LEET 긴 지문: 스캔 시간 배율
   essay_read: { value: 0.9, min: 0.2, max: 3, step: 0.1 },         // 서술형: 모범 답안 한 줄을 읽는 시간(초). 이 동안이 위험하다

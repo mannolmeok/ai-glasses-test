@@ -2,12 +2,12 @@
 // · AI마켓 '상품': 4개 진열(절반은 지금 구간), 시험 3판마다 새 진열, 새로고침 값 1 → +1 (새 진열 때 다시 1), 해외·외계에 처음 들어가면 무료 초기화권 1장
 // · AI마켓 '내 장비': 팔기 = 산 값 -1 (최소 1). 칸 장비는 가방 칸 + 2개까지 가질 수 있다
 // · 문고리에 건 가방: 칸 국내 3 · 해외 4 · 외계 5 (+1 안감 주머니). 가방에 담아 간 장비만 시험에서 듣는다 (0칸 장비는 가지고만 있으면 된다)
-// · 시험 중: 누르는 장비는 화면 왼쪽 끝 한 줄 버튼 (t108, PC: Z X C V Q E). 월가·인류의 마지막 시험은 가방을 걷어 가고, 인간 인증 시험은 장비를 못 쓴다
+// · 시험 중: 액티브 장비(누르는 장비)는 화면 왼쪽 끝 한 줄 버튼 (t108). [t110] 12-08 승민: 가방에 3개까지 · PC 키 Q E R (W 는 정면 보기 키라서). 월가·인류의 마지막 시험은 가방을 걷어 가고, 인간 인증 시험은 장비를 못 쓴다
 // 저장: G.items = { own: [id], pack: [id], shop: [{ id, sold }], np, rr, free, zmax, tog, fresh }
 // game.js 가 시험·고시원의 정해진 자리에서 ITEMS.* 를 부른다. 이 파일은 game.js 보다 먼저 읽히므로, 읽히는 순간에는 G·E·STATE 를 건드리지 않는다
 const ITEMS = (() => {
   const ZN = ['국내', '해외', '외계'], GC = ['#7d8798', '#2a8f9a', '#7b5cc4'];
-  const USE_NAME = { always: '늘 켜짐', press: '누르는 장비', hold: '꾹 누르는 장비', toggle: '켜고 끄는 장비', pre: '시험 전 장비', cond: '때가 오면 저절로', probe: '조사실 장비', bag: '가방 장비' };
+  const USE_NAME = { always: '늘 켜짐', press: '액티브 장비', hold: '액티브 · 꾹 누르기', toggle: '액티브 · 켜고 끄기', pre: '시험 전 장비', cond: '때가 오면 저절로', probe: '조사실 장비', bag: '가방 장비' };
   // [id, 이름, 값, 칸, 구간(0 국내 · 1 해외 · 2 외계), 열리는 때(이 시험에 합격한 뒤 · null 은 그 구간 처음부터), 쓰는 법, 효과, 덧붙임(횟수·대가), 그림, 3D 모델]
   const RAW = [
     ['ring', '진동 반지', 2, 1, 0, null, 'always', '돌아보기 직전 진동', '안드로이드 폰은 실제로 떨림 · 낌새 0.15초 길어짐', 'ring'], // [t108] 12-07 승민 '실제 진동'
@@ -16,8 +16,6 @@ const ITEMS = (() => {
     ['loupe', '돋보기 필름', 2, 1, 0, null, 'always', '스캔 시간 10% 단축', '', 'loupe'],
     ['timer', '타이머 손목시계', 2, 1, 0, null, 'always', '시험 시간 +5초', '교시마다', 'watch', 'g_watch'],
     ['flick', '튕기는 지우개', 2, 1, 0, null, 'press', '사용 시 감독관 3초 유인', '시험마다 1번 · 나를 볼 때 쓰면 적발', 'eraser', 'g_eraser'],
-    ['rec', '녹음 볼펜', 3, 1, 0, null, 'hold', '듣기 녹음 기준 완화', '듣기 문제에서 꾹 · 60%만 녹음해도 답', 'pen', 'g_pen'],
-    ['tea', '보리차 텀블러', 2, 1, 0, null, 'press', '한 모금에 의심 -20%', '교시마다 2번 · 보는 중엔 절반', 'tumbler'],
     ['lawyer', '변호사 명함', 2, 0, 0, null, 'probe', '압수 시 가장 싼 장비로', '조사실에서 · 가방 칸 안 차지', 'card'],
     ['matte', '무광 렌즈 코팅', 3, 1, 0, null, 'always', '주시 중 스캔 의심 20%↓', '일할 때 렌즈 둘레가 젖빛으로', 'lens'], // [t108] 12-07 승민 'HUD에 티가 나게'
     ['elim', '오답 지우개', 3, 1, 0, null, 'press', '시험지의 오답 둘을 지움', '교시마다 3번 · 지운 만큼 스캔이 짧아짐', 'eraserx'], // [t108] 12-07 승민: 칩 → 지우개가 보기를 지우는 연출
@@ -25,18 +23,12 @@ const ITEMS = (() => {
     ['energy', '에너지 드링크', 3, 1, 0, 'toeic', 'press', '4초 동안 스캔 2배', '교시마다 1번 · 뒤 3초 스캔 불가', 'can'],
     ['strap', '전파 차단 안경줄', 3, 1, 0, 'toeic', 'always', '전파 탐지 의심 40%↓', '전파가 오면 렌즈 둘레에서 막는 게 보임', 'strap'],
     ['blindmap', 'CCTV 사각 지도', 3, 1, 0, 'civil7', 'always', 'CCTV가 볼 때 오른쪽 위에 표시', 'CCTV 의심 25%↓ · 오기 직전에도 표시', 'map'], // [t108] 12-07 승민: 오른쪽 위 'CCTV 주시 중'
-    ['dark', '다크 모드 렌즈', 3, 1, 0, 'civil7', 'toggle', '켜면 렌즈 빛 의심 ×0.4', '켜 둔 동안 스캔 ×1.3 · 전환 0.5초', 'moon'],
     ['badge', '반장 배지', 3, 1, 0, 'civil7', 'always', '모범생 대우', '의심 50% 미만 ×0.6 · 넘으면 ×1.4', 'badge'],
-    ['sick', '장염 진단서', 3, 1, 0, 'civil7', 'press', '6초 화장실 · 의심 -50%', '시험마다 1번 · 그동안 AI가 지금 문제 풂 · 돌아오면 +10%', 'medcert'],
     ['lavender', '라벤더 향수', 3, 1, 0, 'civil7', 'always', '옆을 지나간 감독관이 졸 수도', '향이 묻고 몇 초 뒤 40%로 5초 졺 · 교시마다 감독관마다 한 번', 'perfume'], // [t108] 12-07 승민: 디퓨저 → 지나가는 감독관에게 묻는 향수 (확률로 졺)
-    ['mark', '책갈피 칩', 4, 1, 0, 'cpa', 'always', '스캔 멈춰도 3초간 유지', '', 'bookmark'],
+    ['mark', '캐시 메모리 칩', 4, 1, 0, 'cpa', 'always', '손을 떼도 스캔이 3초에 걸쳐 줄어듦', '그 안에 다시 누르면 남은 데서 이어서', 'chipcache'], // [t110] 12-08 승민: 책갈피 칩 → 임시 저장(캐시), 저장된 구간이 3초 동안 점점 사라진다
     ['lining', '안감 주머니', 4, 0, 0, 'cpa', 'bag', '가방 안쪽 그물 주머니 +1칸', '한 칸짜리 장비만 · 가방 칸 안 차지', 'pocket'], // [t108] 12-07 승민: 가방 안쪽 그물 주머니 (한 칸짜리만)
-    ['laser', '레이저 포인터', 4, 1, 0, 'cpa', 'press', 'CCTV 6초 하얗게', '시험마다 1번 · 다음 교시 CCTV 1.5배', 'laser'],
     ['safe', '이중 금고', 5, 0, 1, null, 'probe', '압수 30% 확률로 방어', '조사실에서 · 가방 칸 안 차지', 'safe'], // [t108] 12-07 승민 '50%는 너무 큰 것 같다' → 30% (임시)
-    ['bone', '골전도 이어폰', 6, 1, 1, null, 'always', '답이 렌즈에 안 뜸', '책상 검사 때 렌즈 빛 의심 0', 'ear'],
-    ['second', 'AI 두 번째 의견', 6, 1, 1, null, 'always', '자신 없는 답 2순위 표시', 'AI 확신 70% 미만일 때', 'bubbles'],
-    ['tiepin', '넥타이핀 프롬프터', 6, 1, 1, null, 'always', '대본 읽기 30% 단축', '면접 시험', 'tie'],
-    ['steno', '속기 만년필', 5, 1, 1, null, 'always', '옮겨 쓰기 40% 단축', '서술형 시험', 'fpen'],
+    ['bone', '골전도 이어폰', 6, 1, 1, null, 'always', '새 효과를 고르는 중', '렌즈 빛 의심 규칙을 빼서 지금은 효과 없음', 'ear'], // [t110] 12-08 승민 '새 효과로 살리기' → 다음 보드에서 고른다
     ['parry', '받아치기 스톱워치', 6, 1, 1, null, 'press', '낌새에 맞춰 누르면 무효', '낌새 0.3초 안 · 속임수엔 낭비 · 15초 대기', 'stopwatch'],
     ['lowpow', '저전력 모드', 5, 1, 1, null, 'toggle', '탐지에 안 잡힘, AI 반만', '켜면 전파·드론·검사 의심 0 · 오답 둘만 지움', 'lowbat'],
     ['gum', '껌 나눠 주기', 5, 1, 1, null, 'pre', '비밀 감독관 찾기', '앞자리 비밀 감독관 표시 · 시작 의심 +5%', 'gum'],
@@ -57,14 +49,16 @@ const ITEMS = (() => {
     // [새 틀 4단계] 브로커에게서만 (텔레그램, 토익 앞): 상점 진열에는 안 나온다
     ['cam', '초소형 단추 카메라', 3, 1, 0, null, 'press', '사진 1장 · 8초 뒤 브로커 풀이', '시험마다 1번 · 브로커에게서만', 'camera', null, 'broker'],
   ];
-  const GONE = { bottle: 2, stand: 3, rx: 3, misprint: 3, coffee: 4, calm: 3 }; // [t108] 12-07 승민이 뺀 장비 (산 값)
+  const GONE = { bottle: 2, stand: 3, rx: 3, misprint: 3, coffee: 4, calm: 3, dark: 3, sick: 3, rec: 3, laser: 4, second: 6, steno: 5, tea: 2, tiepin: 6 }; // [t108] 12-07 · [t110] 12-08 승민이 뺀 장비 (산 값)
   const DEFS = RAW.map(r => ({ id: r[0], n: r[1], c: r[2], s: r[3], z: r[4], u: r[5], k: r[6], d: r[7], x: r[8], ic: r[9], m: r[10] || null, b: r[11] === 'broker' })), DEF = {};
   DEFS.forEach(d => { DEF[d.id] = d; });
-  const PART_MAX = { tea: 2, elim: 3, energy: 1 }, EXAM_MAX = { flick: 1, sick: 1, laser: 1, freeze: 1, teleport: 1, cam: 1 };
-  const KEYS = ['Z', 'X', 'C', 'V', 'Q', 'E'], AI_TYPES = { robot: 1, omega: 1, holo: 1, webcam: 1 };
+  const PART_MAX = { elim: 3, energy: 1 }, EXAM_MAX = { flick: 1, freeze: 1, teleport: 1, cam: 1 };
+  const KEYS = ['Q', 'E', 'R'], ACT_MAX = 3, AI_TYPES = { robot: 1, omega: 1, holo: 1, webcam: 1 };
   const STAFF_HOW = { watch: 1, check: 1, webcam: 1, peek: 1, mole: 1, gaze: 1, eyeline: 1, looks: 1, ear: 1, mind: 1, family: 1 }; // 감독관이 나를 봐서 걸린 것 (존재감 지우개가 막는 것)
   const isBtn = d => !!d && (d.k === 'press' || d.k === 'hold' || d.k === 'toggle');
-  const P = { pop: null, shake: -9, spin: -9, ppage: 0 }; // 상점·가방 화면의 잠깐 상태 (저장 안 함)
+  const actN = S => S.pack.filter(id => isBtn(DEF[id])).length, canAct = (S, d) => !isBtn(d) || actN(S) < ACT_MAX; // [t110] 액티브 장비는 가방에 3개까지 (12-08 승민)
+  const actTrim = S => { let n = 0; S.pack = S.pack.filter(id => !isBtn(DEF[id]) || ++n <= ACT_MAX); };
+  const P = { pop: null, shake: -9, spin: -9, ppage: 0, why: '' }; // 상점·가방 화면의 잠깐 상태 (저장 안 함)
   const inR = (h, x, y, w, hh) => !!h && h[0] >= x && h[0] <= x + w && h[1] >= y && h[1] <= y + hh;
 
   // ---- 저장 · 진열 ----------------------------------------------------------------------
@@ -91,6 +85,7 @@ const ITEMS = (() => {
     S.tog = S.tog && typeof S.tog === 'object' ? S.tog : {};
     if (S.zmax == null) S.zmax = zoneNow();
     while (used(S) > cap(S)) S.pack.pop();
+    actTrim(S);
     if (!S.shop.length) stock(S);
     return S;
   }
@@ -107,7 +102,7 @@ const ITEMS = (() => {
 
   // ---- 그림: 단순한 도형 아이콘 (12-06 승민 icons B). 3D 모델이 있는 셋은 모델을 찍은 그림 ----
   const THUMB = {};
-  for (const m of ['g_watch', 'g_pen', 'g_eraser']) { const im = new Image(); im.onload = () => { THUMB[m] = im; }; im.src = 'assets/gear/t_' + m.slice(2) + '.png?v=g1'; }
+  for (const m of ['g_watch', 'g_eraser']) { const im = new Image(); im.onload = () => { THUMB[m] = im; }; im.src = 'assets/gear/t_' + m.slice(2) + '.png?v=g1'; }
   function icon(b, d, x, y, s) {
     if (d.m && THUMB[d.m]) { b.fillStyle = '#e9ecf2'; b.fillRect(x, y, s, s); b.drawImage(THUMB[d.m], x, y, s, s); b.fillStyle = GC[d.z]; b.fillRect(x, y, s, 3 * s / 40); return; }
     const u = s / 40, c = GC[d.z], ink = '#1d2433', lt = '#dfe5ee', bg = '#eef1f6';
@@ -131,8 +126,6 @@ const ITEMS = (() => {
       case 'loupe': Ln(25, 25, 36, 36, ink, 6); D(17, 17, 9, '#bfe6ff'); O(17, 17, 10, ink, 3); D(13, 13, 2.5, '#ffffff'); break;
       case 'watch': R(15, 3, 10, 34, ink); D(20, 20, 11, c); D(20, 20, 8, lt); R(19, 14, 2, 7, ink); R(19, 19, 6, 2, ink); break;
       case 'eraser': rot(19, 23, -0.5, () => { r0(-12, -6, 24, 12, '#f4f4f8'); r0(-12, -6, 11, 12, c); }); Ln(30, 9, 36, 4, ink, 1.6); Ln(32, 14, 39, 13, ink, 1.6); Ln(26, 6, 28, 1, ink, 1.6); break;
-      case 'pen': rot(20, 21, -0.7, () => { r0(-3, -15, 6, 24, c); r0(-3, 9, 6, 3, ink); tri0([[-3, 12], [3, 12], [0, 18]], ink); }); D(31, 9, 3.5, '#e8453e'); break;
-      case 'tumbler': R(12, 8, 16, 28, c); R(12, 8, 16, 5, ink); R(15, 17, 10, 11, lt); R(13, 36, 14, 1.5, ink); break;
       case 'bottle': R(15, 13, 12, 25, '#8fcdf5'); R(17, 7, 8, 6, '#cfe9fb'); R(17, 4, 8, 4, '#2b6fd6'); R(15, 21, 12, 7, c); R(17, 15, 2, 20, '#ffffff'); break;
       case 'card': R(5, 10, 30, 20, '#9aa4b4'); R(6, 11, 28, 18, '#ffffff'); R(6, 11, 5, 18, c); R(14, 14, 16, 2.5, ink); R(14, 20, 12, 2, '#8a94a4'); R(14, 24, 9, 2, '#8a94a4'); break;
       case 'lens': D(20, 20, 10, c); O(20, 20, 12, ink, 3); Ln(13, 24, 24, 13, lt, 2.5); break;
@@ -145,20 +138,14 @@ const ITEMS = (() => {
       case 'strap': b.setLineDash([2 * u, 2 * u]); b.strokeStyle = c; b.lineWidth = 2 * u; b.beginPath(); b.moveTo(x + 6 * u, y + 15 * u); b.quadraticCurveTo(x + 20 * u, y + 46 * u, x + 34 * u, y + 15 * u); b.stroke(); b.setLineDash([]); O(12, 14, 6, ink, 3); O(28, 14, 6, ink, 3); R(17, 13, 6, 2, ink); break;
       case 'map': R(5, 9, 30, 23, lt); R(15, 9, 1, 23, '#b9c0cc'); R(25, 9, 1, 23, '#b9c0cc'); Pg([[11, 14], [21, 29], [5, 29]], 'rgba(232,69,62,0.4)'); R(8, 11, 7, 4, ink); D(29, 26, 3, '#2a9a5a'); break;
       case 'paper': R(9, 4, 23, 32, '#b9c0cc'); Pg([[10, 5], [25, 5], [31, 11], [31, 35], [10, 35]], '#ffffff'); Pg([[25, 5], [25, 11], [31, 11]], '#c9ced8'); R(13, 14, 14, 1.6, '#9aa4b4'); R(13, 19, 14, 1.6, '#9aa4b4'); R(13, 24, 10, 1.6, '#9aa4b4'); Ln(16, 30, 19, 33, '#e8453e', 2); Ln(19, 33, 26, 25, '#e8453e', 2); break;
-      case 'moon': R(0, 0, 40, 40, '#1d2433'); D(20, 20, 11, '#f5cc4a'); D(25, 16, 10, '#1d2433'); D(31, 29, 1.3, '#ffffff'); D(9, 11, 1.1, '#ffffff'); D(12, 31, 0.9, '#ffffff'); break;
       case 'badge': R(13, 22, 5, 14, c); R(22, 22, 5, 14, c); D(20, 16, 10, '#f5cc4a'); D(20, 16, 6.5, '#d9a520'); star(20, 16, 5, '#fff1b8'); break;
-      case 'laser': rot(16, 25, -0.6, () => { r0(-10, -3, 20, 6, ink); r0(8, -2, 3, 4, '#e8453e'); }); Ln(26, 17, 37, 7, '#ff3b30', 2); D(37, 6, 2.2, '#ff8a80'); break;
-      case 'medcert': sheet(); R(18, 9, 5, 14, '#e8453e'); R(13.5, 13.5, 14, 5, '#e8453e'); R(13, 28, 15, 1.6, '#9aa4b4'); R(13, 31, 10, 1.6, '#9aa4b4'); break;
       case 'flower': R(10, 33, 20, 5, c); R(19, 15, 2, 19, '#3f7a4a'); R(12, 21, 2, 13, '#3f7a4a'); R(26, 21, 2, 13, '#3f7a4a'); for (const [fx, fy] of [[20, 7], [13, 14], [27, 14]]) { D(fx, fy, 2.8, '#8a6cd6'); D(fx, fy + 3.5, 2.6, '#a78bea'); D(fx, fy + 7, 2.3, '#8a6cd6'); } break;
       case 'bookmark': Pg([[13, 4], [27, 4], [27, 36], [20, 29], [13, 36]], c); R(16, 9, 8, 2, lt); R(16, 13, 8, 2, lt); break;
       case 'pocket': R(8, 10, 24, 24, c); R(8, 10, 24, 6, ink); b.setLineDash([2 * u, 2 * u]); b.strokeStyle = lt; b.lineWidth = 1.2 * u; b.strokeRect(x + 11 * u, y + 19 * u, 18 * u, 12 * u); b.setLineDash([]); break;
       case 'cup': R(13, 4, 2, 7, '#9aa4b4'); R(19, 2, 2, 8, '#9aa4b4'); O(29, 24, 4.5, ink, 2.5); R(10, 14, 17, 20, '#ffffff'); R(10, 14, 17, 1.5, '#9aa4b4'); R(10, 21, 17, 7, c); R(8, 34, 21, 2, ink); break;
       case 'safe': R(6, 6, 28, 28, ink); R(9, 9, 22, 22, c); O(20, 20, 6, lt, 2.5); R(19, 14, 2, 6, lt); R(31, 12, 2, 5, lt); R(31, 23, 2, 5, lt); break;
       case 'ear': O(20, 15, 9, ink, 3.5); R(0, 15, 40, 12, bg); R(8, 14, 6, 14, c); R(26, 14, 6, 14, c); R(9, 26, 4, 5, ink); R(27, 26, 4, 5, ink); break;
-      case 'bubbles': D(15, 15, 10, c); Pg([[9, 21], [6, 30], [15, 23]], c); D(27, 25, 9, ink); Pg([[31, 31], [35, 37], [25, 33]], ink); D(11, 15, 1.7, '#ffffff'); D(15, 15, 1.7, '#ffffff'); D(19, 15, 1.7, '#ffffff'); D(27, 25, 2.6, '#ffffff'); break;
       case 'battery': R(4, 12, 29, 16, ink); R(33, 16, 4, 8, ink); R(7, 15, 23, 10, c); Pg([[20, 16], [14, 21], [18, 21], [16, 25], [24, 19], [20, 19]], '#ffe14a'); break;
-      case 'tie': Pg([[17, 6], [23, 6], [22, 11], [18, 11]], ink); Pg([[18, 11], [22, 11], [27, 30], [20, 36], [13, 30]], c); R(9, 18, 22, 3, '#d9a520'); D(9, 19.5, 2.2, '#f5cc4a'); break;
-      case 'fpen': rot(19, 19, -0.75, () => { r0(-3, -16, 6, 20, ink); r0(-3, -16, 6, 4, c); tri0([[-3, 4], [3, 4], [0, 14]], '#d9a520'); }); Ln(24, 31, 37, 31, c, 1.6); Ln(27, 35, 37, 35, c, 1.6); break;
       case 'stopwatch': R(17, 4, 6, 4, ink); R(29, 8, 4, 3, ink); D(20, 22, 12, ink); D(20, 22, 9.5, lt); Ln(20, 22, 20, 14.5, '#e8453e', 2); Ln(20, 22, 25, 25, ink, 1.6); D(20, 22, 1.6, ink); break;
       case 'lowbat': R(6, 13, 25, 14, ink); R(31, 17, 4, 6, ink); R(8, 15, 21, 10, bg); R(9, 16, 5, 8, '#e8453e'); R(17, 30, 6, 2, c); R(15, 33, 10, 2, c); break;
       case 'gum': R(10, 7, 5, 8, '#f4f4f8'); R(16, 6, 5, 9, '#f4f4f8'); R(22, 7, 5, 8, '#f4f4f8'); R(7, 13, 26, 16, c); R(7, 13, 26, 4, ink); R(11, 22, 18, 2, '#ffffff'); break;
@@ -176,6 +163,7 @@ const ITEMS = (() => {
       case 'freeze': R(15, 3, 10, 34, ink); D(20, 20, 11, '#7fc3ff'); D(20, 20, 8, lt); R(16, 15, 3, 10, ink); R(21, 15, 3, 10, ink); break;
       case 'camera': R(6, 14, 28, 16, ink); R(8, 16, 24, 12, '#3a4458'); D(20, 22, 6, ink); D(20, 22, 4, '#2a6fd6'); D(18.5, 20.5, 1.4, '#cfe4ff'); D(29, 17.5, 1.2, '#e8453e'); R(12, 11, 6, 3, ink); break;
       case 'eraserx': rot(18, 24, -0.35, () => { r0(-13, -7, 26, 14, '#f4f4f8'); r0(-13, -7, 12, 14, c); }); R(26, 5, 11, 2, ink); R(26, 9, 9, 2, ink); Ln(27, 3, 37, 13, '#e8453e', 2); D(9, 35, 1.6, '#b8b2a0'); D(14, 37, 1.3, '#b8b2a0'); break; // [t108] 오답 지우개: 보기 줄에 빨간 빗금
+      case 'chipcache': chip(); R(16, 15.5, 8, 2.2, '#ffffff'); R(16, 19, 8, 2.2, '#ffffff'); R(16, 22.5, 4, 2.2, 'rgba(255,255,255,0.4)'); break; // [t110] 캐시 메모리 칩: 칩 안의 저장 줄 (마지막 줄은 사라지는 중)
       case 'chiproute': chip(); D(15.5, 24.5, 1.6, '#ffffff'); D(19, 21, 1.4, '#ffffff'); D(22.5, 17.5, 1.4, '#ffffff'); Pg([[22, 14], [27, 14], [27, 19]], '#ffffff'); break; // [t108] 동선 예측 칩: 칩 위에 점선 화살표
       case 'perfume': R(14, 15, 14, 19, '#cdb8f2'); R(14, 15, 14, 19, 'rgba(138,108,214,0.35)'); R(16, 25, 10, 7, c); R(17, 10, 8, 5, ink); R(19, 6, 4, 4, '#d9a520'); D(32, 8, 1.6, '#a78bea'); D(35, 13, 1.3, '#a78bea'); D(31, 15, 1.1, '#a78bea'); break; // [t108] 라벤더 향수병
       case 'button': R(7, 24, 26, 9, ink); D(20, 21, 9, '#e8453e'); D(20, 19, 9, '#ff6a62'); R(18.5, 13, 3, 8, lt); break;
@@ -249,7 +237,7 @@ const ITEMS = (() => {
       if (a !== 'ipok') return true;
       const S = st(), p = P.pop; P.pop = null;
       if (p.kind === 'buy') { const o = S.shop[p.idx], d = o && DEF[o.id];
-        if (d && !o.sold && G.cr >= d.c) { G.cr -= d.c; o.sold = true; S.own.push(d.id); if (d.s > 0 && used(S) + d.s <= cap(S, d)) S.pack.push(d.id); // 빈칸이 있으면 가방에 바로 넣는다
+        if (d && !o.sold && G.cr >= d.c) { G.cr -= d.c; o.sold = true; S.own.push(d.id); if (d.s > 0 && used(S) + d.s <= cap(S, d) && canAct(S, d)) S.pack.push(d.id); // 빈칸이 있으면 가방에 바로 넣는다 (액티브는 3개까지)
           hv.order.push({ id: d.id, name: d.n, item: true }); sfx.buy(); events.push({ type: 'item', act: 'buy', id: d.id }); save(); } }
       else if (p.kind === 'sell') { const id = S.own[p.idx], d = DEF[id];
         if (d) { S.own.splice(p.idx, 1); S.pack = S.pack.filter(x => x !== id); while (used(S) > cap(S)) S.pack.pop(); G.cr += sellV(d); sfx.buy(); events.push({ type: 'item', act: 'sell', id }); save(); } }
@@ -261,7 +249,7 @@ const ITEMS = (() => {
     if (a === 'ireroll') { const S = st(), c = 1 + S.rr; hv.page = 0;
       if (S.free > 0) { S.free--; stock(S); P.spin = now; sfx.flip(); save(); } // 무료 초기화권: 값도 안 오른다
       else if (G.cr < c) { sfx.no(); P.shake = now; } else { G.cr -= c; S.rr++; stock(S); P.spin = now; sfx.flip(); save(); } return true; }
-    if (a === 'pkin') { const S = st(), d = DEF[b]; if (!d || !S.own.includes(b) || S.pack.includes(b)) return true; if (used(S) + d.s > cap(S, d)) { sfx.no(); P.shake = now; } else { S.pack.push(b); sfx.flip(); save(); } return true; }
+    if (a === 'pkin') { const S = st(), d = DEF[b]; if (!d || !S.own.includes(b) || S.pack.includes(b)) return true; if (!canAct(S, d)) { sfx.no(); P.shake = now; P.why = 'act'; } else if (used(S) + d.s > cap(S, d)) { sfx.no(); P.shake = now; P.why = ''; } else { S.pack.push(b); sfx.flip(); save(); } return true; }
     if (a === 'pkout') { const S = st(); S.pack = S.pack.filter(x => x !== b); sfx.flip(); save(); return true; }
     if (a === 'pkpage' || (hv.view === 'bag' && (a === 'npage' || a === 'lpage'))) { P.ppage += Number(b) || 0; return true; }
     return false;
@@ -283,12 +271,13 @@ const ITEMS = (() => {
     // 화면 아래: 아직 안 넣은 내 장비
     const rest = S.own.map(id => DEF[id]).filter(d => d && d.s > 0 && !S.pack.includes(d.id)), per = 7, pages = Math.max(1, Math.ceil(rest.length / per)); P.ppage = Math.max(0, Math.min(pages - 1, P.ppage));
     const show = rest.slice(P.ppage * per, P.ppage * per + per), iw = 50, step = 66, x0 = L.W / 2 - (show.length * step - (step - iw)) / 2, y0 = L.H - 108;
-    show.forEach((d, i) => { const x = x0 + i * step, hot = inR(hover, x - 4, y0 - 4, iw + 8, iw + 26), y = y0 - (hot ? 4 : 0); b.globalAlpha = 0.45 * a; k.R(x + 3, y + iw - 2, iw - 6, 5, '#000000'); b.globalAlpha = a; icon(b, d, x, y, iw);
+    show.forEach((d, i) => { const x = x0 + i * step, hot = inR(hover, x - 4, y0 - 4, iw + 8, iw + 26), y = y0 - (hot ? 4 : 0), ac = isBtn(d); b.globalAlpha = 0.45 * a; k.R(x + 3, y + iw - 2, iw - 6, 5, '#000000'); b.globalAlpha = a * (ac && actN(S) >= ACT_MAX ? 0.45 : 1); icon(b, d, x, y, iw); b.globalAlpha = a;
+      if (ac) { k.R(x - 4, y - 5, 32, 13, '#2a6ad9'); k.T('액티브', x + 12, y + 2, 8, '#ffffff', 'center', 800); } // [t110] 액티브 장비 표시 (가방에 3개까지)
       if (hot) { b.strokeStyle = '#ffffff'; b.lineWidth = 1.5; b.strokeRect(x - 1, y - 1, iw + 2, iw + 2); tag(d.d, x + iw / 2, y - 14, true); }
       if (d.s === 2) { k.R(x + iw - 22, y - 5, 26, 13, '#1d2433'); k.T('2칸', x + iw - 9, y + 2, 9, '#ffffff', 'center', 800); }
       let fs = 9; while (k.TW(d.n, fs, 700) > step - 4 && fs > 7) fs--; k.TO(d.n, x + iw / 2, y0 + iw + 10, fs, '#ffffff'); btns.push({ x: x - 4, y: y0 - 4, w: iw + 8, h: iw + 22, key: 'pkin:' + d.id }); });
     if (pages > 1) { if (P.ppage > 0) btns.push({ ...tag('<', x0 - 20, y0 + 25, false), key: 'pkpage:-1' }); if (P.ppage < pages - 1) btns.push({ ...tag('>', x0 + show.length * step + 6, y0 + 25, false), key: 'pkpage:1' }); }
-    tag(`가방 ${used(S) - (li ? 1 : 0)} / ${capB(S)}칸${lin(S) ? ` · 그물 주머니 ${li ? 1 : 0} / 1` : ''}${full ? ' · 칸이 모자라요' : ''}`, L.W / 2, 16, full, full ? '#8a1f1f' : null);
+    tag(`가방 ${used(S) - (li ? 1 : 0)} / ${capB(S)}칸${lin(S) ? ` · 그물 주머니 ${li ? 1 : 0} / 1` : ''} · 액티브 ${actN(S)} / ${ACT_MAX}${full ? (P.why === 'act' ? ' · 액티브는 3개까지' : ' · 칸이 모자라요') : ''}`, L.W / 2, 16, full, full ? '#8a1f1f' : null);
     if (!S.own.some(id => DEF[id].s > 0)) tag('가진 장비가 없어요 · 노트북 AI마켓에서 사요', L.W / 2, L.H - 70, false);
     else if (!rest.length && packed.length) tag('가진 장비를 다 넣었어요', L.W / 2, L.H - 70, false);
     if (S.pack.includes('bribe')) tag('두툼한 봉투: 시험마다 크레딧 1 · 못 내면 빨간 등 +2', L.W / 2, 38, false, '#5a1a1a');
@@ -305,19 +294,18 @@ const ITEMS = (() => {
   function watcher() { return E.staff.find(s => s.phase === 'watch' && !s.out && !(s.blink > 0) && !s.bribed); }
   function think(R, s, text) { if (R.has.thought) R.th = { text: `${s.name}: ${text}`, t: 0 }; }
   function examStart(ti, T, title) {
-    const R = { on: false, timeAdd: 0, list: [], has: {}, key: {}, uses: {}, pu: {}, part: 0, cd: {}, act: {}, aft: {}, tog: {}, togT: {}, rects: [], fs: [], q: [], fl: {}, tq: [] };
+    const R = { on: false, timeAdd: 0, list: [], has: {}, key: {}, uses: {}, pu: {}, part: 0, cd: {}, act: {}, aft: {}, tog: {}, togT: {}, rects: [], fs: [], q: [], fl: {}, tq: [], dn: {} };
     if (title) return R; // 타이틀 뒤에 깔리는 시험장
     const S = st(), packed = S.pack.filter(id => S.own.includes(id));
-    if (T.mech.includes('human')) { if (packed.length) R.q.push(['인간 인증 시험 · 장비를 쓸 수 없다', PAL.warn]); return R; } // 12-06 승민: 인간 인증 시험엔 장치·장비 없음
+    if (T.mech.includes('human')) { R.lock = packed.filter(id => DEF[id] && DEF[id].s > 0); return R; } // 12-06 승민: 인간 인증 시험엔 장치·장비 없음 · [t110] 글씨 대신 왼쪽 장비 칸이 잠긴 채 잠깐 보인다 (drawLock)
     if (window.BOSS && BOSS[T.id] && params.get('boss') !== 'old') { if (packed.length && !(typeof BOON !== 'undefined' && BOON.bagScene(T))) R.q.push(['입구에서 가방을 걷어 갔다 · 안경만 쓰고 들어간다', PAL.warn]); return R; } // [5단계 ②] 새 틀은 가방 걷는 장면으로 (boss-boon.js) // 월가·인류의 마지막 시험: 안경만 (가방 걷는 장면은 5단계)
     R.on = true; R.list = packed; packed.forEach(id => { R.has[id] = true; });
     let n = 0; for (const id of packed) if (isBtn(DEF[id]) && n < KEYS.length) R.key[id] = KEYS[n++];
-    R.tog = { dark: !!(R.has.dark && S.tog.dark), lowpow: !!(R.has.lowpow && S.tog.lowpow), persona: R.has.persona ? (S.tog.persona === 'b' ? 'b' : 'c') : null };
+    R.tog = { lowpow: !!(R.has.lowpow && S.tog.lowpow), persona: R.has.persona ? (S.tog.persona === 'b' ? 'b' : 'c') : null };
     if (R.has.timer) R.timeAdd = 5;
     const g = G.gear; // 시험 동안만 바꾼다 (고시원에 돌아가면 syncGear 가 되돌린다)
     if (R.has.molar) g.earbud = Math.max(g.earbud || 0, 4);
-    if (R.has.bone) g.autooff = Math.max(g.autooff || 0, 1);
-    if (R.has.hat && ['metal', 'glasscheck', 'sticker'].some(m => T.mech.includes(m))) { R.hatOff = true; R.q.push(['입실 검사 때문에 모자를 벗었다', PAL.warn]); }
+    if (R.has.hat && ['metal', 'glasscheck', 'sticker'].some(m => T.mech.includes(m))) R.hatOff = true; // [t110] 글씨 대신 왼쪽 모자 그림에 빨간 줄
     R.needFk = !!(R.has.parry || R.has.thought || R.has.eyelock); // 낌새가 진짜인지 속임수인지 낌새가 뜰 때 미리 정해 둔다
     if (R.timeAdd) R.tfx = { part: -1 }; // [t108] 타이머 손목시계: 교시 시작 직전 오른쪽 위 시계가 +5초 올라가는 연출 (12-07 승민)
     return R;
@@ -326,38 +314,34 @@ const ITEMS = (() => {
     const R = E && E.it; if (!R || !R.on) return;
     if (R.has.gum) E.sus = Math.min(0.9, E.sus + 0.05);
     if (R.has.bribe) { const el = E.staff.filter(s => !AI_TYPES[s.type] && !s.bossCtl && !s.bribed); // [5단계 ③] SAT 한패 관리관은 이미 내 편
-      if (el.length) { if (G.cr >= 1) { G.cr -= 1; const s = el[Math.floor(rng() * el.length)]; s.bribed = true; R.q.push([`두툼한 봉투 · 매수한 감독관: ${s.name} (크레딧 1)`, PAL.good]); }
-        else { addLamp('tip'); addLamp('tip'); addNews('reg', '두툼한 봉투: 봉투 값을 못 받은 감독관이 제보했다'); R.q.push(['봉투 값을 못 냈다 · 감독관이 제보했다 (빨간 등 +2)', PAL.bad]); } } }
+      if (el.length) { if (G.cr >= 1) { G.cr -= 1; const s = el[Math.floor(rng() * el.length)]; s.bribed = true; } // [t110] 글씨 대신 매수한 감독관 머리 위 '매수' 표시만
+        else { addLamp('tip'); addLamp('tip'); addNews('reg', '두툼한 봉투: 봉투 값을 못 받은 감독관이 제보했다'); R.bribeFail = true; } } } // [t110] 글씨 대신 왼쪽 봉투 그림에 빨간 줄 (폰 뉴스에 한 줄)
   }
-  function deny(d, text) { sfx.no(); say(`${d.n}: ${text}`, PAL.warn); return false; }
+  function deny(d, why) { sfx.no(); const R = run(); if (R) R.dn[d.id] = now; return false; } // [t110] 12-08 승민 '글씨 대신 안경 화면·연출': 못 쓰면 그 장비 버튼이 흔들린다 (why 는 읽는 사람용)
   const EFFECT = {
-    cam(R, d) { if (typeof gmkCamBlocked === 'function' && gmkCamBlocked()) return false; /* [5단계 ①] 감정평가사 스티커: 꾹 눌러 들춰야 찍힌다 (exam-gimmick.js) */ const q = cur(); if (!scanQ(q) || E.ai || E.fb || R.camQ) return deny(d, '지금은 찍을 문제가 없다'); R.camQ = { qi: E.qi, t: 8 }; sfx.flip(); say('찰칵! 브로커에게 보냄 · 8초 뒤 풀이', PAL.hud); return true; }, // [새 틀 4단계] 초소형 단추 카메라: 기다리는 동안 고개를 들어도 된다
-    flick(R, d) { const w = watcher(); if (w) { E.sus = 1; E.source = { how: 'watch', by: w }; say('지우개를 튕기다 들켰다!', PAL.bad); getCaught(); return true; } // 12-05 승민: 나를 볼 때 튕기면 적발
+    cam(R, d) { if (typeof gmkCamBlocked === 'function' && gmkCamBlocked()) return false; /* [5단계 ①] 감정평가사 스티커: 꾹 눌러 들춰야 찍힌다 (exam-gimmick.js) */ const q = cur(); if (!scanQ(q) || E.ai || E.fb || R.camQ) return deny(d, '지금은 찍을 문제가 없다'); R.camQ = { qi: E.qi, t: 8 }; R.shot = 0.3; sfx.flip(); return true; }, // [t110] 찰칵: 렌즈 둘레가 하얗게 번쩍 · 기다리는 8초는 버튼에 차오름 // [새 틀 4단계] 초소형 단추 카메라: 기다리는 동안 고개를 들어도 된다
+    flick(R, d) { const w = watcher(); if (w) { E.sus = 1; E.source = { how: 'watch', by: w }; getCaught(); return true; } // 12-05 승민: 나를 볼 때 튕기면 적발
       const my = myU(), c = E.staff.filter(s => !s.fixed && !s.out && !s.bossCtl && !(s.blink > 0) && s.type !== 'webcam' && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'tell'));
       if (!c.length) return deny(d, '지우개를 맞힐 데가 없다');
-      const s = c.sort((a, b) => Math.abs(a.u - my) - Math.abs(b.u - my))[0]; setPhase(s, 'stand', 3); s.away = true; sfx.pencil(); say('톡! 감독관이 지우개 소리 쪽을 본다 (3초)', PAL.good); return true; },
-    tea(R) { const v = watcher() ? 0.1 : 0.2; E.sus = Math.max(0, E.sus - v); sfx.bubble(); say(`보리차 한 모금 · 의심 -${Math.round(v * 100)}%`, PAL.good); return true; },
+      const s = c.sort((a, b) => Math.abs(a.u - my) - Math.abs(b.u - my))[0]; setPhase(s, 'stand', 3); s.away = true; sfx.pencil(); return true; }, // [t110] 글씨 없이: 톡 소리 + 감독관이 그쪽으로 고개를 돌린다
     elim(R, d) { const q = cur(); if (!scanQ(q) || E.ai || E.fb || E.scan >= 2 / 3 - 1e-6 || q.erased) return deny(d, '지금은 지울 오답이 없다'); // [t108] 지우개가 시험지의 오답 둘을 문질러 지운다 → 스캔은 그만큼(2/3) 찬 데서
       q.erased = q.elim.slice(0, 2); R.er = { q, t: 0 }; E.scan = 2 / 3 + 1e-6; q.itFloor = 2 / 3 + 1e-6; sfx.pencil(); return true; },
-    energy(R, d) { if (R.aft.energy > 0) return deny(d, '아직 손이 떨린다'); R.act.energy = 4; sfx.ai(); say('에너지 드링크 · 4초 동안 스캔 2배', PAL.good); return true; },
-    sick(R) { R.sick = 6; E.sus = Math.max(0, E.sus - 0.5); const q = cur(); if (scanQ(q, true) && !E.ai && !E.fb) completeScan(); sfx.door(); return true; },
-    laser(R, d) { if (!E.cctv) return deny(d, 'CCTV가 없는 시험장'); R.act.laser = 6; R.laserPart = E.part; sfx.beep(); say('레이저 포인터 · CCTV 6초 하얗게', PAL.good); return true; },
-    freeze(R) { R.act.freeze = 3; sfx.warp(); say('정지 손목시계 · 3초 동안 모두 멈춤 (마킹만 된다)', PAL.good); return true; },
+    energy(R, d) { if (R.aft.energy > 0) return deny(d, '아직 손이 떨린다'); R.act.energy = 4; sfx.ai(); return true; }, // [t110] 글씨 없이: 버튼에 번개 · 남은 4초가 버튼에서 줄어든다
+    freeze(R) { R.act.freeze = 3; sfx.warp(); return true; }, // [t110] 글씨 없이: 화면이 푸르게 · 시계 옆에 멈춤 표시
     teleport(R) { E.sus = 0.3; E.scare = null; if (E.mole) E.mole = { phase: 'idle', t: between(7, 12), k: 0 };
       for (const s of E.staff) { if (s.fixed || s.bossCtl || s.out) continue; s.help = s.check = s.peek = null; s.blink = 0.5; s.side = rng() < 0.5 ? 'L' : 'R'; s.u = 0.1 + rng() * 0.8; setPhase(s, 'stand', procDur(E.T.stand) * 0.7); s.away = rng() < 0.5; }
-      sfx.warp(); say('옆 교실 빈자리로 순간이동 · 의심 30%에서 다시', PAL.good); return true; },
+      sfx.warp(); R.warpT = 0.8; return true; }, // [t110] 글씨 없이: 하얗게 번쩍했다가 걷힌다
     parry(R) { R.cd.parry = 15; const s = E.staff.find(o => o.phase === 'tell' && o.t <= 0.3 + 1e-6 && !o.out);
-      if (!s) { say('받아치기: 헛손질 (뜬 낌새가 없다)', PAL.warn); return true; }
-      if (s.fk) { say('받아치기: 속임수였다 · 낭비', PAL.warn); return true; }
-      setPhase(s, 'stand', (s.type === 'webcam' ? between(tune.webcam_off_min, tune.webcam_off_max) : procDur(E.T.stand)) * 1.5); s.away = true; sfx.ai(); say('받아쳤다! 이번 돌아보기는 나를 못 본다', PAL.good); return true; },
-    dark(R) { return togStart(R, 'dark', 0.5); }, lowpow(R) { return togStart(R, 'lowpow', 1); }, persona(R) { return togStart(R, 'persona', 0.3); },
+      if (!s) { sfx.no(); R.dn.parry = now; return true; } // [t110] 헛손질: 버튼만 흔들린다
+      if (s.fk) { sfx.no(); R.dn.parry = now; R.pfx = { s, t: 0, ok: false }; return true; } // 속임수: 감독관 둘레 고리가 잿빛으로 흩어진다
+      setPhase(s, 'stand', (s.type === 'webcam' ? between(tune.webcam_off_min, tune.webcam_off_max) : procDur(E.T.stand)) * 1.5); s.away = true; sfx.ai(); R.pfx = { s, t: 0, ok: true }; return true; }, // 받아쳤다: 감독관 둘레에 고리가 퍼진다
+    lowpow(R) { return togStart(R, 'lowpow', 1); }, persona(R) { return togStart(R, 'persona', 0.3); },
   };
   function togStart(R, id, t) { if (R.togT[id] > 0) return false; R.togT[id] = t; sfx.flip(); return true; }
-  function togEnd(R, id) { if (id === 'persona') R.tog.persona = R.tog.persona === 'b' ? 'c' : 'b'; else R.tog[id] = !R.tog[id]; const S = st(); S.tog[id] = R.tog[id]; R.capQ = null; sfx.beep();
-    say(id === 'dark' ? `다크 모드 ${R.tog.dark ? '켬 · 빛 의심 ×0.4, 스캔 ×1.3' : '끔'}` : id === 'lowpow' ? `저전력 모드 ${R.tog.lowpow ? '켬 · 탐지에 안 잡힘, AI는 오답 둘만' : '끔'}` : `AI 성격: ${R.tog.persona === 'b' ? '대담 · 늘 답 하나 (정답률 80%)' : '신중 · 확실할 때만 답'}`, PAL.hud); }
+  function togEnd(R, id) { if (id === 'persona') R.tog.persona = R.tog.persona === 'b' ? 'c' : 'b'; else R.tog[id] = !R.tog[id]; const S = st(); S.tog[id] = R.tog[id]; R.capQ = null; sfx.beep(); } // [t110] 글씨 없이: 버튼 아래 ON · 신중/대담 표시만
   function use(id) {
     const R = run(), d = DEF[id]; if (!R || !R.has[id] || !d) return false;
-    if (E.start > 0 || E.breakT > 0 || E.caught || E.over || E.intro || E.stairs || E.finalQ || R.sick > 0) { sfx.no(); return false; }
+    if (E.start > 0 || E.breakT > 0 || E.caught || E.over || E.intro || E.stairs || E.finalQ) { sfx.no(); return false; }
     if (EXAM_MAX[id] && (R.uses[id] || 0) >= EXAM_MAX[id]) return deny(d, `시험마다 ${EXAM_MAX[id]}번`);
     if (PART_MAX[id] && (R.pu[id] || 0) >= PART_MAX[id]) return deny(d, `교시마다 ${PART_MAX[id]}번`);
     if (R.cd[id] > 0) return deny(d, `${Math.ceil(R.cd[id])}초 뒤에 다시`);
@@ -395,27 +379,29 @@ const ITEMS = (() => {
     for (const id in R.togT) if (R.togT[id] > 0) { R.togT[id] -= dt; if (R.togT[id] <= 0) { R.togT[id] = 0; togEnd(R, id); } }
     for (const id in R.aft) if (R.aft[id] > 0) R.aft[id] = Math.max(0, R.aft[id] - dt);
     for (const id in R.act) if (R.act[id] > 0) { R.act[id] -= dt; if (R.act[id] <= 0) { R.act[id] = 0;
-      if (id === 'energy') { R.aft.energy = 3; say('손이 떨린다 · 3초 동안 스캔 불가', PAL.warn); } } }
+      if (id === 'energy') R.aft.energy = 3; } } // [t110] 손 떨림 3초: 버튼 그림이 떨린다
     if (R.fs.length) R.fs = R.fs.filter(f => (f.a -= dt * 1.4) > 0);
     if (R.camQ && live) { R.camQ.t -= dt; if (R.camQ.t <= 0) { const c = R.camQ, q = E.qs[c.qi]; R.camQ = null; // 브로커 풀이가 왔다: 그 문제를 아직 보고 있으면 확실한 답
-      if (q && E.qi === c.qi && !E.ai && !E.fb && !q.final) { q.aiPick = q.answer; q.elim = [0, 1, 2, 3].filter(i => i !== q.answer).slice(0, 2); q.conf = 99; q.broker = true; completeScan(); say('브로커 풀이 · 확실', PAL.good); }
-      else say('브로커 풀이가 왔지만 이미 지나간 문제', PAL.warn); } }
+      if (q && E.qi === c.qi && !E.ai && !E.fb && !q.final) { q.aiPick = q.answer; q.elim = [0, 1, 2, 3].filter(i => i !== q.answer).slice(0, 2); q.conf = 99; q.broker = true; completeScan(); }
+      else R.camMiss = 1; } } // [t110] 이미 지나간 문제: 카메라 버튼이 빨갛게 깜빡인다
     if (R.buzz > 0) R.buzz -= dt;
     for (const z of ['matteT', 'strapT', 'candyT']) if (R[z] > 0) R[z] -= dt; // [t108] 무광 코팅·안경줄·목캔디가 일하는 중 표시
     if (R.th && (R.th.t += dt) > 2.4) R.th = null;
-    if (R.sick > 0) { R.sick -= dt; if (R.sick <= 0) { R.sick = 0; E.sus = Math.min(1, E.sus + 0.1); sfx.door(); say('화장실에서 돌아왔다 · 금속 검사로 의심 +10%', PAL.warn); } }
+    for (const z of ['shot', 'camMiss', 'warpT', 'injT', 'ghostT']) if (R[z] > 0) R[z] -= dt; // [t110] 글씨 대신 보여 주는 연출의 남은 시간
+    if (R.pfx && (R.pfx.t += dt) > 0.9) R.pfx = null;
     for (const id in R.key) if (DEF[id].k !== 'hold' && pressed('Key' + R.key[id])) use(id);
-    if (R.has.beads) { const h = live && holding('beads') && !(R.cd.beads > 0) && !(R.sick > 0) && !(R.act.freeze > 0); if (h) { if (!R.beadsOn) events.push({ type: 'item', act: 'use', id: 'beads' }); R.beadsOn = true; R.beadsT = (R.beadsT || 0) + dt; if (R.beadsT >= 5) endBeads(R); } else if (R.beadsOn) endBeads(R); }
+    if (R.has.beads) { const h = live && holding('beads') && !(R.cd.beads > 0) && !(R.act.freeze > 0); if (h) { if (!R.beadsOn) events.push({ type: 'item', act: 'use', id: 'beads' }); R.beadsOn = true; R.beadsT = (R.beadsT || 0) + dt; if (R.beadsT >= 5) endBeads(R); } else if (R.beadsOn) endBeads(R); }
     if (R.er && (R.er.t += dt) > 1.6) R.er = null; // 오답 지우개: 문지르는 1.6초
     if (R.has.route) for (const s of E.staff) if (!s.planOk && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'watch')) { s.planOk = true; planNext(s, s.phase); } // [t108] 동선 예측 칩: 시험 처음 자리의 감독관도
     if (R.has.lavender && live) perfume(R, dt); // [t108] 라벤더 향수
+    if (R.has.badge) { const hi = E.sus >= 0.5; if (hi !== !!R.bdHi) { R.bdHi = hi; R.bdT = hi ? now : -9; } } // [t110] 반장 배지: 50%를 넘는 순간 금이 간다 (drawBadge)
     for (const s of E.staff) { const c = s.check; if (c && c.stage === 'at' && !c.itSeen) { c.itSeen = true; // 책상 앞 검사가 막 시작됐다
-      if (R.has.inject && c.kind !== 'sheet' && rng() < 0.5) { E.sus = Math.min(1, E.sus + 0.3); E.source = { how: 'check', by: s }; say('책상 검사: 숨은 문장이 들켰다! 의심 +30%', PAL.bad); }
+      if (R.has.inject && c.kind !== 'sheet' && rng() < 0.5) { E.sus = Math.min(1, E.sus + 0.3); E.source = { how: 'check', by: s }; R.injT = 1.6; sfx.no(); } // [t110] 글씨 없이: 왼쪽 펜 그림이 빨갛게 깜빡 · 의심 칸이 뛴다
       think(R, s, '(책상 좀 볼까)'); } }
     if (R.has.eyelock) for (const s of E.staff) { // 보는 감독관과 1초 눈을 맞추면 다음 행동 셋이 보인다
       if (s.phase !== 'watch' || s.out) { s.eyeT = 0; s.eyeDone = false; continue; }
       if (s.eyeDone) continue;
-      if (eyeOn(s)) { s.eyeT = (s.eyeT || 0) + dt; if (s.eyeT >= 1) { s.eyeDone = true; s.fc = [0, 1, 2].map(() => rng() < 0.45 ? 'look' : 'calm'); E.sus = Math.min(0.99, E.sus + 0.05); sfx.ai(); say(`눈맞춤 분석: ${s.name}의 다음 행동 셋`, PAL.good); } }
+      if (eyeOn(s)) { s.eyeT = (s.eyeT || 0) + dt; if (s.eyeT >= 1) { s.eyeDone = true; s.fc = [0, 1, 2].map(() => rng() < 0.45 ? 'look' : 'calm'); E.sus = Math.min(0.99, E.sus + 0.05); sfx.ai(); } } // [t110] 글씨 띠 없이: 감독관 머리 위에 다음 행동 셋
       else s.eyeT = 0; }
   }
   function eyeOn(s) { if (E.layout !== 'room') return !!s.fixed && !E.holding; if (E.viewT < 1) return false; if (s.fixed) return E.view === 'front';
@@ -477,21 +463,19 @@ const ITEMS = (() => {
     if (by && by.bribed) return 0; // 매수한 감독관 (두툼한 봉투 · [5단계 ③] SAT 한패 관리관)
     const R = run(); if (!R) return 1; let m = 1;
     if (R.has.matte && how === 'watch') { m *= 0.8; R.matteT = 0.35; } // [t108] 무광 코팅이 일하는 중: 렌즈 둘레가 젖빛으로 (drawHud)
-    if (R.tog.dark && (how === 'watch' || how === 'check' || how === 'webcam')) m *= 0.4;
     if (R.tog.lowpow && (how === 'drone' || how === 'check')) m = 0;
     if (R.has.blindmap && how === 'cctv') m *= 0.75;
     if (R.has.hat && !R.hatOff && (how === 'cctv' || how === 'drone' || (how === 'watch' && by && by.fixed && E.layout === 'room'))) m *= 0.4;
     if (R.has.inject && by && AI_TYPES[by.type]) m *= 0.5;
     return m;
   }
-  function glowK(s) { if (s && s.bribed) return 0; const R = run(); if (!R) return 1; if (R.tog.lowpow || R.has.bone) return 0; return R.tog.dark ? 0.4 : 1; }
   function pulseK() { const R = run(); if (!R) return 1; if (R.has.strap && !R.tog.lowpow) R.strapT = 0.35; return R.tog.lowpow ? 0 : R.has.strap ? 0.6 : 1; } // [t108] 안경줄이 막는 중이면 렌즈 둘레에 방패 (drawHud)
-  function adj(r, idle) { const R = run(); if (!R) return [r, idle]; if (R.act.freeze > 0 || R.sick > 0) return [0, 0];
+  function adj(r, idle) { const R = run(); if (!R) return [r, idle]; if (R.act.freeze > 0) return [0, 0];
     let m = 1; if (R.has.badge) m *= E.sus < 0.5 ? 0.6 : 1.4; if (R.has.thought && E.T.mech.includes('telepathy')) m *= 1.3; return [r * m, idle * m]; }
   function decayK() { const R = run(); if (!R) return 1; if (R.act.freeze > 0) return 0; /* '의심 멈춤': 오르지도 식지도 않는다 */ if (R.has.candy && E.sus > 0.004) R.candyT = 0.3; /* [t108] 피톤치드 잎 (drawHud) */ return (R.has.candy ? 1.5 : 1) * (R.beadsOn ? 3 : 1); }
-  function noScan() { const R = run(); return !!R && (R.act.freeze > 0 || R.aft.energy > 0 || !!R.beadsOn || R.sick > 0 || (!!R.capQ && R.capQ === cur() && !E.ai)); } // capQ: 오답 둘만 지운 문제는 더 스캔해도 소용없다
+  function noScan() { const R = run(); return !!R && (R.act.freeze > 0 || R.aft.energy > 0 || !!R.beadsOn || (!!R.capQ && R.capQ === cur() && !E.ai)); } // capQ: 오답 둘만 지운 문제는 더 스캔해도 소용없다
   function scanK() { const R = run(); if (!R) return 1; let m = 1;
-    if (R.has.loupe) m *= 0.9; if (R.act.energy > 0) m *= 0.5; if (R.tog.dark) m *= 1.3; if (R.has.hat && !R.hatOff) m *= 1.1;
+    if (R.has.loupe) m *= 0.9; if (R.act.energy > 0) m *= 0.5; if (R.has.hat && !R.hatOff) m *= 1.1;
     if (R.has.brink) m *= E.sus >= 0.8 ? 0.6 : E.sus >= 0.5 ? 0.8 : 1; return m; }
   function scanEnd(q) { // 스캔이 다 찼다: true 면 2/3 에서 멈춘다 (오답 둘만)
     const R = run(); if (!R || !q) return false;
@@ -500,18 +484,18 @@ const ITEMS = (() => {
     if (R.tog.persona === 'b' && !q.bold) { q.bold = true; const rest = [0, 1, 2, 3].filter(i => i !== q.answer && !(q.elim || []).includes(i)); q.aiPick = rng() < 0.8 || !rest.length ? q.answer : rest[0]; q.conf = 80; }
     return false;
   }
-  function keep(dt) { const R = run(); if (!R || !R.has.mark || !(R.keepT > 0)) return false; R.keepT -= dt; return true; }
-  function onHold(hold) { const R = run(); if (R && hold) R.keepT = 3; }
+  // [t110] 캐시 메모리 칩 (12-08 승민 '임시 저장 장치 · 3초 동안 저장된 구간이 점점 사라지게'): 손을 떼는 순간의 스캔을 저장해 두고 3초에 걸쳐 고르게 줄인다.
+  // 그 안에 다시 누르면 남은 데서 이어서 읽는다. 장비 없이 남는 만큼(면접 4분의 1 칸 · 오답 지우개 2/3)보다 아래로는 안 내려간다
+  const KEEP_T = 3;
+  function keep(dt, base) { const R = run(), q = cur(); if (!R || !R.has.mark || !q) return false;
+    if (!R.kp || R.kp.q !== q) R.kp = { q, v: E.scan, lo: Math.min(E.scan, Math.max(q.itFloor || 0, base || 0)) };
+    const k = R.kp, sp = (k.v - k.lo) / KEEP_T; E.scan = Math.max(k.lo, E.scan - (tune.scan_drop >= 10 ? sp : Math.min(sp, tune.scan_drop)) * dt); return true; }
+  function onHold(hold) { const R = run(); if (R && hold) R.kp = null; }
+  function kpOn(E0) { const R = E0 && E0.it; return !!(R && R.on && R.kp && R.kp.q === cur() && !E0.holding && !E0.ai && !E0.fb && E0.scan > R.kp.lo + 1e-3); }
   function aiAdd() { return has('battery') ? 0.1 : 0; }
   function tellAdd() { return has('ring') ? 0.15 : 0; }
   function clockK() { const R = run(); return R && R.act.freeze > 0 ? 0 : 1; }
   function staffK() { return 1; } // [t108] 라벤더 디퓨저(교시 후반 0.8배속)는 향수로 바뀜
-  function cctvRate() { const R = run(); return R && R.has.laser && R.laserPart != null && E.part > R.laserPart ? 1.5 : 1; }
-  function cctvOff() { const R = run(); return !!R && R.act.laser > 0; }
-  function writeK() { return has('steno') ? 0.6 : 1; }
-  function readK() { return has('tiepin') ? 0.7 : 1; }
-  function listenNeed() { return has('rec') ? 0.6 : 1; }
-  function noMark(how) { const R = run(); return !!R && (how === 'tap' || how === 'key' || how === 'auto') && R.sick > 0; }
   function onStep(s, near) { const R = run(); if (!R || !R.has.earplug) return;
     const side = s.phase === 'cross' && s.from ? (s.t / Math.max(0.01, s.dur) < 0.5 ? s.from : s.from === 'L' ? 'R' : 'L') : s.side;
     R.fs.push({ side, back: s.u < myU() - 0.05, a: 0.45 + 0.55 * near }); if (R.fs.length > 6) R.fs.shift(); }
@@ -527,7 +511,7 @@ const ITEMS = (() => {
     const src = E.source, staffy = !src || !!STAFF_HOW[src.how]; let id = null;
     if (R.has.ghost && !R.ghostUsed && staffy) { R.ghostUsed = true; id = 'ghost'; }
     if (!id) return false;
-    rescue(); sfx.ai(); say('존재감 지우개: 감독관이 나를 그냥 지나쳤다', PAL.good);
+    rescue(); sfx.ai(); R.ghostT = 1.2; // [t110] 글씨 없이: 화면 가장자리가 하얗게 흐려졌다 걷힌다
     events.push({ type: 'item', act: 'save', id }); return true;
   }
   function fine() { const R = run(); if (!R || !R.has.fine || G.cr < 2) return false; G.cr -= 2; addNews('bank', '[출금] 벌금 봉투 · 크레딧 2'); return true; }
@@ -542,7 +526,7 @@ const ITEMS = (() => {
   }
   function onExamEnd(passed) { // finishExam 끝: 진열 갱신 셈 · 구간 입장 · 켜고 끈 상태 기억
     const S = st(), R = E && E.it;
-    if (R && R.on) for (const id of ['dark', 'lowpow', 'persona']) if (R.has[id]) S.tog[id] = R.tog[id];
+    if (R && R.on) for (const id of ['lowpow', 'persona']) if (R.has[id]) S.tog[id] = R.tog[id];
     S.np = (S.np || 0) + 1; if (S.np >= 3) renew(S); // 12-06 승민: 진열은 3판마다 (합격·불합격 다 센다)
     zoneCheck(S);
   }
@@ -574,6 +558,11 @@ const ITEMS = (() => {
     matte: ['.####.', '#.#.##', '##.#.#', '#.#.##', '.####.'],
     shield: ['#######', '#.....#', '#.###.#', '#.###.#', '.#.#.#.', '..#.#..', '...#...'],
     z: ['#####', '...#.', '..#..', '.#...', '#####'],
+    pause: ['##.##', '##.##', '##.##', '##.##', '##.##'], // [t110] 정지 손목시계: 시계 옆 멈춤 표시
+    medal: ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'], // [t110] 반장 배지
+    star: ['.......', '...#...', '..###..', '...#...', '.......'],
+    crack: ['...#...', '...#...', '..#....', '...#...', '....#..', '...#...', '..#....'],
+    cache: ['.#.#.#.', '#######', '#.....#', '#.###.#', '#.....#', '#######', '.#.#.#.'], // [t110] 캐시 메모리 칩
   };
   function hudCol(E0) { const st = (E0.hudAt && E0.hudAt.st) || 'used'; return { st, ink: (typeof HUD_INK !== 'undefined' && HUD_INK[st]) || '#74ff8e' }; }
   // 동선 예측 칩 (12-07 승민 '감독관이 다음으로 움직일 방향을 감독관 근처에 HUD 로'): 감독관 옆에 갈 방향 화살표, 돌아볼 거면 머리 위에 눈, 멈출 거면 두 줄.
@@ -629,38 +618,67 @@ const ITEMS = (() => {
     const a = Math.min(1, R.matteA || 0); if (a <= 0.01) return; const b = k.b, W = L.W, H = L.H, band = 30;
     b.save(); b.fillStyle = '#d8dce4'; for (let y = 0; y < H; y += 3) for (let x = (y / 3) % 2 ? 0 : 3; x < W; x += 6) { const e = Math.min(x, y, W - x, H - y); if (e > band) { if (y > band && y < H - band && x > band) { x = W - band - 6; } continue; } b.globalAlpha = a * 0.22 * (1 - e / band); b.fillRect(x, y, 2, 2); } b.restore();
   }
+  function hudNote(k, text, x, y, col) { const w = k.TW(text, 9, 700) + 14; k.b.globalAlpha = 0.55; k.R(x - w / 2, y - 9, w, 18, '#05060a'); k.b.globalAlpha = 1; k.M(text, x, y, 9, col, 'center', 700); }
+  // [t110] 반장 배지 (12-08 승민 A): 그 안경 단계 의심 칸의 50% 자리에 작은 배지. 50% 아래면 은은한 금색, 넘는 순간 번쩍하며 금이 가고 빨개진다
+  function drawBadge(k, E0, t, R, A) { // A.mid = [x, y, 'top'(가로 칸 위) | 'side'(세로 칸 오른쪽) | 'on'(호 위) | 'free', 눈금 길이] (exam-art.js drawStageHud)
+    if (E0.T.mech.includes('eyeline')) return; // AI 대면 면접: 그 칸은 시선 게이지라 배지를 안 단다
+    const m = A.mid || (A.sx != null ? [A.sx + 52, A.sy, 'free', 0] : null); if (!m) return;
+    const hi = !!R.bdHi;
+    const [mx, my, mode, tl] = m, c = 2, w = 14, h = 18, b = k.b, gold = '#f5cc4a', red = '#ff4a4a';
+    const x = Math.round(mode === 'side' ? mx + tl / 2 + 3 : mx - w / 2), y = Math.round(mode === 'top' ? my - h - 1 : mode === 'on' ? my - h / 2 + 3 : my - h / 2);
+    const e = t - (R.bdT || -9), flash = hi && e < 0.3;
+    b.globalAlpha = hi ? 0.95 : 0.7; if (mode === 'top') k.R(mx, my, 1, tl, hi ? red : gold); else if (mode === 'side') k.R(mx - tl / 2, my, tl, 1, hi ? red : gold); b.globalAlpha = 1; // 50% 눈금
+    const dx = hi && e < 0.6 ? Math.round(Math.sin(e * 70) * 2 * (1 - e / 0.6)) : 0;
+    dots(k, PX.medal, x + dx, y, c, flash ? '#ffffff' : hi ? red : gold, hi ? 0.95 : 0.55);
+    if (!hi) dots(k, PX.star, x, y + 2, c, '#fff1b8', 0.6, false, 0);
+    else { dots(k, PX.crack, x + dx, y, c, '#1a0505', 0.95, false, 0); if (e < 0.9) { const f = e / 0.9; for (let i = 0; i < 4; i++) { b.globalAlpha = 1 - f; k.R(x + 3 + i * 3 + (i % 2 ? 1 : -1) * f * 8, y + 10 + f * f * 26, 2, 2, i % 2 ? red : gold); } b.globalAlpha = 1; } } // 금이 가는 순간 조각이 떨어진다
+  }
+  // [t110] 캐시 메모리 칩: 손을 뗀 뒤 3초 동안 스캔 막대가 하늘색으로 바뀌어 줄어들고, 끝에서 작은 알갱이가 흩어진다. 막대 오른쪽에 칩 그림
+  function drawCache(k, E0, t, R, INK) {
+    const sb = E0.scanBar, b = k.b; if (!sb) return; const [bx, by, bw, bh] = sb, col = '#8fe8ff', w = Math.round(bw * E0.scan);
+    b.globalAlpha = 0.95; k.R(bx, by, w, bh, col); b.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) { const ph = (t * 1.8 + i / 6) % 1, px = bx + w - 2 - ph * 6 + Math.sin(i * 7.1) * 3, py = by - 2 - ph * 10 - (i % 3); b.globalAlpha = (1 - ph) * 0.9; k.R(px, py, 2, 2, col); } b.globalAlpha = 1;
+    dots(k, PX.cache, bx + bw + 6, by + bh / 2 - 7, 2, col, Math.floor(t * 4) % 2 ? 1 : 0.6);
+  }
+  function drawLock(k, L, E0, t, R) { // [t110] 인간 인증 시험: 가방 장비를 쓸 수 없다 (글씨 대신 잠긴 장비 칸이 시작 전후 잠깐 보인다)
+    if (R.lock0 == null) R.lock0 = t; const e = t - R.lock0; if (!(E0.start > 0) && e > 6) return; const a = E0.start > 0 ? 1 : Math.max(0, Math.min(1, (6 - e) / 1.5)), b = k.b; let yb = L.H - 14;
+    for (const id of R.lock) { const d = DEF[id]; if (!d) continue; const sz = 22, y = yb - sz, x = 10; b.globalAlpha = 0.6 * a; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = 0.3 * a; icon(b, d, x, y, sz); b.globalAlpha = a; k.line(x, y + sz, x + sz, y, '#e8453e', 2); yb = y - 5; } b.globalAlpha = 1;
+  }
   function drawHud(k, L, E, t) {
-    const R = E && E.it; if (!R || !R.on || E.intro || E.stairs || E.caught || E.over) return;
+    const R = E && E.it; if (R && !R.on && R.lock && R.lock.length && !E.intro && !E.stairs && !E.caught && !E.over) { drawLock(k, L, E, t, R); return; }
+    if (!R || !R.on || E.intro || E.stairs || E.caught || E.over) return;
     const b = k.b, q = cur(), touch = !!STATE.touchUI, A = E.hudAt || {}, HC = hudCol(E), INK = HC.ink, W = L.W, live = !(E.start > 0) && !(E.breakT > 0) && !E.finalQ;
     // 1) 화면 전체 효과
-    if (R.sick > 0) { b.globalAlpha = 0.9; k.R(0, 0, L.W, L.H, '#07070b'); b.globalAlpha = 1; k.TO(`화장실 · ${Math.ceil(R.sick)}초`, L.W / 2, L.H / 2 - 10, 16, '#ffffff'); k.TO('그동안 AI가 지금 문제를 풀어 둔다', L.W / 2, L.H / 2 + 12, 10, '#c9c4d8'); }
-    if (R.camQ) chip(k, `브로커 풀이 중 · ${Math.ceil(R.camQ.t)}초`, L.W / 2, 140, '#2b5278');
-    if (R.act.freeze > 0) { b.globalAlpha = 0.16; k.R(0, 0, L.W, L.H, '#9fd0ff'); b.globalAlpha = 1; chip(k, `멈춤 ${R.act.freeze.toFixed(1)}초 · 마킹만 된다`, L.W / 2, 112, '#2a5a8a'); }
+    // [t110] 12-08 승민 '글씨 띠 대신 안경 화면으로, 안 되면 다른 연출로': 찰칵(카메라) · 번쩍(순간이동) · 흐려짐(존재감 지우개) · 푸른 화면과 시계 옆 멈춤(정지 손목시계)
+    if (R.shot > 0) { const a = Math.min(1, R.shot / 0.3), e = 8; b.globalAlpha = a * 0.85; k.R(0, 0, W, e, '#ffffff'); k.R(0, L.H - e, W, e, '#ffffff'); k.R(0, 0, e, L.H, '#ffffff'); k.R(W - e, 0, e, L.H, '#ffffff'); b.globalAlpha = 1; }
+    if (R.warpT > 0) { b.globalAlpha = Math.min(1, R.warpT / 0.5) * 0.92; k.R(0, 0, W, L.H, '#f2f6ff'); b.globalAlpha = 1; }
+    if (R.ghostT > 0) { const a = Math.min(1, R.ghostT / 0.5); for (let i = 0; i < 6; i++) { const o = i * 9; b.globalAlpha = a * 0.16 * (1 - i / 6); k.R(o, o, W - o * 2, 9, '#ffffff'); k.R(o, L.H - o - 9, W - o * 2, 9, '#ffffff'); k.R(o, o + 9, 9, L.H - o * 2 - 18, '#ffffff'); k.R(W - o - 9, o + 9, 9, L.H - o * 2 - 18, '#ffffff'); } b.globalAlpha = 1; }
+    if (R.act.freeze > 0) { b.globalAlpha = 0.16; k.R(0, 0, L.W, L.H, '#9fd0ff'); b.globalAlpha = 1; if (A.cx != null) dots(k, PX.pause, A.cx - (A.cw || 40) - 16, A.cy - 5, 2, '#9fe0ff', Math.floor(t * 3) % 2 ? 1 : 0.55); }
     if (R.has.matte) { R.matteA = Math.max(0, Math.min(1, (R.matteA || 0) + ((R.matteT > 0 && E.rising) ? 0.12 : -0.06))); drawMatte(k, L, R, t); }
     if (R.has.strap && live) drawShield(k, L, E, t, R);
     // 2) 감독관 곁에 뜨는 것: 동선 · 향 · 다음 행동 · 매수
     if (R.has.route && live) drawRoute(k, L, E, t, INK);
     if (R.has.lavender && live) drawPerfume(k, E, t);
+    if (R.pfx && WORLD.staffRects) { const i = E.staff.indexOf(R.pfx.s), rr = WORLD.staffRects().find(o => o.i === i); if (rr) { const f = R.pfx.t / 0.9, cx = rr.x + rr.w / 2, cy = rr.y + Math.min(rr.h, L.H - rr.y) * 0.32, col = R.pfx.ok ? INK : '#8a93a3'; // [t110] 받아치기: 감독관 둘레에 고리가 퍼진다 (속임수면 잿빛)
+      b.globalAlpha = (1 - f) * 0.95; k.ring(cx, cy, 12 + f * 30, col); k.ring(cx, cy, 13 + f * 30, col); if (R.pfx.ok) { b.globalAlpha = (1 - f) * 0.55; k.ring(cx, cy, 6 + f * 18, col); } b.globalAlpha = 1; } }
     if (R.has.eyelock || R.has.bribe) { const rs = WORLD.staffRects ? WORLD.staffRects() : [], seen = {};
       for (const r of rs) { const s = E.staff[r.i]; if (!s) continue; seen[r.i] = 1; const lab = staffTag(R, s); if (lab) chip(k, lab[0], r.x + r.w / 2, Math.max(12, r.y - 10), lab[1]); }
       E.staff.forEach((s, i) => { if (seen[i] || s.out || s.bribed) return; const lab = staffTag(R, s); if (lab) chip(k, `${s.fixed ? '앞' : s.side === 'L' ? '왼쪽' : '오른쪽'} · ${lab[0]}`, s.fixed ? L.W / 2 : s.side === 'L' ? 70 : L.W - 110, s.fixed ? 40 : 128, lab[1]); }); }
     // 3) 안경 화면에 붙는 작은 표시 (그 단계 화면의 자리·글씨에 맞춰)
-    if (R.has.blindmap && E.cctv && live) { const c = E.cctv, rate = 2 * Math.PI / tune.cctv_period * cctvRate(), a0 = Math.asin(0.28), m = ((c.ph % Math.PI) + Math.PI) % Math.PI, on = c.on || m < a0 || m > Math.PI - a0, soonT = on ? 0 : (Math.PI - a0 - m) / rate; // 12-07 승민: 오른쪽 위에 'CCTV 주시 중'
-      const lz = R.act.laser > 0, show = lz || on || soonT < 1.2;
+    if (R.has.blindmap && E.cctv && live) { const c = E.cctv, rate = 2 * Math.PI / tune.cctv_period, a0 = Math.asin(0.28), m = ((c.ph % Math.PI) + Math.PI) % Math.PI, on = c.on || m < a0 || m > Math.PI - a0, soonT = on ? 0 : (Math.PI - a0 - m) / rate; // 12-07 승민: 오른쪽 위에 'CCTV 주시 중'
+      const lz = false, show = on || soonT < 1.2; // [t110] 레이저 포인터는 뺐다
       if (show) { const x = A.ccx != null ? A.ccx : W - 40, y = A.ccy != null ? A.ccy : 70, txt = lz ? `CCTV 하얗게 ${Math.ceil(R.act.laser)}` : on ? 'CCTV 주시 중' : 'CCTV 곧', col = lz ? '#9fe0ff' : on ? '#ff5a5a' : '#ffcf5a', blink = on && !lz ? (Math.floor(t * 4) % 2 ? 1 : 0.45) : 1;
         const w = k.TW(txt, 9, 700); b.globalAlpha = 0.55 * blink; k.R(x - w - 27, y - 9, w + 31, 18, '#05060a'); // [t109] 밝은 바닥(흰 시험장)에서도 읽히게 어두운 판
         b.globalAlpha = blink; k.M(txt, x, y, 9, col, 'right', 700); dots(k, PX.cam, x - w - 22, y - 7, 2, col, blink); b.globalAlpha = 1; } }
-    else if (R.act.laser > 0) chip(k, `CCTV 하얗게 ${Math.ceil(R.act.laser)}초`, L.W / 2, 112, '#1d5a7a');
     if (R.has.candy && R.candyT > 0 && A.sx != null && !(A.st === 'brain' && !live)) { const bob = Math.round(Math.sin(t * 3) * 1), sx = A.sx, sy = A.sy; // 피톤치드 잎: 의심이 식는 동안 의심 칸 옆에 잎이 돋고 작은 알갱이가 위로 날린다
       dots(k, PX.leaf, sx, sy - 8 + bob, 2, '#7dffb0', Math.min(1, R.candyT / 0.3));
       for (let i = 0; i < 3; i++) { const ph = (t * 0.9 + i / 3) % 1; b.globalAlpha = (1 - ph) * 0.85; b.fillStyle = '#c8ffe0'; b.fillRect(Math.round(sx + 4 + i * 4 + Math.sin(t * 3 + i) * 2), Math.round(sy - 10 - ph * 14), 2, 2); } b.globalAlpha = 1; }
     if (R.has.matte && R.matteA > 0.3 && A.sx != null) dots(k, PX.matte, A.sx + (R.has.candy && R.candyT > 0 ? 18 : 0), A.sy - 6, 2, '#e2e6ee', Math.min(1, R.matteA)); // 무광 코팅이 일하는 중
     if (R.tfx && A.cx != null) { const k0 = E.start > 0 ? (R.tfx.c0 = E.clockT || 0, E.start) : -((E.clockT || 0) - (R.tfx.c0 != null ? R.tfx.c0 : -9)); if (k0 < 1.3 && k0 > -0.7) { const a = k0 > 1.0 ? (1.3 - k0) / 0.3 : k0 > 0 ? 1 : Math.max(0, 1 + k0 / 0.7), lift = k0 > 0 ? 0 : -k0 * 10; // 타이머 손목시계: 교시 시작 직전 시계 옆에 +5 가 뜨며 숫자가 올라간다
         b.globalAlpha = a; k.M('+5', A.cx - (A.cw || 40) - 8, A.cy - lift, A.st === 'brain' ? 9 : 11, '#ffd678', 'right', 700); b.globalAlpha = 1; } }
-    if (q && R.has.rec && q.kind === 'listen' && !E.ai && !(typeof gmkListenOn === 'function' && gmkListenOn(q))) { const need = listenNeed(), f = Math.min(1, (E.listen || 0) / need), x = L.W / 2 - 70, y = 124, h0 = holding('rec');
-      b.globalAlpha = 0.75; k.R(x - 30, y - 9, 170, 18, '#0a0a0e'); b.globalAlpha = 1; if (!h0 || Math.floor(t * 3) % 2) k.disc(x - 21, y, 4, '#e8453e'); k.T('REC', x - 14, y, 9, '#ffffff', 'left', 800); k.R(x + 12, y - 3, 120, 6, '#3a4252'); k.R(x + 12, y - 3, 120 * f, 6, h0 ? '#e8453e' : '#ff8a80'); }
-    if (q && R.has.second && E.ai && !E.fb && q.conf < 70 && scanQ(q)) { const alt = [0, 1, 2, 3].find(i => i !== q.aiPick && !(q.elim || []).includes(i)); if (alt != null) chip(k, `AI 두 번째 의견: ${alt + 1}번`, L.W / 2, 92, '#2a6a8a'); }
-    if (q && R.capQ === q && !E.ai && !E.fb) chip(k, R.capWhy === 'low' ? '저전력: 오답 둘만 지웠다 · 나머지는 직접' : 'AI(신중): 모름 · 남은 둘 중 직접', L.W / 2, 92, '#5a4a20');
+    if (q && R.capQ === q && !E.ai && !E.fb) hudNote(k, R.capWhy === 'low' ? '저전력 · 남은 둘 중 직접' : 'AI 모름 · 남은 둘 중 직접', L.W / 2, 92, INK); // [t110] 검은 띠 대신 안경 화면 글씨 (AI가 렌즈에 띄우는 말)
+    if (R.has.badge && live) drawBadge(k, E, t, R, A); // [t110] 반장 배지: 의심 칸 50% 자리
+    if (R.has.mark && kpOn(E)) drawCache(k, E, t, R, INK); // [t110] 캐시 메모리 칩: 줄어드는 스캔 막대
     // AI 귀마개: 발소리가 난 쪽 가장자리에 도트 화살표 (가까울수록 진하고 꺾쇠가 더 붙는다). 뒤쪽이면 아래에 '뒤'
     for (const f of R.fs) { const L0 = f.side === 'L', a = Math.min(1, f.a), y = 96, x = L0 ? leftW(E) + 4 : W - 4 - 21, col = '#ffd23f';
       { const pw = 48, ph = f.back ? 40 : 27; b.globalAlpha = 0.55 * a; k.R(L0 ? x - 3 : x + 24 - pw, y - 3, pw, ph, '#05060a'); b.globalAlpha = 1; } // [t109] 노란 책상 위에서도 보이게 어두운 판
@@ -670,11 +688,16 @@ const ITEMS = (() => {
     // 4) 왼쪽 끝 장비 버튼 (누르는 장비는 크게 아래에서부터, 늘 켜진 장비는 작게 그 위에). 휴대폰은 왼손 엄지 자리
     const list = R.list.map(id => DEF[id]).filter(Boolean), act = list.filter(isBtn), pas = list.filter(d => !isBtn(d)), x0 = 8;
     R.rects = []; let yb = L.H - 14, tip = null;
-    for (const d of act) { const sz = 30, y = yb - sz, x = x0;
+    for (const d of act) { const sz = 30, y = yb - sz, dn = R.dn[d.id] != null ? t - R.dn[d.id] : 9, x = x0 + (dn >= 0 && dn < 0.35 ? Math.round(Math.sin(dn * 55) * 3 * (1 - dn / 0.35)) : 0), shk = d.id === 'energy' && R.aft.energy > 0 ? Math.round(Math.sin(t * 70)) : 0; // [t110] 못 쓰면 흔들림 · 손 떨림
       const exLeft = EXAM_MAX[d.id] ? EXAM_MAX[d.id] - (R.uses[d.id] || 0) : null, ptLeft = PART_MAX[d.id] ? PART_MAX[d.id] - (R.pu[d.id] || 0) : null, left = exLeft != null ? exLeft : ptLeft;
       const off = left === 0 || R.cd[d.id] > 0 || (d.id === 'energy' && R.aft.energy > 0);
       const on = (d.k === 'toggle' && (d.id === 'persona' ? true : R.tog[d.id])) || R.act[d.id] > 0 || (d.k === 'hold' && holding(d.id)) || (d.id === 'beads' && R.beadsOn) || (d.id === 'elim' && R.er);
-      b.globalAlpha = 0.66; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = off ? 0.4 : 1; icon(b, d, x, y, sz); b.globalAlpha = 1;
+      b.globalAlpha = 0.66; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = off ? 0.4 : 1; icon(b, d, x + shk, y, sz); b.globalAlpha = 1;
+      if (d.id === 'energy' && R.act.energy > 0) { const f = R.act.energy / 4; b.globalAlpha = 0.9; k.R(x + sz - 4, y + sz * (1 - f), 4, sz * f, '#ffe14a'); b.globalAlpha = 1; } // [t110] 에너지 드링크: 남은 4초가 버튼 오른쪽에서 줄어든다
+      if (d.id === 'energy' && R.aft.energy > 0) { b.globalAlpha = 0.5; k.R(x, y, sz, sz * R.aft.energy / 3, '#000000'); b.globalAlpha = 1; } // 손 떨림 3초: 버튼이 떨리고 어둡게
+      if (d.id === 'cam' && R.camQ) { const f = 1 - R.camQ.t / 8; b.globalAlpha = 0.45; k.R(x, y + sz * (1 - f), sz, sz * f, INK); b.globalAlpha = 1; if (Math.floor(t * 2) % 2) k.disc(x + sz - 5, y + 5, 2, '#e8453e'); } // 카메라: 브로커 풀이가 올 때까지 버튼이 차오른다
+      if (d.id === 'cam' && R.camMiss > 0 && Math.floor(t * 8) % 2) k.frame(x - 2, y - 2, sz + 4, sz + 4, '#e8453e', 2);
+      if (d.id === 'parry' && R.pfx && R.pfx.ok) { const f = R.pfx.t / 0.9; b.globalAlpha = 1 - f; k.ring(x + sz / 2, y + sz / 2, sz / 2 + 3 + f * 16, INK); k.ring(x + sz / 2, y + sz / 2, sz / 2 + 4 + f * 16, INK); b.globalAlpha = 1; } // [t110] 받아쳤다: 버튼 둘레로도 고리가 퍼진다
       if (R.cd[d.id] > 0) { const f = R.cd[d.id] / (d.id === 'parry' ? 15 : 20); b.globalAlpha = 0.6; k.R(x, y, sz, sz * f, '#000000'); b.globalAlpha = 1; k.TO(String(Math.ceil(R.cd[d.id])), x + sz / 2, y + sz / 2, 11, '#ffffff'); }
       if (on) k.frame(x - 2, y - 2, sz + 4, sz + 4, d.k === 'toggle' && d.id !== 'persona' ? '#3ddc84' : '#ffffff', 2);
       if (R.togT[d.id] > 0 && Math.floor(t * 8) % 2) k.frame(x - 2, y - 2, sz + 4, sz + 4, '#f5cc4a', 2);
@@ -685,10 +708,12 @@ const ITEMS = (() => {
       R.rects.push({ id: d.id, x: x - 4, y: y - 3, w: sz + 9, h: sz + 6 });
       if (inR(STATE.hover, x - 4, y - 3, sz + 9, sz + 6)) tip = [d, y + sz / 2];
       yb = y - 6; }
-    for (const d of pas) { const sz = 20, y = yb - sz, x = x0 + 5, gone = (d.id === 'ghost' && R.ghostUsed) || (d.id === 'hat' && R.hatOff);
+    for (const d of pas) { const sz = 20, y = yb - sz, x = x0 + 5, gone = (d.id === 'ghost' && R.ghostUsed) || (d.id === 'hat' && R.hatOff) || (d.id === 'bribe' && R.bribeFail);
       const bz = d.id === 'ring' && R.buzz > 0 ? Math.sin(t * 90) * 1.5 : 0;
       b.globalAlpha = 0.6; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = gone ? 0.3 : 0.85; icon(b, d, x + bz, y, sz); b.globalAlpha = 1;
       if (gone) k.line(x, y + sz, x + sz, y, '#e8453e', 2);
+      if (d.id === 'inject' && R.injT > 0 && Math.floor(t * 8) % 2) { b.globalAlpha = 0.6; k.R(x, y, sz, sz, '#e8453e'); b.globalAlpha = 1; } // [t110] 숨은 문장이 들켰다
+      if (d.id === 'mark' && kpOn(E)) k.frame(x - 2, y - 2, sz + 4, sz + 4, '#8fe8ff', 1);
       if (inR(STATE.hover, x - 2, y - 2, sz + 4, sz + 4)) tip = [d, y + sz / 2];
       yb = y - 5; }
     if (tip) { const [d, ty] = tip, w = Math.max(k.TW(d.n, 11, 800), k.TW(d.d, 9, 700)) + 16, x = x0 + 40; b.globalAlpha = 0.85; k.R(x, ty - 16, w, 32, '#0a0a0e'); b.globalAlpha = 1; k.T(d.n, x + 8, ty - 7, 11, '#ffffff', 'left', 800); k.T(d.d, x + 8, ty + 8, 9, '#c9c4d8', 'left', 700); }
@@ -708,13 +733,13 @@ const ITEMS = (() => {
   }
   // ---- 점검용 주소 (?items=ring,tea · ?ishop=ring,tea,flick,loupe · ?ipop=buy:0) ----
   function checkSet(ids, shopIds, pop) { const S = st();
-    if (ids) { for (const id of String(ids).split(',')) if (DEF[id] && !S.own.includes(id)) S.own.push(id); S.pack = S.own.filter(id => DEF[id].s > 0); } // 점검: 칸 수와 상관없이 다 담는다
+    if (ids) { for (const id of String(ids).split(',')) if (DEF[id] && !S.own.includes(id)) S.own.push(id); S.pack = S.own.filter(id => DEF[id].s > 0); actTrim(S); } // 점검: 칸 수와 상관없이 다 담는다 (액티브는 3개까지)
     if (shopIds) S.shop = String(shopIds).split(',').filter(id => DEF[id]).map(id => ({ id, sold: false }));
     if (pop) { const [kind, i] = String(pop).split(':'); P.pop = { kind, idx: Number(i) || 0, t: -9 }; }
   }
 
   function owns(id) { return !!G && st().own.includes(id); }
-  function give(id) { const S = st(); if (!DEF[id] || S.own.includes(id)) return; S.own.push(id); if (DEF[id].s > 0 && used(S) + DEF[id].s <= cap(S, DEF[id])) S.pack.push(id); } // 브로커 택배 (값은 텔레그램에서 냈다)
-  return { owns, give, DEFS, DEF, st, has, fresh, use, examStart, afterStart, update, onPhase, follow, stepStaff, k: susK, glowK, pulseK, adj, decayK, noScan, scanK, scanEnd, keep, onHold, aiAdd, tellAdd, clockK, staffK, cctvRate, cctvOff, writeK, readK, holding, listenNeed, noMark, onStep,
+  function give(id) { const S = st(); if (!DEF[id] || S.own.includes(id)) return; S.own.push(id); if (DEF[id].s > 0 && used(S) + DEF[id].s <= cap(S, DEF[id]) && canAct(S, DEF[id])) S.pack.push(id); } // 브로커 택배 (값은 텔레그램에서 냈다)
+  return { owns, give, DEFS, DEF, st, has, fresh, use, examStart, afterStart, update, onPhase, follow, stepStaff, k: susK, pulseK, adj, decayK, noScan, scanK, scanEnd, keep, onHold, kpOn, aiAdd, tellAdd, clockK, staffK, holding, onStep,
     save: bustSave, fine, seize, onExamEnd, ptrDown, drawHud, drawCards, drawShopOver, packDraw, bagLabel, openBag, key, popOpen, icon, checkSet, leftW, clockLag, paperFx, paperSig, shieldIns };
 })();

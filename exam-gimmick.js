@@ -163,12 +163,12 @@ function gmkSpeak(q) { // 실제 듣기 평가처럼 영어 음성으로 읽는�
     speechSynthesis.speak(u); } catch (_) { }
 }
 function gmkListenOn(q) { return GMK.lc && q && q.kind === 'listen'; } // 새 틀의 토익 듣기는 이어폰 대신 이 방식 (귀 가리기·고개 고정 없음)
-function gmkListen(q, dt, held) { // game.js 가 듣기 문제마다 매 프레임 부른다. held = 꾹(스페이스·화면) 또는 녹음 볼펜
+function gmkListen(q, dt, held) { // game.js 가 듣기 문제마다 매 프레임 부른다. held = 꾹(스페이스·화면)
   if (E.ai || E.fb || E.dead) { E.lcOn = false; return; }
   if (!q.lc && !audio && !params.get('manual')) { E.lcOn = false; E.lcWait = true; return; } E.lcWait = false; // 소리가 켜진 뒤(화면을 한 번 누른 뒤)에 방송을 시작한다
   let b = q.lc;
-  if (!b) { const pen = typeof ITEMS !== 'undefined' && ITEMS.has('rec'); // 녹음 볼펜: 기준이 낮아진다
-    b = q.lc = { t: -1.9, dur: 1.2 + gmkLcText(q).length / 13.5, rec: 0, segs: [], res: null, need: pen ? [0.6, 0.35] : [0.8, 0.5] }; gmkChime();
+  if (!b) { // [t110] 녹음 볼펜은 뺐다 (12-08 승민)
+    b = q.lc = { t: -1.9, dur: 1.2 + gmkLcText(q).length / 13.5, rec: 0, segs: [], res: null, need: [0.8, 0.5] }; gmkChime();
     if (!E.lcBonus) { E.lcBonus = true; E.timeLeft += 30; } } // 방송을 끝까지 듣는 만큼 시험 시간을 30초 더 준다 (시험마다 한 번)
   E.lcShow = !!b.res && b.res !== 'one' || (b.t >= 0 && !b.res && !!held);
   if (b.res) { E.lcOn = false; return; }
