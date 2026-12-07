@@ -734,6 +734,7 @@ const WORLD = (() => {
   function seat() { return EX && EX.my && EX.X0 != null ? [(EX.my.x - (EX.X0 + 0.5)) / ((EX.X1 - 0.5) - (EX.X0 + 0.5)), (EX.my.z + 0.2 - EX.zFront) / (EX.zBack - EX.zFront)] : [0.5, 0.6]; }
   // [저승] 저승 입학시험: 떠도는 망자(물방울)와, 이름 부르는 사자의 고개·촛불 ---------------------------------------
   W.uwYawTo = (side, u) => { if (!EX || !EX.my || EX.AL == null || !EX.eye) return null; const x = side === 'L' ? EX.AL : EX.AR, z = lerp(EX.zBack, EX.zFront, u); return Math.atan2(-(x - EX.eye.x), -(z - EX.eye.z)); }; // 고개를 이만큼(왼쪽 +) 돌리면 그 자리가 보인다
+  W.flk = () => W.ok && EX && EX.layout === 'room' && !EX.home && EX.paper && EX.my && EX.desks && EX.desks.length && EX.AR != null && EX.zFront != null ? EX : null; // [t111 시안 ?flick=aim] 책상 줄이 있는 교실형 시험장 (flick-aim.js)
   W.aisle = () => EX && EX.AL != null && EX.zBack != null ? { AL: EX.AL, AR: EX.AR, zB: EX.zBack, zF: EX.zFront } : null; // [t108] 동선 예측 칩: 감독관이 갈 길을 화면에 찍을 때
   W.uwMyU = () => EX && EX.my && EX.zBack != null ? (EX.zBack - EX.my.z) / (EX.zBack - EX.zFront) : 0.45; // 내 줄의 u (0 뒤 · 1 앞)
   let UW = null;
@@ -1161,7 +1162,7 @@ const WORLD = (() => {
       z = lerp(z0, endZ, clamp(k / sp, 0, 1)); x = lerp(fromX, toX, clamp((k - sp) / (1 - sp), 0, 1));
       yaw = k < sp ? (endZ < z0 ? Math.PI : 0) : (toX > fromX ? Math.PI / 2 : -Math.PI / 2); moving = true;
     } else if (s.phase === 'walk') yaw = s.dir > 0 ? Math.PI : 0;
-    else if (s.phase === 'stand') { yaw = s.away ? (s.side === 'L' ? -Math.PI / 2 : Math.PI / 2) : Math.PI; if (s.dozeT > 0) headPitch = 0.62 + 0.3 * Math.max(0, Math.sin(s.dozeT * 2.6)); } // [t108] 라벤더 향수로 조는 중: 고개를 꾸벅인다
+    else if (s.phase === 'stand') { yaw = s.away ? (s.side === 'L' ? -Math.PI / 2 : Math.PI / 2) : Math.PI; if (s.away && s.lookP) { yaw = Math.atan2(s.lookP.x - x, s.lookP.z - z); headPitch = 0.4; } /* [t111 시안 ?flick=aim] 튕긴 지우개가 떨어진 자리를 내려다본다 */ if (s.dozeT > 0) headPitch = 0.62 + 0.3 * Math.max(0, Math.sin(s.dozeT * 2.6)); } // [t108] 라벤더 향수로 조는 중: 고개를 꾸벅인다
     else if (s.phase === 'help' && s.help) { // 손 든 수험생 쪽으로 가서 그쪽을 본다
       const k = clamp(s.help.k, 0, 1), tz = zOf(s.help.u);
       z = lerp(zOf(s.help.u0), tz, ease(k)); moving = k < 1; yaw = k < 1 ? (tz < zOf(s.help.u0) ? Math.PI : 0) : (s.side === 'L' ? -Math.PI / 2 : Math.PI / 2); headPitch = 0.25;

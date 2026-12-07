@@ -320,7 +320,8 @@ const ITEMS = (() => {
   function deny(d, why) { sfx.no(); const R = run(); if (R) R.dn[d.id] = now; return false; } // [t110] 12-08 승민 '글씨 대신 안경 화면·연출': 못 쓰면 그 장비 버튼이 흔들린다 (why 는 읽는 사람용)
   const EFFECT = {
     cam(R, d) { if (typeof gmkCamBlocked === 'function' && gmkCamBlocked()) return false; /* [5단계 ①] 감정평가사 스티커: 꾹 눌러 들춰야 찍힌다 (exam-gimmick.js) */ const q = cur(); if (!scanQ(q) || E.ai || E.fb || R.camQ) return deny(d, '지금은 찍을 문제가 없다'); R.camQ = { qi: E.qi, t: 8 }; R.shot = 0.3; sfx.flip(); return true; }, // [t110] 찰칵: 렌즈 둘레가 하얗게 번쩍 · 기다리는 8초는 버튼에 차오름 // [새 틀 4단계] 초소형 단추 카메라: 기다리는 동안 고개를 들어도 된다
-    flick(R, d) { const w = watcher(); if (w) { E.sus = 1; E.source = { how: 'watch', by: w }; getCaught(); return true; } // 12-05 승민: 나를 볼 때 튕기면 적발
+    flick(R, d) { if (typeof FLK !== 'undefined' && FLK.on()) { if (FLK.wait()) return FLK.fire(); if (!FLK.busy()) FLK.start(); return false; } // [t111 시안 ?flick=aim] 첫 누름은 조준(flick-aim.js), 두 번째 누름에 튕긴다 — 그때 한 번 쓴 것으로 센다
+      const w = watcher(); if (w) { E.sus = 1; E.source = { how: 'watch', by: w }; getCaught(); return true; } // 12-05 승민: 나를 볼 때 튕기면 적발
       const my = myU(), c = E.staff.filter(s => !s.fixed && !s.out && !s.bossCtl && !(s.blink > 0) && s.type !== 'webcam' && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'tell'));
       if (!c.length) return deny(d, '지우개를 맞힐 데가 없다');
       const s = c.sort((a, b) => Math.abs(a.u - my) - Math.abs(b.u - my))[0]; setPhase(s, 'stand', 3); s.away = true; sfx.pencil(); return true; }, // [t110] 글씨 없이: 톡 소리 + 감독관이 그쪽으로 고개를 돌린다
@@ -390,14 +391,15 @@ const ITEMS = (() => {
     for (const z of ['shot', 'camMiss', 'warpT', 'injT', 'ghostT']) if (R[z] > 0) R[z] -= dt; // [t110] 글씨 대신 보여 주는 연출의 남은 시간
     if (R.pfx && (R.pfx.t += dt) > 0.9) R.pfx = null;
     for (const id in R.key) if (DEF[id].k !== 'hold' && pressed('Key' + R.key[id])) use(id);
+    if (typeof FLK !== 'undefined') FLK.step(dt); // [t111 시안 ?flick=aim] 튕기는 지우개 조준·비행·감독관 반응
     if (R.has.beads) { const h = live && holding('beads') && !(R.cd.beads > 0) && !(R.act.freeze > 0); if (h) { if (!R.beadsOn) events.push({ type: 'item', act: 'use', id: 'beads' }); R.beadsOn = true; R.beadsT = (R.beadsT || 0) + dt; if (R.beadsT >= 5) endBeads(R); } else if (R.beadsOn) endBeads(R); }
     if (R.er && (R.er.t += dt) > 1.6) R.er = null; // 오답 지우개: 문지르는 1.6초
     if (R.has.route) for (const s of E.staff) if (!s.planOk && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'watch')) { s.planOk = true; planNext(s, s.phase); } // [t108] 동선 예측 칩: 시험 처음 자리의 감독관도
     if (R.has.lavender && live) perfume(R, dt); // [t108] 라벤더 향수
     if (R.has.badge) { const hi = E.sus >= 0.5; if (hi !== !!R.bdHi) { R.bdHi = hi; R.bdT = hi ? now : -9; } } // [t110] 반장 배지: 50%를 넘는 순간 금이 간다 (drawBadge)
     for (const s of E.staff) { const c = s.check; if (c && c.stage === 'at' && !c.itSeen) { c.itSeen = true; // 책상 앞 검사가 막 시작됐다
-      if (R.has.inject && c.kind !== 'sheet' && rng() < 0.5) { E.sus = Math.min(1, E.sus + 0.3); E.source = { how: 'check', by: s }; R.injT = 1.6; sfx.no(); } // [t110] 글씨 없이: 왼쪽 펜 그림이 빨갛게 깜빡 · 의심 칸이 뛴다
-      think(R, s, '(책상 좀 볼까)'); } }
+      if (R.has.inject && c.kind !== 'sheet' && c.kind !== 'eraser' && rng() < 0.5) { E.sus = Math.min(1, E.sus + 0.3); E.source = { how: 'check', by: s }; R.injT = 1.6; sfx.no(); } // [t110] 글씨 없이: 왼쪽 펜 그림이 빨갛게 깜빡 · 의심 칸이 뛴다
+      think(R, s, c.kind === 'eraser' ? '(이 지우개 누구 거지)' : '(책상 좀 볼까)'); } }
     if (R.has.eyelock) for (const s of E.staff) { // 보는 감독관과 1초 눈을 맞추면 다음 행동 셋이 보인다
       if (s.phase !== 'watch' || s.out) { s.eyeT = 0; s.eyeDone = false; continue; }
       if (s.eyeDone) continue;
@@ -407,6 +409,7 @@ const ITEMS = (() => {
   function eyeOn(s) { if (E.layout !== 'room') return !!s.fixed && !E.holding; if (E.viewT < 1) return false; if (s.fixed) return E.view === 'front';
     return (E.view === 'left' && s.side === 'L') || (E.view === 'right' && s.side === 'R') || (E.view === 'front' && s.u > myU() + 0.05); }
   function onPhase(s, ph) { // setPhase 마다
+    if (ph !== 'stand') s.lookP = null; // [t111 시안] 튕긴 지우개 쪽을 보던 감독관이 다시 움직인다
     const R = run(); if (!R) return;
     if (ph === 'tell') {
       if (R.needFk) { s.fk = s.fkSet != null ? s.fkSet : rng() < E.T.feint; s.fkSet = null; }
@@ -473,7 +476,7 @@ const ITEMS = (() => {
   function adj(r, idle) { const R = run(); if (!R) return [r, idle]; if (R.act.freeze > 0) return [0, 0];
     let m = 1; if (R.has.badge) m *= E.sus < 0.5 ? 0.6 : 1.4; if (R.has.thought && E.T.mech.includes('telepathy')) m *= 1.3; return [r * m, idle * m]; }
   function decayK() { const R = run(); if (!R) return 1; if (R.act.freeze > 0) return 0; /* '의심 멈춤': 오르지도 식지도 않는다 */ if (R.has.candy && E.sus > 0.004) R.candyT = 0.3; /* [t108] 피톤치드 잎 (drawHud) */ return (R.has.candy ? 1.5 : 1) * (R.beadsOn ? 3 : 1); }
-  function noScan() { const R = run(); return !!R && (R.act.freeze > 0 || R.aft.energy > 0 || !!R.beadsOn || (!!R.capQ && R.capQ === cur() && !E.ai)); } // capQ: 오답 둘만 지운 문제는 더 스캔해도 소용없다
+  function noScan() { const R = run(); return !!R && ((typeof FLK !== 'undefined' && FLK.busy()) || R.act.freeze > 0 || R.aft.energy > 0 || !!R.beadsOn || (!!R.capQ && R.capQ === cur() && !E.ai)); } // capQ: 오답 둘만 지운 문제는 더 스캔해도 소용없다
   function scanK() { const R = run(); if (!R) return 1; let m = 1;
     if (R.has.loupe) m *= 0.9; if (R.act.energy > 0) m *= 0.5; if (R.has.hat && !R.hatOff) m *= 1.1;
     if (R.has.brink) m *= E.sus >= 0.8 ? 0.6 : E.sus >= 0.5 ? 0.8 : 1; return m; }
@@ -532,6 +535,7 @@ const ITEMS = (() => {
   }
   function ptrDown(x, y) { // 시험 중 누른 자리가 장비 버튼이면 그 장비 id (누르는 장비는 바로 쓴다)
     const R = run(); if (!R) return null;
+    if (typeof FLK !== 'undefined' && FLK.wait() && R.has.flick) { R.tq.push('flick'); return 'flick'; } // [t111 시안] 조준 중엔 화면 어디를 톡 쳐도 튕긴다 (휴대폰)
     const r = R.rects.find(o => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h); if (!r) return null;
     if (DEF[r.id].k !== 'hold') R.tq.push(r.id); return r.id; // 누르는 장비는 다음 프레임에 쓴다 (게임 규칙은 늘 프레임 안에서)
   }
@@ -691,7 +695,7 @@ const ITEMS = (() => {
     for (const d of act) { const sz = 30, y = yb - sz, dn = R.dn[d.id] != null ? t - R.dn[d.id] : 9, x = x0 + (dn >= 0 && dn < 0.35 ? Math.round(Math.sin(dn * 55) * 3 * (1 - dn / 0.35)) : 0), shk = d.id === 'energy' && R.aft.energy > 0 ? Math.round(Math.sin(t * 70)) : 0; // [t110] 못 쓰면 흔들림 · 손 떨림
       const exLeft = EXAM_MAX[d.id] ? EXAM_MAX[d.id] - (R.uses[d.id] || 0) : null, ptLeft = PART_MAX[d.id] ? PART_MAX[d.id] - (R.pu[d.id] || 0) : null, left = exLeft != null ? exLeft : ptLeft;
       const off = left === 0 || R.cd[d.id] > 0 || (d.id === 'energy' && R.aft.energy > 0);
-      const on = (d.k === 'toggle' && (d.id === 'persona' ? true : R.tog[d.id])) || R.act[d.id] > 0 || (d.k === 'hold' && holding(d.id)) || (d.id === 'beads' && R.beadsOn) || (d.id === 'elim' && R.er);
+      const on = (d.k === 'toggle' && (d.id === 'persona' ? true : R.tog[d.id])) || R.act[d.id] > 0 || (d.k === 'hold' && holding(d.id)) || (d.id === 'beads' && R.beadsOn) || (d.id === 'elim' && R.er) || (d.id === 'flick' && typeof FLK !== 'undefined' && FLK.wait());
       b.globalAlpha = 0.66; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = off ? 0.4 : 1; icon(b, d, x + shk, y, sz); b.globalAlpha = 1;
       if (d.id === 'energy' && R.act.energy > 0) { const f = R.act.energy / 4; b.globalAlpha = 0.9; k.R(x + sz - 4, y + sz * (1 - f), 4, sz * f, '#ffe14a'); b.globalAlpha = 1; } // [t110] 에너지 드링크: 남은 4초가 버튼 오른쪽에서 줄어든다
       if (d.id === 'energy' && R.aft.energy > 0) { b.globalAlpha = 0.5; k.R(x, y, sz, sz * R.aft.energy / 3, '#000000'); b.globalAlpha = 1; } // 손 떨림 3초: 버튼이 떨리고 어둡게
@@ -716,6 +720,7 @@ const ITEMS = (() => {
       if (d.id === 'mark' && kpOn(E)) k.frame(x - 2, y - 2, sz + 4, sz + 4, '#8fe8ff', 1);
       if (inR(STATE.hover, x - 2, y - 2, sz + 4, sz + 4)) tip = [d, y + sz / 2];
       yb = y - 5; }
+    if (typeof FLK !== 'undefined') FLK.draw(k, L, INK); // [t111 시안] 지우개 옆 세기 막대
     if (tip) { const [d, ty] = tip, w = Math.max(k.TW(d.n, 11, 800), k.TW(d.d, 9, 700)) + 16, x = x0 + 40; b.globalAlpha = 0.85; k.R(x, ty - 16, w, 32, '#0a0a0e'); b.globalAlpha = 1; k.T(d.n, x + 8, ty - 7, 11, '#ffffff', 'left', 800); k.T(d.d, x + 8, ty + 8, 9, '#c9c4d8', 'left', 700); }
   }
   function clockLag(E0) { const R = E0 && E0.it; if (!R || !R.on || !R.tfx || !(E0.start > 0)) return 0; const k0 = E0.start, lag = k0 > 0.95 ? R.timeAdd : Math.max(0, Math.min(R.timeAdd, Math.ceil((k0 - 0.1) / 0.17)));

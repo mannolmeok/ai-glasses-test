@@ -135,7 +135,7 @@
     U.t += dt;
     while (U.t >= U.cur.hold) { U.t -= U.cur.hold; U.prev = U.cur; U.cur = U.queue.length ? U.queue.shift() : U.REST; if (U.cur === U.REST && U.prev === U.REST) { U.t = 0; break; } }
     const s = ease ? (x => x * x * (3 - 2 * x))(Math.min(1, U.t / Math.min(U.cur.hold, ease))) : 1;
-    place(U.R, s >= 1 ? U.cur.tip : U.prev.tip.clone().lerp(U.cur.tip, s), U.backR);
+    { const fh = window.flickHand && window.flickHand(U); place(U.R, fh ? fh.t : s >= 1 ? U.cur.tip : U.prev.tip.clone().lerp(U.cur.tip, s), fh ? fh.b : U.backR); } // [t111 시안 ?flick=aim] 지우개를 튕기는 동안 오른손 (flick-aim.js)
     { const gl = window.gmkLeft && window.gmkLeft(U); place(U.L, gl ? gl.t : U.LEFT, gl ? gl.b : U.backL); } // [5단계 ①] 스티커를 들추는 동안 왼손이 가슴 쪽으로 (exam-gimmick.js)
   });
 })();

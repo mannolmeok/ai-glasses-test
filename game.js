@@ -799,7 +799,7 @@ function stepStaff(s, T, dt) {
   }
   if (s.phase === 'check') { // 내 책상 앞으로 와서 수험표·계산기를 본다
     const c = s.check;
-    if (c.stage === 'go') { c.k = Math.min(1, c.k + dt / (c.go || 1.1)); s.walk += dt; s.stepT += dt; if (s.stepT >= tune.footstep_gap) { s.stepT = 0; footstep(s, 1); } if (c.k >= 1) { c.stage = 'at'; c.t = tune.check_time; if (c.kind === 'sheet') { c.t = c.dur = between(3.8, 4.6); c.e = 0; } else sfx.beep(); } }
+    if (c.stage === 'go') { c.k = Math.min(1, c.k + dt / (c.go || 1.1)); s.walk += dt; s.stepT += dt; if (s.stepT >= tune.footstep_gap) { s.stepT = 0; footstep(s, 1); } if (c.k >= 1) { c.stage = 'at'; c.t = tune.check_time; if (c.kind === 'sheet') { c.t = c.dur = between(3.8, 4.6); c.e = 0; } else if (c.kind !== 'eraser') sfx.beep(); } } // [t111 시안] 지우개 주우러 온 감독관은 삑 소리 없이
     else if (c.stage === 'at') {
       c.t -= dt;
       if (c.kind === 'sheet') { // 손을 뻗어 집어 들고(0.3초~) 읽다가 내려놓는다. 들고 있는 동안은 쓸 수 없고, 고개도 그쪽으로 들게 된다
@@ -809,7 +809,7 @@ function stepStaff(s, T, dt) {
         if (c.t <= 0) { E.sheetUp = false; E.sheetLook = false; }
       }
       if (c.t <= 0) {
-        if (T.check === 'calc') { const add = tune.calc_sus * gearCut(G.gear.calccover); if (add > 0.005) { E.sus = Math.min(1, E.sus + add); E.source = { how: 'check', by: s }; flash(`계산기가 수상하다! 의심도 +${Math.round(add * 100)}%`, PAL.bad); } else flash('계산기 검사 통과', PAL.good); }
+        if (T.check === 'calc' && c.kind !== 'eraser') { const add = tune.calc_sus * gearCut(G.gear.calccover); if (add > 0.005) { E.sus = Math.min(1, E.sus + add); E.source = { how: 'check', by: s }; flash(`계산기가 수상하다! 의심도 +${Math.round(add * 100)}%`, PAL.bad); } else flash('계산기 검사 통과', PAL.good); }
         c.stage = 'back';
       }
     } else { c.k -= dt / 1.1; s.walk += dt; if (c.k <= 0) { s.check = null; setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; } }
@@ -1227,12 +1227,13 @@ function updateExam(dt) {
     if (m.k >= tune.emp_draw) { m.phase = 'idle'; m.k = 0; const s = empBot(); if (s && s.phase === 'emp') { setPhase(s, 'walk', procDur(E.T.walk)); s.dir = -1; } } }
   if (E.wetT > 0) E.wetT -= dt;
   // 고개 돌리기 (돌아보는 것만으로는 의심받지 않는다)
-  if (E.start > 0 || E.breakT > 0) { const want = E.evict && E.evict.end && E.evict.t < E.evict.end && EXV('evict') ? 'evict' : E.emp && E.emp.phase === 'draw' && EXV('empdraw') ? 'empdraw' : 'front'; if (E.layout === 'room' && E.view !== want && !FORCE_VIEW) setView(want); } else if (!VEN.frozen()) viewInput(taps); // [5단계 ③] 굳은 동안은 고개도 못 돌린다
+  if (E.start > 0 || E.breakT > 0) { const want = E.evict && E.evict.end && E.evict.t < E.evict.end && EXV('evict') ? 'evict' : E.emp && E.emp.phase === 'draw' && EXV('empdraw') ? 'empdraw' : 'front'; if (E.layout === 'room' && E.view !== want && !FORCE_VIEW) setView(want); } else if (!VEN.frozen()) { if (!(typeof FLK !== 'undefined' && FLK.busy())) viewInput(taps); else if (E.view !== 'paper') setView('paper'); } // [t111 시안] 지우개를 조준·튕기는 동안은 고개(카메라)를 flick-aim.js 가 맡는다 // [5단계 ③] 굳은 동안은 고개도 못 돌린다
   const held = E.start <= 0 && !(E.breakT > 0) && E.view === 'paper' && E.viewT >= 1 && scanHeld() && !VEN.frozen(); // [5단계 ③] 메두사에게 굳은 동안은 스캔 못 함 // 책상을 보는 채로 꾹 눌러야 스캔
   E.viewT = Math.min(1, E.viewT + dt / tune.look_time);
   const onPaper = E.view === 'paper' && E.viewT >= GLASS.paperMin(); // [4단계] 군용 정찰 렌즈: 고개를 조금만 숙여도 스캔
-  for (const [x, y] of takeReleases()) { const i = pickAt(x, y); if (i >= 0) markAnswer(i, 'tap'); }
-  for (let i = 0; i < 4; i++) if (pressed('Digit' + (i + 1)) || pressed('Numpad' + (i + 1))) markAnswer(i, 'key');
+  { const rel = takeReleases(); if (!(typeof FLK !== 'undefined' && FLK.busy())) { // [t111 시안] 지우개를 조준·튕기는 동안은 손이 바빠 답을 못 고른다
+  for (const [x, y] of rel) { const i = pickAt(x, y); if (i >= 0) markAnswer(i, 'tap'); }
+  for (let i = 0; i < 4; i++) if (pressed('Digit' + (i + 1)) || pressed('Numpad' + (i + 1))) markAnswer(i, 'key'); } }
   if (E.caught) return;
   if (E.start > 0) { E.start -= dt; E.holding = false; E.hint = null; if (E.start <= 0 && E.qs[0].kind === 'listen') sfx.radio(); return; }
   if (E.breakT > 0) { E.breakT -= dt; E.holding = false; E.sus = Math.max(0, E.sus - tune.sus_decay * dt); if (E.breakT <= 0) E.start = 1.0; return; }
