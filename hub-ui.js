@@ -221,10 +221,10 @@ const HUBUI = (() => {
       R(x0 + 3, y0 + 4, w0, h0, 'rgba(0,0,0,0.3)'); R(x0, y0, w0, h0, '#fbf9f1'); k.frame(x0, y0, w0, h0, '#2a2838', 2); R(x0, y0, w0, 26, '#2b5f8a');
       T(`${i + 1}. ${t.name}`, x0 + 10, y0 + 13, fitText(k, `${i + 1}. ${t.name}`, w0 - 70, 14, 10), C.white, 'left', 800); drawStars(k.b, x0 + w0 - 46, y0 + 13, 6, st, st, 15);
       T(`${t.subject} · ${t.qn * (t.parts ? t.parts.length : 1)}문항 · 별 하나 = 크레딧 1`, x0 + 10, y0 + 38, 10, '#6c6a80', 'left', 700);
-      [['합격하기', '합격'], ...ms.map((m, j) => [m[2], j ? '모험' : '조심'])].forEach(([text, tag], j) => { const y = y0 + 58 + j * 30, on = !!(st & (1 << j));
+      [['합격하기', '합격'], ...ms.map((m, j) => [m[2], j ? '모험' : '조심'])].forEach(([text, tag], j) => { const y = y0 + 58 + j * 30, on = !!(st & (1 << j)), hid = j > 0 && typeof msOpen === 'function' && !msOpen(i, j - 1); // [t105 미션 공개] 아직 안 풀린 미션은 ? ? ?
         R(x0 + 8, y - 12, w0 - 16, 25, on ? '#fff3c8' : '#f1ede0'); drawStar(k.b, x0 + 22, y + 0.5, 7, on ? '#e0a823' : null, on ? '#8a6410' : '#a09a88');
-        T(tag, x0 + 36, y, 9, '#8a8676', 'left', 800); T(text, x0 + 66, y, fitText(k, text, w0 - 140, 12, 9), '#2a2838', 'left', 800);
-        T(on ? '받음' : '크레딧 1', x0 + w0 - 14, y, 11, on ? '#2f8a3a' : '#a06a10', 'right', 800); });
+        T(tag, x0 + 36, y, 9, '#8a8676', 'left', 800); if (hid) T('? ? ?', x0 + 66, y, 12, '#8a8676', 'left', 800); else T(text, x0 + 66, y, fitText(k, text, w0 - 140, 12, 9), '#2a2838', 'left', 800);
+        if (hid) T(j === 1 ? '합격하면 공개' : '조심 미션을 깨면 공개', x0 + w0 - 14, y, 10, '#a09a88', 'right', 700); else T(on ? '받음' : '크레딧 1', x0 + w0 - 14, y, 11, on ? '#2f8a3a' : '#a06a10', 'right', 800); });
       T('미션은 합격해야 인정', x0 + 10, y0 + h0 - 22, 10, '#8a8676', 'left', 700);
       btn(k, x0 + w0 - 126, y0 + h0 - 34, 116, 26, G.cleared[i] ? '재응시 접수' : '응시 접수', 'exam:' + i, { bg: '#2b5f8a', col: '#2b5f8a', fg: '#ffffff', size: 13 });
       btn(k, x0 + w0 - 196, y0 + h0 - 34, 62, 26, '닫기', 'bsel:x', { bg: '#2a2838', col: '#2a2838', fg: '#ffffff', size: 12 });

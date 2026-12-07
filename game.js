@@ -643,7 +643,7 @@ function msFrame() { // 매 프레임: 최고 의심도 등을 적어 두고, �
   M.susMax = Math.max(M.susMax, E.sus || 0); if (E.aiSus > 0) M.aiMax = Math.max(M.aiMax, E.aiSus); if (E.eye != null) M.eyeMin = Math.min(M.eyeMin, E.eye);
   if (E.gazeWarned && !M.gw) M.gazeN++; M.gw = !!E.gazeWarned;
   if (E.caught || E.over) return;
-  M.list.forEach((m, j) => { if (M.told[j] || msHad(E.tier, j)) return; const s = msState(M, j);
+  M.list.forEach((m, j) => { if (M.told[j] || msHad(E.tier, j) || !msOpen(E.tier, j)) return; const s = msState(M, j); // [t105 미션 공개] 숨은 미션은 알리지 않는다
     if (s === 'bad') { M.told[j] = true; msToast(`미션 실패 · ${m[2]}`, '#ffb36b'); }
     else if (s === 'ok' && MS_COUNT[m[0]]) { M.told[j] = true; msToast(`미션 달성 · ${m[2]} (합격하면 별)`, '#8dffa8'); sfx.ai(); } });
 }
@@ -667,6 +667,15 @@ function msEval(perfect) { // 합격한 시험의 미션 둘을 판정한다 →
   return [0, 1].map(j => !!M.list[j] && one(M.list[j]));
 }
 function msLine(ti) { return missionsOf(ti).map((m, j) => `${msHad(ti, j) ? '★' : '☆'} ${m[2]}`).join('   '); } // 시험 시작 자막 아래에 띄우는 줄
+// [t105] 미션 하나씩 공개 (12-07 승민, B 고름): 처음엔 미션 둘 다 숨김(시험 시작 줄엔 안 나오고 일정표에서만 '? ? ?'). 합격하면 결과 화면에서 조심 미션이 풀리고, 조심 미션을 깨면 모험 미션이 풀린다.
+// 공개 여부는 별로 안다(새 저장 칸 없음): 조심 ← 합격 별, 모험 ← 조심 별. b(기본) = 숨은 미션도 몰래 재 두었다가 결과 화면에서 차례로 풀며 한꺼번에 준다(첫판에 다 하면 별 셋) · ?msreveal=a 시안 A(공개된 미션만 잰다, 한 판에 하나씩) · ?msreveal=0 예전(처음부터 다 보임)
+const MSR = (v => v === 'a' ? 'a' : v === '0' || v === 'old' ? '' : 'b')(params.get('msreveal'));
+function msOpen(ti, j, st) { if (!MSR) return true; if (st == null) st = G.stars[ti] || 0; return !!(st & (1 << j)); } // j 0 조심 · 1 모험
+function msGate(st0, passed, ms) { // 판정한 미션 [조심, 모험] 중 이번 판에 인정되는 것
+  if (!MSR || !passed) return ms;
+  if (MSR === 'a') return ms.map((v, j) => !!v && msOpen(0, j, st0)); // 시작할 때 이미 풀려 있던 것만
+  return [!!ms[0], !!ms[1] && (!!(st0 & 2) || !!ms[0])]; // b: 합격 → 조심 → 모험 차례로 (앞 별이 없으면 뒤 미션은 숨은 채 그대로)
+}
 function startExam(ti) {
   if (G.audit && !STATE.titleBuild) { G.mail = null; goHub('mail'); return true; } // 타이틀 뒤 배경 시험장은 통보와 상관없이 만든다 (막으면 타이틀이 검은 화면에서 멈춘다). 재시험 통보가 와 있으면 다른 시험은 못 본다: 통보부터 읽게 한다
   ti = clamp(ti, 0, G.unlocked - 1); if (!CHECKED) netCountPlay(); if (!CHECKED && !STATE.titleBuild && netOn()) runPending(1); // 시험 한 번 = 한 판 (타이틀 뒤에 깔리는 시험장은 세지 않는다)
@@ -1392,7 +1401,7 @@ function updateExam(dt) {
   E.hint = examHint();
 }
 function finishFinal(pick) {
-  if (E && E.ms) { closePart(); msFrame(); const st0 = G.stars[LAST] || 0, ms = msEval(false), st = st0 | 1 | (ms[0] ? 2 : 0) | (ms[1] ? 4 : 0), got = st & ~st0, n = (got & 1) + ((got >> 1) & 1) + ((got >> 2) & 1); G.stars[LAST] = st; if (n) { G.pending = (G.pending || 0) + n; addNews('bank', `[입금] ${E.T.pay || '상금'} ${crWon(n)} (크레딧 ${n})`); } } // [새 틀 2단계] 마지막 시험도 별 3개
+  if (E && E.ms) { closePart(); msFrame(); const st0 = G.stars[LAST] || 0, ms = msGate(st0, true, msEval(false)), st = st0 | 1 | (ms[0] ? 2 : 0) | (ms[1] ? 4 : 0), got = st & ~st0, n = (got & 1) + ((got >> 1) & 1) + ((got >> 2) & 1); G.stars[LAST] = st; if (n) { G.pending = (G.pending || 0) + n; addNews('bank', `[입금] ${E.T.pay || '상금'} ${crWon(n)} (크레딧 ${n})`); } } // [새 틀 2단계] 마지막 시험도 별 3개
   G.stats.exams++; G.stats.passes++; G.cleared[LAST] = true; G.best[LAST] = 100;
   if (G.run.splits[LAST] == null && !G.run.done) G.run.splits[LAST] = Math.round(G.run.t);
   if (!G.ended) { G.ended = true; addRecord(); }
@@ -1517,7 +1526,7 @@ function finishExam() {
   let passed = !E.caught && !E.forceFail && correct / qn >= passMark - 1e-9, perfect = passed && correct === qn, audited = false; const jack = false; // 만점 상금 3배는 없어졌다 (새 틀 2단계)
   const heat0 = 0, tut = T.mech.includes('tutorial'), lamps0 = G.lamps || 0, bonus = 0, coach = 1;
   // [새 틀 2단계] 별 3개 = 합격 + 미션 둘. 처음 딴 별만 크레딧 1씩 (이미 딴 별은 다시 주지 않는다). 미션은 합격해야 인정
-  const st0 = G.stars[E.tier] || 0, ms = passed ? msEval(perfect) : [false, false], st = st0 | (passed ? 1 : 0) | (ms[0] ? 2 : 0) | (ms[1] ? 4 : 0), got = st & ~st0;
+  const st0 = G.stars[E.tier] || 0, ms = passed ? msGate(st0, passed, msEval(perfect)) : [false, false], st = st0 | (passed ? 1 : 0) | (ms[0] ? 2 : 0) | (ms[1] ? 4 : 0), got = st & ~st0;
   const reward = (got & 1) + ((got >> 1) & 1) + ((got >> 2) & 1); G.stars[E.tier] = st;
   G.stats.exams++; if (passed) G.stats.passes++; else if (!E.caught) G.stats.fails++; if (perfect) G.stats.tops++;
   if (G.black && G.black.seen) reportByBroker('답이 없으시네. 그럼 제보합니다'); else if (G.black) G.black.seen = true; // 협박을 시험 한 번 넘기도록 내버려 두면 제보당한다
@@ -1557,7 +1566,7 @@ function finishExam() {
   if (!tut && passed && G.lamps >= BOON.lampMax() && !G.audit) addLamp(); // 제보로 먼저 셋이 찼다면 이번 합격이 재검증 대상
   if (passed && first && TIERS[E.tier + 1] && TIERS[E.tier + 1].act !== T.act && !G.audit && G.lamps > 0) { G.lamps = 0; addNews('reg', `${CONFIG.acts[T.act - 1]} 시험을 다 마쳤다. 켜져 있던 빨간 등이 모두 꺼졌다`); } // [새 틀 2단계] 구간을 넘어가면 등이 꺼진다
   if (final && !G.ended) { G.ended = true; addRecord(); }
-  RZ = { tier: E.tier, tierName: T.name, passed, perfect, jack, caught: E.caught, correct, qn, score, pass, reward, bonus, coach, pay: T.pay, fee: 0, stars: st, stars0: st0, ms: missionsOf(E.tier).map((m, j) => ({ text: m[2], ok: !!ms[j], had: !!(st0 & (2 << j)) })),
+  RZ = { tier: E.tier, tierName: T.name, passed, perfect, jack, caught: E.caught, correct, qn, score, pass, reward, bonus, coach, pay: T.pay, fee: 0, stars: st, stars0: st0, ms: missionsOf(E.tier).map((m, j) => ({ text: m[2], ok: !!ms[j], had: !!(st0 & (2 << j)), open0: msOpen(E.tier, j, st0), open: msOpen(E.tier, j, st) })), msr: MSR,
     marks, self: E.selfN, ai: E.aiN, heat0, heat: 0, lamps0, lamps: G.lamps, lampLine, audited, tut, unlock, final, deal, next: passed ? (final ? 'end' : E.tier + 1) : null, focus: passed ? 'next' : 'retry', canRetry: true, canNext: true };
   perfect ? sfx.top() : passed ? sfx.pass() : sfx.fail();
   RZ.stamp = audited ? '합격 취소' : E.caught ? '부정행위' : perfect ? '수석 합격' : passed ? '합격' : '불합격';

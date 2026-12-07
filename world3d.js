@@ -500,6 +500,7 @@ const WORLD = (() => {
     const dt = clamp(o.now - m.last, 0, 0.1); m.last = o.now;
     m.root.visible = !o.hidden;
     if (o.hidden) return;
+    if (!m.posed) { m.posed = true; m.yaw = o.yaw || 0; m.headYaw = o.headYaw || 0; m.headPitch = o.headPitch || 0; } // [t105] 처음 놓일 때는 그 방향 그대로 (뒤를 보던 모델이 앞으로 돌며 면접관끼리 마주 보는 모습이 안 나오게)
     const rate = o.phase === 'tell' ? 3.0 : o.phase === 'watch' ? 9 : 6;
     m.yaw = angTo(m.yaw, o.yaw, Math.min(1, dt * rate));
     m.headYaw = angTo(m.headYaw, o.headYaw || 0, Math.min(1, dt * 8));
@@ -1141,7 +1142,7 @@ const WORLD = (() => {
       const pitch = s.phase === 'stand' ? 0.55 : s.phase === 'tell' ? 0.22 : 0;
       if (EX.layout === 'table') { const fx = T.staff.map((d, j) => j).filter(j => T.staff[j].fixed), n = fx.length, k = fx.indexOf(i), ST = EX.seats || SEATS, x = (ST[n] || ST[3])[Math.max(0, k)];
         if (s.type === 'holo' && !IV2_ROBOT) { const hm = !!holoModel(); return { x: 0, z: -0.6, y: hm ? 0.93 : 0.86, scale: hm ? 1.15 : 1.25, yaw: 0, moving: false, headPitch: 0, seated: false }; } // 투사기(테이블 위) 바로 위에 떠 있는 상반신
-        const bigAI = s.type === 'robot' || s.type === 'holo'; return { x, z: bigAI ? -0.7 : (EX.tz || -0.95), y: bigAI ? -1.15 : 0, scale: bigAI ? 2.2 : 1, seatY: EX.tseat || undefined, yaw: toMe(x) * (s.phase === 'stand' ? 0.3 : 1), moving: false, headPitch: pitch, seated: !bigAI, chair: !bigAI && EX.fitChairs ? 1 : 0, tableY: bigAI ? undefined : EX.ty }; } // [t104] tableY: 목각 면접관 주먹을 탁자 위에 (proctor-carve.js)
+        const bigAI = s.type === 'robot' || s.type === 'holo'; return { x, z: bigAI ? -0.7 : (EX.tz || -0.95), y: bigAI ? -1.15 : 0, scale: bigAI ? 2.2 : 1, seatY: EX.tseat || undefined, yaw: toMe(x) * (s.phase === 'stand' ? 0.3 : 1), moving: false, headPitch: pitch, seated: !bigAI, chair: !bigAI && EX.fitChairs ? 1 : 0, tableY: bigAI ? undefined : EX.ty }; } // [t104→t105] tableY: 목각 면접관 주먹을 탁자 밑으로 (proctor-carve.js)
       if (s.type === 'omega') return { x: 0, y: 2.3, z: -5.5, yaw: s.asleep ? 0 : s.phase === 'stand' ? (s.away ? 0.7 : -0.7) : 0, headPitch: s.phase === 'stand' ? -0.2 : 0.18, moving: false };
       return { x: -1.8, z: EX.frontZ - 1.55, yaw: toMe(-1.8), moving: false, headPitch: pitch, seated: true, chair: s.type === 'yeomra' ? 1 : 0 }; // 염라대왕(제우스): 붉은 책상 뒤 옥좌 (목각일 때)
     }

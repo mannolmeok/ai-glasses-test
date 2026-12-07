@@ -2,7 +2,7 @@
 //   가오카오 물 검사: 젖은 안경이 진짜 고장 난 것처럼 답이 두 개 사이에서 오락가락한다. 손을 뗐다가 다시 스캔하면 하나로 (처음 네 번)
 //   감정평가사 단추 스티커 (2번 안): 단추 카메라에 스티커. 카메라를 꾹 누르는 동안만 들춰지고(0.6초), 다 들춰지면 찍힌다. 왼쪽 아래에 카메라 화면
 //   [t104] 12-07 승민: 모든 AI 장비는 옷 어딘가에 숨긴 카메라로 본다는 설정 → 초소형 카메라가 없어도 스티커는 늘 붙고, 스캔(꾹)도 먼저 스티커를 다 들춘 뒤에야 읽는다.
-//          붙이는 장면은 예전 상자 셔츠 대신 목각 주인공 몸통 + 목각 감독관 팔 (아래 STK3D)
+//          붙이는 장면은 예전 상자 셔츠 대신 목각 주인공 몸통 + 목각 감독관 팔 (아래 STK3D). t105: 고개를 숙여 화면 가득한 내 몸통에 붙인다
 //   토익 듣기: 방송이 나오는 동안 꾹 누른 만큼만 녹음 → 80% 이상 답 하나, 50~80% 둘 중 하나(확률), 그 아래는 못 품. 시작 종소리 + 영어 음성
 // 새 틀(처음부터 AI 안경)에 맞춘 것: 단추 카메라 = 브로커 카메라(가방에 넣어 왔을 때만), 듣기 결과는 지우개 액정 대신 안경 화면에.
 // 예전 사다리가 저절로 주던 방수(glasscase)·이어폰(earbud)은 이 장치들을 지우지 않는다. 목각 감정평가사 화면의 몸 보기·손 들기 안은 안 씀.
@@ -191,12 +191,13 @@ function gmkHint(q0) { // 아래쪽 조작 안내 (examHint 맨 앞)
 //  오른팔이 들어와 단추마다 스티커를 하나씩 꾹 붙이고 빠진다. 카메라에 붙여 맨 위에 그린다(책상에 묻히지 않게). 예전 상자 셔츠는 숨긴다.
 //  목각 모델을 못 쓰면(?mokgak=0 · 모델을 아직 받는 중) 예전 연출 그대로. 시각은 위의 STK_AT·STK_DUR
 const STK3D = (() => {
+  // [t105] 12-07 승민: t104 장면(시험지 위에 몸통이 떠 있음)이 어색 → 예전 상자 셔츠처럼 고개를 숙여 시점을 내 몸통으로 옮기고, 화면 가득한 내 가슴 단추에 붙인다
   const QS = new URLSearchParams(location.search);
   if (!GMK.on || typeof THREE === 'undefined' || typeof WORLD === 'undefined' || QS.get('me3d') !== 'carve') return null;
   const V3 = THREE.Vector3, num = (k, d) => QS.get(k) != null ? +QS.get(k) : d;
   const BTN = [new V3(0.010, 0.457, 0.0035), new V3(0.008, 0.414, 0.0035)], MID = new V3(0.009, 0.4355, 0); // 목각 주인공 금단추 두 개 (모델 좌표, 단추 앞면)
-  const SC = num('stksc', 0.95), TILT = num('stktilt', -0.55), PX = num('stkx', 0), PY = num('stky', -0.06), PZ = num('stkz', -0.42); // 몸통 크기 · 기울기(가슴이 나를 보게) · 단추 가운데가 놓이는 자리(카메라 기준)
-  const ADIR = new V3(num('stkdx', -0.6), num('stkdy', 0.75), num('stkdz', -0.3)).normalize(), ROLL = num('stkroll', 0), ASC = num('stkas', 0.6), EM = num('stkem', 0x70); // 감독관 팔이 들어오는 쪽(주먹 → 어깨, 화면 왼쪽 위: 마주 선 감독관의 오른팔) · 팔 크기 · 몸통 밝기(내려다본 재킷이 어둡게 묻히지 않게). 점검용으로 주소 ?stk..= 로 바꿔 볼 수 있다
+  const DIST = num('stkz', 0.3), FILL = num('stksc', 1.15), TILT = num('stktilt', -0.5), OY = num('stky', 0.04), DIP = num('stkdip', 0.6); // 몸통까지 거리 · 화면 폭의 몇 배로 채우나 · 기울기(가슴이 나를 보게) · 단추 가운데 높이(화면 높이 비율) · 고개 숙이는 각
+  const ADIR = new V3(num('stkdx', 0.95), num('stkdy', 0.6), num('stkdz', 0.15)).normalize(), ROLL = num('stkroll', 0), ASC = num('stkas', 0.28), EM = num('stkem', 0x70); // 감독관 팔이 들어오는 쪽(주먹 → 어깨: 화면 오른쪽 위 = 앞 통로에 선 감독관이 내려다보며 손을 뻗음) · 팔 크기(몸통 대비) · 몸통 밝기
   const B = { ok: false };
   const b64 = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
   fetch('assets/carve/boy.json?v=b1').then(r => r.json()).then(meta => { // me-carve.js 와 같은 주소 (한 번만 받는다)
@@ -206,6 +207,7 @@ const STK3D = (() => {
     const dom = v => { let b = 0; for (let k = 1; k < 4; k++) if (w8[v * 4 + k] > w8[v * 4 + b]) b = k; return meta.joints[si[v * 4 + b]]; };
     const ok = v => { const j = dom(v), y = pos[v * 3 + 1], z = pos[v * 3 + 2]; return z < 0.03 && (j === 'Spine' || (j === 'Hips' && y > 0.37)); }; // 몸통(재킷)만: 무릎·팔·머리·가슴 앞 오른손 조각은 뺀다
     const keep = []; for (let t = 0; t < idx.length; t += 3) if (ok(idx[t]) && ok(idx[t + 1]) && ok(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    let x0 = 9, x1 = -9; for (const v of keep) { const y = pos[v * 3 + 1]; if (y > 0.4 && y < 0.48) { x0 = Math.min(x0, pos[v * 3]); x1 = Math.max(x1, pos[v * 3]); } } B.w = Math.max(0.2, Math.min(0.36, (x1 - x0) || 0.3)); // 단추 높이의 몸통 폭
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(keep); g.computeVertexNormals(); B.geo = g;
     const tx = new THREE.Texture(), img = new Image(); tx.flipY = false; img.onload = () => { tx.image = img; tx.needsUpdate = true; B.ok = true; }; img.src = 'assets/carve/boy.jpg?v=b1'; B.tex = tx;
   }).catch(e => { B.fail = true; console.warn('stk3d', e); });
@@ -239,11 +241,11 @@ const STK3D = (() => {
   function build(sc) {
     const A = armPiece(); if (!A || !B.ok) return null;
     const root = new THREE.Group(), torso = new THREE.Group(), armG = new THREE.Group();
-    const tm = new THREE.Mesh(B.geo, mat(B.tex, 'boy', EM)); tm.renderOrder = 9990; tm.onBeforeRender = r => r.clearDepth(); torso.add(tm); // 몸통을 그리기 전에 깊이를 지워 책상·시험지 위에 그린다
+    const tm = new THREE.Mesh(B.geo, mat(B.tex, 'boy', EM)); tm.renderOrder = 9990; tm.onBeforeRender = r => r.clearDepth(); torso.add(tm); // 몸통을 그리기 전에 깊이를 지워 책상·손 위에 그린다
     const st = stickerTex(), stk = BTN.map(p => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0135, 18), new THREE.MeshBasicMaterial({ map: st, transparent: true, fog: false })); m.position.copy(p).add(new V3(0, 0, 0.0025)); m.rotation.z = Math.PI; m.renderOrder = 9991; m.visible = false; torso.add(m); return m; }); // 스티커는 빛과 상관없이 또렷한 주황
     const am = new THREE.Mesh(A.g, mat(A.tex, 'parm')); am.renderOrder = 9992; armG.add(am);
-    torso.scale.setScalar(SC); torso.quaternion.setFromEuler(new THREE.Euler(TILT, 0, Math.PI, 'XYZ')); // 뒤집어 '내려다본' 모습: 깃은 화면 아래, 배는 안쪽. 가슴은 나를 보게 조금 기울인다
-    armG.scale.setScalar(SC * ASC); armG.quaternion.setFromUnitVectors(A.ax.clone().negate(), ADIR); if (ROLL) armG.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ADIR, ROLL));
+    torso.quaternion.setFromEuler(new THREE.Euler(TILT, 0, Math.PI, 'XYZ')); // 뒤집어 '내려다본' 모습: 깃은 화면 아래, 배는 위. 가슴은 나를 보게 조금 기울인다
+    armG.quaternion.setFromUnitVectors(A.ax.clone().negate(), ADIR); if (ROLL) armG.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ADIR, ROLL));
     root.add(torso); root.add(armG); root.visible = false; sc.add(root);
     return { root, torso, armG, A, stk, sc };
   }
@@ -258,13 +260,17 @@ const STK3D = (() => {
     if (!want) { if (S) S.root.visible = false; return; }
     if (!S) S = build(EX.scene); if (!S) return; // 모델이 아직 없으면 예전 상자 셔츠 그대로
     if (EX.gadget && EX.gadget.shirt) EX.gadget.shirt.visible = false;
-    const t = I.t, inn = ease(cl(t / 0.45)) * (1 - ease(cl((t - 3.1) / 0.4))); // 고개를 숙이면 몸통이 화면 아래에서 올라오고, 끝에 다시 내려간다
+    const t = I.t, inn = ease(cl(t / 0.5)) * (1 - ease(cl((t - 3.05) / 0.5))); // 고개를 숙이면 몸통이 화면 아래에서 올라와 화면을 채우고, 끝에 고개를 들며 내려간다
+    cam.rotation.x -= DIP * inn; cam.updateMatrixWorld(); // 시점이 내 몸통 쪽으로 (이 프레임만: 다음 프레임은 원래 자리에서 다시 계산된다)
     S.root.visible = true; S.root.position.copy(cam.position); S.root.quaternion.copy(cam.quaternion);
-    _v.copy(MID).multiplyScalar(SC).applyQuaternion(S.torso.quaternion); S.torso.position.set(PX, PY - (1 - inn) * 0.25, PZ).sub(_v); S.torso.updateMatrix();
-    const bt = BTN.map(p => p.clone().applyMatrix4(S.torso.matrix)), nm = _n.set(0, 0, 1).applyQuaternion(S.torso.quaternion).clone();
+    const vh = 2 * DIST * Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), vw = vh * cam.aspect, SC = vw * FILL / B.w; // 화면 폭을 몸통으로 꽉 채우는 크기
+    S.torso.scale.setScalar(SC); S.armG.scale.setScalar(SC * ASC);
+    _v.copy(MID).multiplyScalar(SC).applyQuaternion(S.torso.quaternion); S.torso.position.set(0, OY * vh - (1 - inn) * vh * 1.25, -DIST).sub(_v); S.torso.updateMatrix();
+    const bt = BTN.map(p => p.clone().applyMatrix4(S.torso.matrix)), nm = _n.set(0, 0, 1).applyQuaternion(S.torso.quaternion).clone(), R = vw * 0.9; // R: 화면 밖까지
     STK_AT.forEach((a, i) => { const m = S.stk[i], u = cl((t - a) / 0.1); m.visible = t >= a - 0.02; m.scale.setScalar(1 + 0.25 * (1 - u)); });
-    const K = [[0.42, bt[0].clone().addScaledVector(ADIR, 0.6)], [0.92, bt[0].clone().addScaledVector(nm, 0.04).addScaledVector(ADIR, 0.02)], [STK_AT[0] - 0.03, bt[0].clone().addScaledVector(nm, 0.004)], [STK_AT[0] + 0.1, bt[0].clone().addScaledVector(nm, 0.035)],
-      [STK_AT[1] - 0.12, bt[1].clone().addScaledVector(nm, 0.04)], [STK_AT[1] - 0.03, bt[1].clone().addScaledVector(nm, 0.004)], [STK_AT[1] + 0.1, bt[1].clone().addScaledVector(nm, 0.035)], [2.3, bt[1].clone().addScaledVector(ADIR, 0.65)]];
+    const lift = SC * 0.03, near = SC * 0.004;
+    const K = [[0.55, bt[0].clone().addScaledVector(ADIR, R)], [0.92, bt[0].clone().addScaledVector(nm, lift).addScaledVector(ADIR, SC * 0.01)], [STK_AT[0] - 0.03, bt[0].clone().addScaledVector(nm, near)], [STK_AT[0] + 0.1, bt[0].clone().addScaledVector(nm, lift)],
+      [STK_AT[1] - 0.12, bt[1].clone().addScaledVector(nm, lift)], [STK_AT[1] - 0.03, bt[1].clone().addScaledVector(nm, near)], [STK_AT[1] + 0.1, bt[1].clone().addScaledVector(nm, lift)], [2.35, bt[1].clone().addScaledVector(ADIR, R)]];
     S.armG.visible = t > K[0][0] && t < K[K.length - 1][0];
     if (S.armG.visible) { const tip = key(t, K); _w.copy(S.A.tip).multiplyScalar(SC * ASC).applyQuaternion(S.armG.quaternion); S.armG.position.copy(tip).sub(_w); }
   });

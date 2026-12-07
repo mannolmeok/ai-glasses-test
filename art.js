@@ -300,6 +300,16 @@ function drawCoin(b, x, y, r, bad) { // 크레딧 동전 (상점 해 보기 시�
   b.fillStyle = bad ? '#e8453e' : '#b8860b'; b.beginPath(); b.arc(x, y + r * 0.12, r, 0, 7); b.fill(); b.fillStyle = bad ? '#ff8a80' : '#f5cc4a'; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill();
   b.fillStyle = bad ? '#e8453e' : '#d9a520'; b.beginPath(); b.arc(x, y, r * 0.62, 0, 7); b.fill(); b.fillStyle = bad ? '#ffd0cc' : '#fff1b8'; b.fillRect(x - r * 0.12, y - r * 0.38, r * 0.24, r * 0.76); }
 function drawStars(b, x, y, r, st, st0, gap) { for (let i = 0; i < 3; i++) { const on = !!(st & (1 << i)), nw = on && !(st0 & (1 << i)); drawStar(b, x + i * (gap || r * 2.4), y, r, on ? '#ffd678' : null, on ? (nw ? '#fff3c4' : '#b8902e') : 'rgba(150,150,160,0.8)'); } } // 별 셋: 합격 · 미션 1 · 미션 2
+// [t105 미션 공개, 기본 b · ?msreveal=a|0] 미션 하나씩 공개: 결과 화면에서 '? ? ?' 줄이 글자가 뒤섞이다 제자리를 찾으며 풀린다. b 는 풀린 미션을 이번 판에 이미 깼으면 이어서 별이 찬다
+const MSR_DEC = 0.7; // 글자가 다 풀리는 데 걸리는 시간(초)
+function msrPlan(Rz) { if (Rz._rv) return Rz._rv; const rev = [-1, -1], fill = [0, 0]; let t = 1.0;
+  (Rz.ms || []).forEach((m, j) => { const nw = m.open && !m.open0; if (nw) { rev[j] = t; t += MSR_DEC; if (m.ok && !m.had) { fill[j] = t + 0.2; t = fill[j] + 0.5; } else t += 0.5; } });
+  return (Rz._rv = { rev, fill }); }
+function msrScramble(s, p, tt, seed) { // 앞에서부터 한 글자씩 제자리, 나머지는 그 문장의 글자·기호로 뒤섞인다 (게임 난수는 안 씀)
+  const pool = (s.replace(/\s/g, '') + '?#*%').split(''), n = Math.floor(p * s.length + 1e-6), f = Math.floor(tt * 22); let o = '';
+  for (let i = 0; i < s.length; i++) { const c = s[i]; if (i < n || c === ' ') { o += c; continue; } const h = Math.abs(Math.sin((i + 1) * 12.9898 + (f + seed * 7) * 78.233) * 43758.5453) % 1; o += pool[Math.floor(h * pool.length)]; }
+  return o; }
+function msrSound(Rz, key, fn) { const S = Rz._snd || (Rz._snd = {}); if (S[key]) return; S[key] = true; if (typeof fn === 'function') { try { fn(); } catch (e) {} } else if (typeof sfx !== 'undefined' && sfx[fn]) sfx[fn](); } // 소리는 줄마다 한 번씩만
 function drawResultHud(k, L, Rz, now, H) { // 결과 화면: 위에는 연동해 둔 AI(답안봇)의 문자 알림, 아래에는 자막 글씨의 다음 할 일
   const { R, T } = k, C = PAL, b = k.b, W = L.W, blink = Math.floor(now * 2) % 2 === 0;
   if (Rz.shownAt == null || now < Rz.shownAt) Rz.shownAt = now;
@@ -329,19 +339,29 @@ function drawResultHud(k, L, Rz, now, H) { // 결과 화면: 위에는 연동해
   if (sb) { const a2 = Math.min(1, Math.max(0, (now - Rz.shownAt - 0.45) / 0.25)), pop = a2 < 1 ? 0.8 + 0.3 * Math.sin(a2 * Math.PI / 2) : 1, bw = 66, bh = ch, bx2 = cx + cw + 8, by2 = cy;
     if (a2 > 0) { b.save(); b.globalAlpha = a2; b.translate(bx2 + bw / 2, by2 + bh / 2); b.scale(pop, pop); b.translate(-bw / 2, -bh / 2);
       rr(1, 4, bw, bh, 12, 'rgba(0,0,0,0.35)'); rr(0, 0, bw, bh, 12, 'rgba(28,30,38,0.94)');
-      const rw = (Rz.reward || 0) + (Rz.deal || 0); // [새 틀 5단계 ②] 뒷거래 계약 사례금도 같이
+      let stShow = Rz.stars; if (Rz.msr) { const RV = msrPlan(Rz), tt = now - Rz.shownAt; RV.fill.forEach((f, j) => { if (f > 0 && tt < f) stShow &= ~(2 << j); }); } // [t105 미션 공개] 미션 별은 그 줄이 풀린 뒤에 찬다
+      const gotShow = stShow & ~(Rz.stars0 || 0), rw = (Rz.msr ? (gotShow & 1) + ((gotShow >> 1) & 1) + ((gotShow >> 2) & 1) : (Rz.reward || 0)) + (Rz.deal || 0); // [새 틀 5단계 ②] 뒷거래 계약 사례금도 같이
       if (rw > 0) { b.strokeStyle = 'rgba(255,214,120,0.85)'; b.lineWidth = 1.2; b.beginPath(); if (b.roundRect) b.roundRect(0.6, 0.6, bw - 1.2, bh - 1.2, 11.5); else b.rect(0.6, 0.6, bw - 1.2, bh - 1.2); b.stroke(); }
-      drawStars(b, bw / 2 - 17, 16, 7, Rz.stars, Rz.stars0 || 0, 17);
+      drawStars(b, bw / 2 - 17, 16, 7, stShow, Rz.stars0 || 0, 17);
       const s = `+${rw}`, tw = k.TW(s, 14, 800); drawCoin(b, bw / 2 - (tw + 16) / 2 + 6, 36, 6, false); T(s, bw / 2 - (tw + 16) / 2 + 16, 36, 14, rw > 0 ? '#ffd678' : '#9aa3b4', 'left', 800);
       T(rw > 0 ? '크레딧' : '새 별 없음', bw / 2, 52, 7, '#9aa3b4', 'center', 700); b.restore(); }
     // 카드 아래: 별 하나하나가 무엇이었나 (합격 · 미션 둘)
     if (Rz.ms && Rz.ms.length && a2 > 0) { const px = cx, pw = cw + side, rows = [{ text: '합격', ok: true, had: !!((Rz.stars0 || 0) & 1) }].concat(Rz.ms, Rz.deal ? [{ text: '뒷거래 계약 · 합격 사례금', ok: true, had: false, deal: true }] : []), ph = rows.length * 15 + 8, py = cy + ch + 8; b.save(); b.globalAlpha = a2;
       rr(px, py, pw, ph, 9, 'rgba(18,20,26,0.82)');
-      rows.forEach((m, i) => { const y = py + 11 + i * 15, on = m.ok || m.had; if (m.deal) drawCoin(b, px + 14, y, 4.5, false); else drawStar(b, px + 14, y, 5, on ? '#ffd678' : null, on ? '#b8902e' : 'rgba(150,150,160,0.8)');
-        const tag = m.had ? '받은 별' : m.ok ? '+1' : '못 함', tw2 = k.TW(tag, 9, 800);
-        let fs = 9.5; while (k.TW(m.text, fs, 700) > pw - 44 - tw2 && fs > 7.5) fs -= 0.5; T(m.text, px + 26, y, fs, on ? '#f1eee4' : '#a7a3b4', 'left', 700);
-        if (!m.had && m.ok) { drawCoin(b, px + pw - 12 - tw2 - 8, y, 4.5, false); }
-        T(tag, px + pw - 10, y, 9, m.had ? '#8f8a9f' : m.ok ? '#ffd678' : '#c98a8a', 'right', 800); });
+      const RV = Rz.msr ? msrPlan(Rz) : null, tt = now - Rz.shownAt;
+      rows.forEach((m, i) => { const y = py + 11 + i * 15, j = i - 1, ms = RV && i > 0 && !m.deal; // ms: 하나씩 공개 시안의 미션 줄
+        const rv = ms ? RV.rev[j] : -1, hid = ms && (!m.open || (rv >= 0 && tt < rv)), dec = rv >= 0 ? Math.min(1, Math.max(0, (tt - rv) / MSR_DEC)) : 1, nw = ms && m.open && !m.open0;
+        const fl = ms ? RV.fill[j] : 0, on = m.had || (m.ok && !(ms && fl > 0 && tt < fl)), pop = ms && fl > 0 && tt >= fl && tt < fl + 0.25 ? 1 + 0.5 * Math.sin((tt - fl) / 0.25 * Math.PI) : 1;
+        if (ms && rv >= 0 && tt >= rv) { const kk = Math.floor((tt - rv) / 0.07); if (dec < 1) msrSound(Rz, 'k' + j + '_' + kk, () => toneAt(1250 + (kk % 3) * 210, 0.022, 'square', 0.035)); else msrSound(Rz, 'd' + j, 'install'); } // 글자가 뒤섞이는 동안 타닥타닥 → 다 풀리면 띠리링
+        if (ms && fl > 0 && tt >= fl) msrSound(Rz, 'f' + j, 'buy');
+        if (ms && rv >= 0 && tt >= rv && tt < rv + MSR_DEC + 0.4) { const gx = px + 20 + (pw - 40) * Math.min(1, (tt - rv) / (MSR_DEC + 0.2)), g = b.createLinearGradient(gx - 26, 0, gx + 26, 0); // 풀리는 줄을 지나가는 옅은 빛
+          g.addColorStop(0, 'rgba(141,255,168,0)'); g.addColorStop(0.5, 'rgba(141,255,168,0.22)'); g.addColorStop(1, 'rgba(141,255,168,0)'); b.fillStyle = g; b.fillRect(px + 4, y - 7, pw - 8, 14); }
+        if (m.deal) drawCoin(b, px + 14, y, 4.5, false); else drawStar(b, px + 14, y, 5 * pop, on ? '#ffd678' : null, on ? '#b8902e' : hid ? 'rgba(150,150,160,0.5)' : nw ? 'rgba(220,230,240,0.95)' : 'rgba(150,150,160,0.8)');
+        const tag = m.had ? '받은 별' : on ? '+1' : (hid || nw) ? '' : '못 함', tw2 = tag ? k.TW(tag, 9, 800) : 0;
+        const txt = hid ? '? ? ?' : dec < 1 ? msrScramble(m.text, dec, tt, j + 1) : m.text;
+        let fs = 9.5; while (k.TW(m.text, fs, 700) > pw - 44 - tw2 && fs > 7.5) fs -= 0.5; T(txt, px + 26, y, fs, on ? '#f1eee4' : hid ? '#7f7b8c' : nw ? (dec < 1 ? '#8dffa8' : '#e6e2f0') : '#a7a3b4', 'left', 700);
+        if (!m.had && on) { drawCoin(b, px + pw - 12 - tw2 - 8, y, 4.5, false); }
+        if (tag) T(tag, px + pw - 10, y, 9, m.had ? '#8f8a9f' : on ? '#ffd678' : '#c98a8a', 'right', 800); });
       b.restore(); } }
   // 아래: 다음에 할 일 (자막 글씨)
   const defs = [['재응시', 'R', 'retry', Rz.canRetry !== false]];

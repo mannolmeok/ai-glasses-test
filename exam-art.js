@@ -1205,12 +1205,13 @@ function drawExamOverlays(k, L, E, now, H) {
     let s1 = 12; while (k.TW(l1, s1, 800) > L.W - 40 && s1 > 9) s1--; k.SUB(l1, L.W / 2, L.H - 48, s1, C.white, 'center', 800);
     if (l2) { let s2 = 11; while (k.TW(l2, s2, 700) > L.W - 40 && s2 > 8) s2--; T(l2, L.W / 2, L.H - 30, s2, '#d8d3e6', 'center', 700); }
   }
-  if (E.ms && E.ms.list.length && !E.caught && !E.over && !E.finalQ && (E.start > 0 || (E.part === 0 && (E.clockT || 0) < 3.5 && !tier.mech.includes('tutorial')))) { // [새 틀 2단계] 이 시험의 미션 둘: 시작할 때 몇 초
+  const msParts = E.ms && E.ms.list.length ? E.ms.list.map((m, j) => ({ t: m[2], had: !!((G.stars[E.tier] || 0) & (2 << j)), hid: typeof msOpen === 'function' && !msOpen(E.tier, j) })).filter(p => !p.hid) : []; // [t105] 아직 안 풀린 미션은 시작할 때 아예 안 보인다(일정표에서만 ? ? ?). 처음 보는 시험이면 줄이 없다
+  if (msParts.length && !E.caught && !E.over && !E.finalQ && (E.start > 0 || (E.part === 0 && (E.clockT || 0) < 3.5 && !tier.mech.includes('tutorial')))) { // [새 틀 2단계] 이 시험의 미션 둘: 시작할 때 몇 초
     const a = E.start > 0 ? 1 : Math.max(0, Math.min(1, (3.5 - (E.clockT || 0)) / 0.6)), y = E.start > 0 ? L.H - 30 : L.H - 22; k.b.globalAlpha = a;
-    const parts = E.ms.list.map((m, j) => ({ t: m[2], had: !!((G.stars[E.tier] || 0) & (2 << j)) })), lab = '미션', gap = 16;
+    const parts = msParts, lab = '미션', gap = 16;
     let fs = 10.5; const wOf = f => k.TW(lab, f, 800) + 10 + parts.reduce((s, p) => s + 13 + k.TW(p.t, f, 700), 0) + gap * (parts.length - 1); while (wOf(fs) > L.W - 40 && fs > 8) fs -= 0.5;
     let x = L.W / 2 - wOf(fs) / 2; k.b.globalAlpha = a * 0.62; k.R(x - 8, y - 9, wOf(fs) + 16, 18, '#0a0a0e'); k.b.globalAlpha = a; T(lab, x, y, fs, '#ffd678', 'left', 800); x += k.TW(lab, fs, 800) + 10; // 밝은 시험지 위에서도 읽히게 옅은 검은 띠
-    parts.forEach(p => { drawStar(k.b, x + 5, y - 0.5, fs * 0.5, p.had ? '#ffd678' : null, p.had ? '#b8902e' : 'rgba(255,255,255,0.85)'); x += 13; T(p.t, x, y, fs, '#f1eee4', 'left', 700); x += k.TW(p.t, fs, 700) + gap; });
+    parts.forEach(p => { drawStar(k.b, x + 5, y - 0.5, fs * 0.5, p.had ? '#ffd678' : null, p.had ? '#b8902e' : p.hid ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'); x += 13; T(p.t, x, y, fs, p.hid ? '#9a96a8' : '#f1eee4', 'left', 700); x += k.TW(p.t, fs, 700) + gap; });
     k.b.globalAlpha = 1;
   }
   if (E.msToast && !E.caught && !E.over) { const m = E.msToast, a = m.t < 0.2 ? m.t / 0.2 : m.t > 2.6 ? Math.max(0, (3.2 - m.t) / 0.6) : 1, tw = k.TW(m.text, 10.5, 800) + 30, x0 = L.W / 2 - tw / 2, y0 = 30; // 미션이 채워지거나 깨지는 순간
