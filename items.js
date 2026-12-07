@@ -2,7 +2,7 @@
 // · AI마켓 '상품': 4개 진열(절반은 지금 구간), 시험 3판마다 새 진열, 새로고침 값 1 → +1 (새 진열 때 다시 1), 해외·외계에 처음 들어가면 무료 초기화권 1장
 // · AI마켓 '내 장비': 팔기 = 산 값 -1 (최소 1). 칸 장비는 가방 칸 + 2개까지 가질 수 있다
 // · 문고리에 건 가방: 칸 국내 3 · 해외 4 · 외계 5 (+1 안감 주머니). 가방에 담아 간 장비만 시험에서 듣는다 (0칸 장비는 가지고만 있으면 된다)
-// · 시험 중: 누르는 장비는 오른쪽 끝 버튼 (PC: Z X C V Q E). 월가·인류의 마지막 시험은 가방을 걷어 가고, 인간 인증 시험은 장비를 못 쓴다
+// · 시험 중: 누르는 장비는 화면 왼쪽 끝 한 줄 버튼 (t108, PC: Z X C V Q E). 월가·인류의 마지막 시험은 가방을 걷어 가고, 인간 인증 시험은 장비를 못 쓴다
 // 저장: G.items = { own: [id], pack: [id], shop: [{ id, sold }], np, rr, free, zmax, tog, fresh }
 // game.js 가 시험·고시원의 정해진 자리에서 ITEMS.* 를 부른다. 이 파일은 game.js 보다 먼저 읽히므로, 읽히는 순간에는 G·E·STATE 를 건드리지 않는다
 const ITEMS = (() => {
@@ -648,7 +648,8 @@ const ITEMS = (() => {
     if (R.has.blindmap && E.cctv && live) { const c = E.cctv, rate = 2 * Math.PI / tune.cctv_period * cctvRate(), a0 = Math.asin(0.28), m = ((c.ph % Math.PI) + Math.PI) % Math.PI, on = c.on || m < a0 || m > Math.PI - a0, soonT = on ? 0 : (Math.PI - a0 - m) / rate; // 12-07 승민: 오른쪽 위에 'CCTV 주시 중'
       const lz = R.act.laser > 0, show = lz || on || soonT < 1.2;
       if (show) { const x = A.ccx != null ? A.ccx : W - 40, y = A.ccy != null ? A.ccy : 70, txt = lz ? `CCTV 하얗게 ${Math.ceil(R.act.laser)}` : on ? 'CCTV 주시 중' : 'CCTV 곧', col = lz ? '#9fe0ff' : on ? '#ff5a5a' : '#ffcf5a', blink = on && !lz ? (Math.floor(t * 4) % 2 ? 1 : 0.45) : 1;
-        b.globalAlpha = blink; const w = k.M(txt, x, y, 9, col, 'right', 700) || k.TW(txt, 9, 700); dots(k, PX.cam, x - w - 22, y - 7, 2, col, blink); b.globalAlpha = 1; } }
+        const w = k.TW(txt, 9, 700); b.globalAlpha = 0.55 * blink; k.R(x - w - 27, y - 9, w + 31, 18, '#05060a'); // [t109] 밝은 바닥(흰 시험장)에서도 읽히게 어두운 판
+        b.globalAlpha = blink; k.M(txt, x, y, 9, col, 'right', 700); dots(k, PX.cam, x - w - 22, y - 7, 2, col, blink); b.globalAlpha = 1; } }
     else if (R.act.laser > 0) chip(k, `CCTV 하얗게 ${Math.ceil(R.act.laser)}초`, L.W / 2, 112, '#1d5a7a');
     if (R.has.candy && R.candyT > 0 && A.sx != null && !(A.st === 'brain' && !live)) { const bob = Math.round(Math.sin(t * 3) * 1), sx = A.sx, sy = A.sy; // 피톤치드 잎: 의심이 식는 동안 의심 칸 옆에 잎이 돋고 작은 알갱이가 위로 날린다
       dots(k, PX.leaf, sx, sy - 8 + bob, 2, '#7dffb0', Math.min(1, R.candyT / 0.3));
@@ -662,6 +663,7 @@ const ITEMS = (() => {
     if (q && R.capQ === q && !E.ai && !E.fb) chip(k, R.capWhy === 'low' ? '저전력: 오답 둘만 지웠다 · 나머지는 직접' : 'AI(신중): 모름 · 남은 둘 중 직접', L.W / 2, 92, '#5a4a20');
     // AI 귀마개: 발소리가 난 쪽 가장자리에 도트 화살표 (가까울수록 진하고 꺾쇠가 더 붙는다). 뒤쪽이면 아래에 '뒤'
     for (const f of R.fs) { const L0 = f.side === 'L', a = Math.min(1, f.a), y = 96, x = L0 ? leftW(E) + 4 : W - 4 - 21, col = '#ffd23f';
+      { const pw = 48, ph = f.back ? 40 : 27; b.globalAlpha = 0.55 * a; k.R(L0 ? x - 3 : x + 24 - pw, y - 3, pw, ph, '#05060a'); b.globalAlpha = 1; } // [t109] 노란 책상 위에서도 보이게 어두운 판
       dots(k, PX.arrow, x, y, 3, col, a, !L0); const nC = f.a > 0.8 ? 2 : f.a > 0.5 ? 1 : 0; for (let j = 0; j < nC; j++) dots(k, PX.chev, L0 ? x + 24 + j * 9 : x - 12 - j * 9, y + 3, 3, col, a * (0.7 - j * 0.25), !L0);
       if (f.back) k.M('뒤', x + 10.5, y + 30, 9, col, 'center', 700); }
     if (R.th) { const a = Math.min(1, R.th.t / 0.15, (2.4 - R.th.t) / 0.3); if (a > 0) { b.globalAlpha = a; k.TO(R.th.text, L.W / 2, L.H - 120, 11, '#e6dcff'); b.globalAlpha = 1; } }
