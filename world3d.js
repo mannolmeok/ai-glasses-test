@@ -734,6 +734,7 @@ const WORLD = (() => {
   function seat() { return EX && EX.my && EX.X0 != null ? [(EX.my.x - (EX.X0 + 0.5)) / ((EX.X1 - 0.5) - (EX.X0 + 0.5)), (EX.my.z + 0.2 - EX.zFront) / (EX.zBack - EX.zFront)] : [0.5, 0.6]; }
   // [저승] 저승 입학시험: 떠도는 망자(물방울)와, 이름 부르는 사자의 고개·촛불 ---------------------------------------
   W.uwYawTo = (side, u) => { if (!EX || !EX.my || EX.AL == null || !EX.eye) return null; const x = side === 'L' ? EX.AL : EX.AR, z = lerp(EX.zBack, EX.zFront, u); return Math.atan2(-(x - EX.eye.x), -(z - EX.eye.z)); }; // 고개를 이만큼(왼쪽 +) 돌리면 그 자리가 보인다
+  W.aisle = () => EX && EX.AL != null && EX.zBack != null ? { AL: EX.AL, AR: EX.AR, zB: EX.zBack, zF: EX.zFront } : null; // [t108] 동선 예측 칩: 감독관이 갈 길을 화면에 찍을 때
   W.uwMyU = () => EX && EX.my && EX.zBack != null ? (EX.zBack - EX.my.z) / (EX.zBack - EX.zFront) : 0.45; // 내 줄의 u (0 뒤 · 1 앞)
   let UW = null;
   function uwBuild(sc, MY) {
@@ -1160,7 +1161,7 @@ const WORLD = (() => {
       z = lerp(z0, endZ, clamp(k / sp, 0, 1)); x = lerp(fromX, toX, clamp((k - sp) / (1 - sp), 0, 1));
       yaw = k < sp ? (endZ < z0 ? Math.PI : 0) : (toX > fromX ? Math.PI / 2 : -Math.PI / 2); moving = true;
     } else if (s.phase === 'walk') yaw = s.dir > 0 ? Math.PI : 0;
-    else if (s.phase === 'stand') yaw = s.away ? (s.side === 'L' ? -Math.PI / 2 : Math.PI / 2) : Math.PI;
+    else if (s.phase === 'stand') { yaw = s.away ? (s.side === 'L' ? -Math.PI / 2 : Math.PI / 2) : Math.PI; if (s.dozeT > 0) headPitch = 0.62 + 0.3 * Math.max(0, Math.sin(s.dozeT * 2.6)); } // [t108] 라벤더 향수로 조는 중: 고개를 꾸벅인다
     else if (s.phase === 'help' && s.help) { // 손 든 수험생 쪽으로 가서 그쪽을 본다
       const k = clamp(s.help.k, 0, 1), tz = zOf(s.help.u);
       z = lerp(zOf(s.help.u0), tz, ease(k)); moving = k < 1; yaw = k < 1 ? (tz < zOf(s.help.u0) ? Math.PI : 0) : (s.side === 'L' ? -Math.PI / 2 : Math.PI / 2); headPitch = 0.25;
@@ -1353,7 +1354,7 @@ const WORLD = (() => {
     const sec = Math.floor(now) % 60; if (sec !== EX.clockSec) { EX.clockSec = sec; drawClockFace(sec); }
     if (EX.paperTex) {
       const q = E.qs[Math.min(E.qi, E.qs.length - 1)];
-      const sig = [E.qi, E.part, E.ar, E.clear, E.dead, !!E.intro, E.es && E.es.done + '/' + Math.floor(E.es.w * 14), E.finalQ && Math.floor(now * 12), Math.min(3, Math.floor(E.scan * 3 + 1e-6)), E.ai, E.answers[E.qi], !!E.fb, E.scan > 0, q && q.pre, E.start > 0, E.breakT > 0, Math.floor((E.listen || 0) * 10), E.pulse && E.pulse.active > 0, E.pulse && E.pulse.warn > 0, typeof gmkSig === 'function' ? gmkSig(E, now) : 0].join();
+      const sig = [E.qi, E.part, E.ar, E.clear, E.dead, !!E.intro, E.es && E.es.done + '/' + Math.floor(E.es.w * 14), E.finalQ && Math.floor(now * 12), Math.min(3, Math.floor(E.scan * 3 + 1e-6)), E.ai, E.answers[E.qi], !!E.fb, E.scan > 0, q && q.pre, E.start > 0, E.breakT > 0, Math.floor((E.listen || 0) * 10), E.pulse && E.pulse.active > 0, E.pulse && E.pulse.warn > 0, typeof gmkSig === 'function' ? gmkSig(E, now) : 0, typeof ITEMS !== 'undefined' && ITEMS.paperSig ? ITEMS.paperSig(E) : ''].join();
       if (E.holding || sig !== EX.paperSig) { EX.paperSig = sig; (EX.home ? drawScreenTexture : drawPaperTexture)(EX.paperTex.g, E, now); EX.paperTex.t.needsUpdate = true; }
       if (!EX.home && E.bh && (E.bh.phase !== 'idle' || E.bh.staleT > 0)) { drawPaperTexture(EX.paperTex.g, E, now); EX.paperTex.t.needsUpdate = true; EX.paperSig = ''; } // [블랙홀] 떨림·일그러짐·낡은 표시 잔상은 매 프레임 다시 그린다
     }
@@ -1535,23 +1536,36 @@ const WORLD = (() => {
       for (let i = 0; i < 10; i++) { const s2 = pivot(bagG, 0, FLOOR, 0); bx(s2, TS + 0.006, 0.002, TS + 0.006, 0, 0, 0, 0, new THREE.MeshBasicMaterial({ color: 0x5f86b8, transparent: true, opacity: 0.5 })); s2.visible = false; slotM.push(s2); }
       const FIT = { g_watch: [0.072, -Math.PI / 2 + 0.25, 0], g_pen: [0.075, 0.2, 0], g_eraser: [0.08, 0.5, 0] }; // 모델마다 [크기, 돌림, 띄움]
       const tmp = new THREE.Vector3(), _bp = new THREE.Vector3();
+      const NETY = FLOOR + 0.12, NETZ = -0.128, NETW = 0.27, NETH = 0.15; let netG = null;
+      const netMake = () => { // [t108] 안감 그물 주머니 (12-07 승민): 가방 안쪽 뒷벽에 박음질한 그물. 한 칸짜리 장비 하나를 끼운다
+        const g = pivot(bagG, CX, NETY, NETZ); g.rotation.x = -0.08;
+        const ct = canvasTex(256, 144, true), c = ct.g; c.clearRect(0, 0, 256, 144);
+        c.strokeStyle = 'rgba(24,26,34,0.92)'; c.lineWidth = 2.4; for (let x = -150; x < 420; x += 17) { c.beginPath(); c.moveTo(x, 16); c.lineTo(x + 128, 144); c.stroke(); c.beginPath(); c.moveTo(x + 128, 16); c.lineTo(x, 144); c.stroke(); } // 마름모 그물
+        c.fillStyle = '#2a2e38'; c.fillRect(0, 0, 256, 18); c.fillStyle = '#5a6172'; c.fillRect(0, 5, 256, 3); c.fillRect(0, 11, 256, 2); // 위 고무줄 띠
+        c.fillStyle = '#2a2e38'; c.fillRect(0, 0, 7, 144); c.fillRect(249, 0, 7, 144); c.fillRect(0, 137, 256, 7); // 박음질 테두리
+        ct.t.needsUpdate = true;
+        const net = new THREE.Mesh(new THREE.PlaneGeometry(NETW, NETH), new THREE.MeshBasicMaterial({ map: ct.t, transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.position.z = 0.03; net.renderOrder = 3; g.add(net);
+        const back = new THREE.Mesh(new THREE.PlaneGeometry(NETW, NETH), new THREE.MeshBasicMaterial({ color: 0x353a47 })); back.position.z = -0.004; g.add(back); // 그물 뒤 어두운 안감
+        for (const sx of [-1, 1]) { const side = new THREE.Mesh(new THREE.PlaneGeometry(0.034, NETH), new THREE.MeshBasicMaterial({ map: ct.t, transparent: true, side: THREE.DoubleSide, depthWrite: false })); side.rotation.y = Math.PI / 2; side.position.set(sx * NETW / 2, 0, 0.013); g.add(side); } // 옆 그물 (불룩하게)
+        return g; };
       W.bagSync = o => { // o: { items: [{ n, s, m(모델 이름), draw(g) }] (담은 것만), cap, z, full }
         const k = ease(clamp((o.z - 0.15) / 0.85, 0, 1)); place(S0 + (S1 - S0) * k); const on = o.z > 0.3;
         const n = o.cap, rows = n > 2 ? 2 : 1; let cols = Math.ceil(n / rows); if (rows === 2 && cols % 2 && n % 2 === 0) cols++; // 두 칸짜리가 늘 한 줄에 들어가게 줄 길이를 맞춘다
         gap = Math.min(0.15, 0.36 / cols, 0.29 / rows); TS = gap * 0.9; const KS = gap / 0.085, len = [Math.min(cols, n), Math.max(0, n - cols)], cell = (r, c) => [CX + (c - (len[r] - 1) / 2) * gap, CZ + (r - (rows - 1) / 2) * gap + (rows === 1 ? 0.02 : -0.02)], slotPos = i => i < cols ? cell(0, i) : cell(1, i - cols);
-        const occ = [[], []], spot = {}; for (const it of o.items.slice().sort((a2, b2) => b2.s - a2.s)) { let done = false; for (let r = 0; r < rows && !done; r++) for (let c = 0; c + it.s <= len[r] && !done; c++) if (!occ[r][c] && (it.s < 2 || !occ[r][c + 1])) { occ[r][c] = 1; if (it.s === 2) occ[r][c + 1] = 1; spot[it.n] = cell(r, c); done = true; } if (!done) spot[it.n] = cell(0, 0); }
+        if (o.lining && !netG) netG = netMake(); if (netG) netG.visible = on && !!o.lining;
+        const occ = [[], []], spot = {}; for (const it of o.items.filter(x => !x.lin).sort((a2, b2) => b2.s - a2.s)) { let done = false; for (let r = 0; r < rows && !done; r++) for (let c = 0; c + it.s <= len[r] && !done; c++) if (!occ[r][c] && (it.s < 2 || !occ[r][c + 1])) { occ[r][c] = 1; if (it.s === 2) occ[r][c + 1] = 1; spot[it.n] = cell(r, c); done = true; } if (!done) spot[it.n] = cell(0, 0); }
         slotM.forEach((s2, i) => { s2.visible = on && i < n; if (i < n) { const [sx, sz] = slotPos(i); s2.position.set(sx, FLOOR, sz); s2.scale.setScalar(TS / TS0); s2.children[0].material.color.setHex(o.full ? 0xc04a56 : 0x5f86b8); } });
         if (!on) { for (const nm in tiles) tiles[nm].visible = false; return []; }
         const out = [], seen = {};
-        for (const it of o.items) { if (!spot[it.n]) continue; seen[it.n] = 1; let t = tiles[it.n]; /* 칸이 모자라 자리가 없는 건 안 그린다 (점검 주소로 칸보다 많이 넣었을 때) */
+        for (const it of o.items) { if (!spot[it.n] && !it.lin) continue; seen[it.n] = 1; let t = tiles[it.n]; /* 칸이 모자라 자리가 없는 건 안 그린다 (점검 주소로 칸보다 많이 넣었을 때) */
           if (!t) { t = tiles[it.n] = new THREE.Group(); bagG.add(t);
             if (it.m && FIT[it.m]) { const f = FIT[it.m]; gpWhen(it.m, d => { const m = new THREE.Mesh(d.geo, new THREE.MeshLambertMaterial({ map: d.map, color: 0xf4f4f4 })); m.scale.setScalar(f[0]); m.rotation.y = f[1]; m.position.y = f[2]; t.add(m); }); }
             else { const w2 = it.s === 2, ct = canvasTex(w2 ? 192 : 96, 96, true); if (w2) { ct.g.fillStyle = '#eef1f6'; ct.g.fillRect(0, 0, 192, 96); ct.g.translate(48, 0); } it.draw(ct.g); ct.t.needsUpdate = true; const top = new THREE.Mesh(tileGeo, [BM(0xd9dde6), BM(0xd9dde6), new THREE.MeshBasicMaterial({ map: ct.t }), BM(0x8a94a4), BM(0xb9c0cc), BM(0xb9c0cc)]); top.scale.set(TS0 * 0.92, 0.02, TS0 * 0.92); top.position.y = 0.011; t.add(top); t.userData.top = top; } }
-          const wide = it.s === 2 ? 1 : 0, [sx, sz] = spot[it.n], tx = sx + (wide ? gap / 2 : 0), ty = FLOOR + 0.002, tz = sz;
+          const wide = it.s === 2 && !it.lin ? 1 : 0, [sx, sz] = it.lin ? [CX, 0] : spot[it.n], tx = sx + (wide ? gap / 2 : 0), ty = it.lin ? NETY - 0.004 : FLOOR + 0.002, tz = it.lin ? NETZ - 0.008 : sz; t.rotation.x = it.lin ? Math.PI / 2 - 0.08 : 0; /* 그물 주머니: 세워서 그물 뒤에 끼운다 */
           if (!t.visible || !t.userData.bp) t.userData.bp = new THREE.Vector3(tx * 0.5, 0.75, 0.42); // 내 손에서: 위쪽 앞에서 떨어져 들어간다
           const bp = t.userData.bp; t.scale.setScalar(KS); if (t.userData.top) t.userData.top.scale.x = (TS * 0.86 + wide * gap) / KS; tmp.set(tx, ty, tz); bp.lerp(tmp, 0.2); t.position.copy(bp); t.visible = true;
           const hh = t.userData.top ? 0.02 : 0.08 * KS, pr = (dx, dy, dz) => { _bp.set(t.position.x + dx, t.position.y + dy, t.position.z + dz); bagG.localToWorld(_bp); _bp.project(HUB.cam); return [(_bp.x + 1) / 2 * RW, (1 - _bp.y) / 2 * RH]; };
-          const hw = TS / 2 + wide * gap / 2, pts = [pr(-hw, 0, -TS / 2), pr(hw, 0, TS / 2), pr(hw, 0, -TS / 2), pr(-hw, 0, TS / 2), pr(-hw, hh, -TS / 2), pr(hw, hh, -TS / 2)], xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+          const hw = TS / 2 + wide * gap / 2, pts = it.lin ? [pr(-hw, -hw, 0), pr(hw, hw, 0), pr(hw, -hw, 0), pr(-hw, hw, 0)] : [pr(-hw, 0, -TS / 2), pr(hw, 0, TS / 2), pr(hw, 0, -TS / 2), pr(-hw, 0, TS / 2), pr(-hw, hh, -TS / 2), pr(hw, hh, -TS / 2)], xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
           out.push({ n: it.n, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }); }
         for (const nm in tiles) if (!seen[nm]) tiles[nm].visible = false;
         return out;

@@ -403,7 +403,7 @@ function toBuf(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX
 canvas.addEventListener('pointerdown', e => {
   startAudio(); if (!params.get('touch')) STATE.touchUI = e.pointerType !== 'mouse';
   if (scene === 'rankin' && STATE.rin && STATE.rin.phase === 'type') { try { document.getElementById('nameIn').focus({ preventScroll: true }); } catch (_) { } } /* 휴대폰 자판은 누른 순간에만 띄울 수 있다 */
-  const [x, y] = toBuf(e), W = EXAM_LAYOUT.W, z = EXAM_LAYOUT.zone, it = scene === 'play' && E ? ITEMS.ptrDown(x, y) : null; // [새 틀 3단계] 오른쪽 끝 장비 버튼
+  const [x, y] = toBuf(e), W = EXAM_LAYOUT.W, z = EXAM_LAYOUT.zone, it = scene === 'play' && E ? ITEMS.ptrDown(x, y) : null; // [새 틀 3단계] 장비 버튼 ([t108] 왼쪽 끝)
   if (!it) ptr.taps.push([x, y]);
   ptrs.set(e.pointerId, { x, y, t0: performance.now() / 1000, moved: 0, item: it, zone: it ? 'I' : x < W * z ? 'L' : x > W * (1 - z) ? 'R' : y < EXAM_LAYOUT.H * 0.2 ? 'T' : 'C' });
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
@@ -1504,7 +1504,9 @@ function updateProbe(dt) {
   }
   else if (P.phase === 'judge') { if (P.t > 2.6) endProbe(); }
   else if (P.phase === 'pass') { if (P.t > 4.2 || (P.t > 1.6 && (taps.length || pressed('Enter')))) { STATE.probe = null; goHub(null); } }
-  else if (P.phase === 'fail') { if (P.t > 1.6 && P.t - dt <= 1.6) sfx.knock(); if (P.t > 2.0 && P.t - dt <= 2.0) sfx.caught(); if (P.t > 6.2) { STATE.probe = null; goHub(null); } }
+  else if (P.phase === 'fail') { const law = !!(P.seized && P.seized.law), at = x => P.t > x && P.t - dt <= x; if (at(1.6)) sfx.knock(); if (at(2.0)) sfx.caught();
+    if (law && !CHECKED) { if (at(4.15) || at(4.55)) toneAt(425, 0.3, 'sine', 0.06); if (at(4.8)) toneAt(880, 0.05, 'square', 0.05); if (at(8.25)) { toneAt(620, 0.06, 'square', 0.04); toneAt(460, 0.08, 'square', 0.04, 0.07); } } // [t108] 변호사 전화: 연결음 둘 · 받는 소리 · 끊는 소리
+    if (P.t > (law ? 9.6 : 6.2)) { STATE.probe = null; goHub(null); } }
 }
 function unlockNews(ti) { // 처음 합격: 신상 입고, 새 AI 모델, 다음 시험, 새 막
   const T = TIERS[ti], out = [];

@@ -10,35 +10,29 @@ const ITEMS = (() => {
   const USE_NAME = { always: '늘 켜짐', press: '누르는 장비', hold: '꾹 누르는 장비', toggle: '켜고 끄는 장비', pre: '시험 전 장비', cond: '때가 오면 저절로', probe: '조사실 장비', bag: '가방 장비' };
   // [id, 이름, 값, 칸, 구간(0 국내 · 1 해외 · 2 외계), 열리는 때(이 시험에 합격한 뒤 · null 은 그 구간 처음부터), 쓰는 법, 효과, 덧붙임(횟수·대가), 그림, 3D 모델]
   const RAW = [
-    ['ring', '진동 반지', 2, 1, 0, null, 'always', '돌아보기 직전 진동', '감독관 낌새가 0.15초 길어짐', 'ring'],
-    ['earplug', '발소리 귀마개', 2, 1, 0, null, 'always', '발소리 방향 화살표 표시', '걷는 감독관만 · 뒤쪽도 표시', 'earplug'],
-    ['candy', '목캔디', 2, 1, 0, null, 'always', '의심 식는 속도 1.5배', '스캔하지 않을 때', 'candy'],
+    ['ring', '진동 반지', 2, 1, 0, null, 'always', '돌아보기 직전 진동', '안드로이드 폰은 실제로 떨림 · 낌새 0.15초 길어짐', 'ring'], // [t108] 12-07 승민 '실제 진동'
+    ['earplug', 'AI 귀마개', 2, 1, 0, null, 'always', '발소리 방향을 화살표로', '걷는 감독관만 · 뒤쪽도 표시', 'earplug'], // [t108] 12-07 승민: 이름 'AI 귀마개' · 화살표는 도트로
+    ['candy', '피톤치드 목캔디', 2, 1, 0, null, 'always', '의심 식는 속도 1.5배', '스캔하지 않을 때 · 의심 칸에 잎', 'candy'], // [t108] 12-07 승민: 이름 · 식을 때 의심 칸에 피톤치드 잎
     ['loupe', '돋보기 필름', 2, 1, 0, null, 'always', '스캔 시간 10% 단축', '', 'loupe'],
     ['timer', '타이머 손목시계', 2, 1, 0, null, 'always', '시험 시간 +5초', '교시마다', 'watch', 'g_watch'],
     ['flick', '튕기는 지우개', 2, 1, 0, null, 'press', '사용 시 감독관 3초 유인', '시험마다 1번 · 나를 볼 때 쓰면 적발', 'eraser', 'g_eraser'],
     ['rec', '녹음 볼펜', 3, 1, 0, null, 'hold', '듣기 녹음 기준 완화', '듣기 문제에서 꾹 · 60%만 녹음해도 답', 'pen', 'g_pen'],
     ['tea', '보리차 텀블러', 2, 1, 0, null, 'press', '한 모금에 의심 -20%', '교시마다 2번 · 보는 중엔 절반', 'tumbler'],
-    ['bottle', '2L 생수병', 2, 1, 0, null, 'pre', '고른 쪽 시선 차단', '시작 5초 안에 옆 바꾸기 · 책상 검사 때 치움', 'bottle'],
     ['lawyer', '변호사 명함', 2, 0, 0, null, 'probe', '압수 시 가장 싼 장비로', '조사실에서 · 가방 칸 안 차지', 'card'],
-    ['matte', '무광 렌즈 코팅', 3, 1, 0, null, 'always', '주시 중 스캔 의심 20%↓', '', 'lens'],
-    ['elim', '오답 지우개 칩', 3, 1, 0, null, 'press', '오답 둘 바로 지움', '교시마다 3번', 'chipx'],
-    ['face', '표정 분석 칩', 3, 1, 0, 'toeic', 'always', '가짜 낌새 70% 구분', '가짜면 감독관 위에 표시', 'chipface'],
-    ['calm', '청심환', 3, 1, 0, 'toeic', 'press', '3초 동안 의심 멈춤', '교시마다 1번 · 끝나면 의심 +10%', 'pill'],
+    ['matte', '무광 렌즈 코팅', 3, 1, 0, null, 'always', '주시 중 스캔 의심 20%↓', '일할 때 렌즈 둘레가 젖빛으로', 'lens'], // [t108] 12-07 승민 'HUD에 티가 나게'
+    ['elim', '오답 지우개', 3, 1, 0, null, 'press', '시험지의 오답 둘을 지움', '교시마다 3번 · 지운 만큼 스캔이 짧아짐', 'eraserx'], // [t108] 12-07 승민: 칩 → 지우개가 보기를 지우는 연출
+    ['route', '동선 예측 칩', 3, 1, 0, 'toeic', 'always', '감독관의 다음 움직임 표시', '감독관 옆에 갈 방향 · 돌아볼 때는 눈 표시', 'chiproute'], // [t108] 12-07 승민: 표정 분석 → 동선 예측
     ['energy', '에너지 드링크', 3, 1, 0, 'toeic', 'press', '4초 동안 스캔 2배', '교시마다 1번 · 뒤 3초 스캔 불가', 'can'],
-    ['stand', '독서대 클립', 3, 1, 0, 'toeic', 'press', '누르면 5초 정면 차단', '교시마다 2번 · 세운 동안 마킹 불가', 'stand'],
-    ['rx', '안경 처방전', 3, 1, 0, 'toeic', 'cond', '첫 적발 1회 경고로 대체', '적발 대신 의심 60% · 쓰면 사라짐', 'rx'],
-    ['strap', '전파 차단 안경줄', 3, 1, 0, 'toeic', 'always', '전파 탐지 의심 40%↓', '', 'strap'],
-    ['blindmap', 'CCTV 사각 지도', 3, 1, 0, 'civil7', 'always', 'CCTV 훑는 때 미리 표시', 'CCTV 의심 25%↓', 'map'],
-    ['misprint', '파본 확인 접기', 3, 1, 0, 'civil7', 'cond', '파본 확인 10초가 틈', '종이 시험 첫 교시 · 시계 멈춤·의심 절반 · 마킹은 뒤에', 'paper'],
+    ['strap', '전파 차단 안경줄', 3, 1, 0, 'toeic', 'always', '전파 탐지 의심 40%↓', '전파가 오면 렌즈 둘레에서 막는 게 보임', 'strap'],
+    ['blindmap', 'CCTV 사각 지도', 3, 1, 0, 'civil7', 'always', 'CCTV가 볼 때 오른쪽 위에 표시', 'CCTV 의심 25%↓ · 오기 직전에도 표시', 'map'], // [t108] 12-07 승민: 오른쪽 위 'CCTV 주시 중'
     ['dark', '다크 모드 렌즈', 3, 1, 0, 'civil7', 'toggle', '켜면 렌즈 빛 의심 ×0.4', '켜 둔 동안 스캔 ×1.3 · 전환 0.5초', 'moon'],
     ['badge', '반장 배지', 3, 1, 0, 'civil7', 'always', '모범생 대우', '의심 50% 미만 ×0.6 · 넘으면 ×1.4', 'badge'],
     ['sick', '장염 진단서', 3, 1, 0, 'civil7', 'press', '6초 화장실 · 의심 -50%', '시험마다 1번 · 그동안 AI가 지금 문제 풂 · 돌아오면 +10%', 'medcert'],
-    ['lavender', '라벤더 디퓨저', 3, 1, 0, 'civil7', 'always', '교시 후반 감독관 졸음', '교시 절반부터 감독관 0.8배속', 'flower'],
+    ['lavender', '라벤더 향수', 3, 1, 0, 'civil7', 'always', '옆을 지나간 감독관이 졸 수도', '향이 묻고 몇 초 뒤 40%로 5초 졺 · 교시마다 감독관마다 한 번', 'perfume'], // [t108] 12-07 승민: 디퓨저 → 지나가는 감독관에게 묻는 향수 (확률로 졺)
     ['mark', '책갈피 칩', 4, 1, 0, 'cpa', 'always', '스캔 멈춰도 3초간 유지', '', 'bookmark'],
-    ['lining', '안감 주머니', 4, 0, 0, 'cpa', 'bag', '가방 +1칸', '가방 칸 안 차지', 'pocket'],
-    ['coffee', '감독관 커피 쿠폰', 4, 1, 0, 'cpa', 'cond', '첫 교시 감독관 6초 부재', '감독관 둘 이상일 때 · 시험마다 1번', 'cup'],
+    ['lining', '안감 주머니', 4, 0, 0, 'cpa', 'bag', '가방 안쪽 그물 주머니 +1칸', '한 칸짜리 장비만 · 가방 칸 안 차지', 'pocket'], // [t108] 12-07 승민: 가방 안쪽 그물 주머니 (한 칸짜리만)
     ['laser', '레이저 포인터', 4, 1, 0, 'cpa', 'press', 'CCTV 6초 하얗게', '시험마다 1번 · 다음 교시 CCTV 1.5배', 'laser'],
-    ['safe', '이중 금고', 5, 0, 1, null, 'probe', '압수 50% 확률로 방어', '조사실에서 · 가방 칸 안 차지', 'safe'],
+    ['safe', '이중 금고', 5, 0, 1, null, 'probe', '압수 30% 확률로 방어', '조사실에서 · 가방 칸 안 차지', 'safe'], // [t108] 12-07 승민 '50%는 너무 큰 것 같다' → 30% (임시)
     ['bone', '골전도 이어폰', 6, 1, 1, null, 'always', '답이 렌즈에 안 뜸', '책상 검사 때 렌즈 빛 의심 0', 'ear'],
     ['second', 'AI 두 번째 의견', 6, 1, 1, null, 'always', '자신 없는 답 2순위 표시', 'AI 확신 70% 미만일 때', 'bubbles'],
     ['tiepin', '넥타이핀 프롬프터', 6, 1, 1, null, 'always', '대본 읽기 30% 단축', '면접 시험', 'tie'],
@@ -63,12 +57,13 @@ const ITEMS = (() => {
     // [새 틀 4단계] 브로커에게서만 (텔레그램, 토익 앞): 상점 진열에는 안 나온다
     ['cam', '초소형 단추 카메라', 3, 1, 0, null, 'press', '사진 1장 · 8초 뒤 브로커 풀이', '시험마다 1번 · 브로커에게서만', 'camera', null, 'broker'],
   ];
+  const GONE = { bottle: 2, stand: 3, rx: 3, misprint: 3, coffee: 4, calm: 3 }; // [t108] 12-07 승민이 뺀 장비 (산 값)
   const DEFS = RAW.map(r => ({ id: r[0], n: r[1], c: r[2], s: r[3], z: r[4], u: r[5], k: r[6], d: r[7], x: r[8], ic: r[9], m: r[10] || null, b: r[11] === 'broker' })), DEF = {};
   DEFS.forEach(d => { DEF[d.id] = d; });
-  const PART_MAX = { tea: 2, elim: 3, calm: 1, energy: 1, stand: 2 }, EXAM_MAX = { flick: 1, sick: 1, laser: 1, freeze: 1, teleport: 1, cam: 1 };
+  const PART_MAX = { tea: 2, elim: 3, energy: 1 }, EXAM_MAX = { flick: 1, sick: 1, laser: 1, freeze: 1, teleport: 1, cam: 1 };
   const KEYS = ['Z', 'X', 'C', 'V', 'Q', 'E'], AI_TYPES = { robot: 1, omega: 1, holo: 1, webcam: 1 };
   const STAFF_HOW = { watch: 1, check: 1, webcam: 1, peek: 1, mole: 1, gaze: 1, eyeline: 1, looks: 1, ear: 1, mind: 1, family: 1 }; // 감독관이 나를 봐서 걸린 것 (존재감 지우개가 막는 것)
-  const isBtn = d => !!d && (d.k === 'press' || d.k === 'hold' || d.k === 'toggle' || d.id === 'bottle');
+  const isBtn = d => !!d && (d.k === 'press' || d.k === 'hold' || d.k === 'toggle');
   const P = { pop: null, shake: -9, spin: -9, ppage: 0 }; // 상점·가방 화면의 잠깐 상태 (저장 안 함)
   const inR = (h, x, y, w, hh) => !!h && h[0] >= x && h[0] <= x + w && h[1] >= y && h[1] <= y + hh;
 
@@ -76,16 +71,22 @@ const ITEMS = (() => {
   let SG = null;
   function zoneNow() { const t = TIERS[nextTierIndex()]; return t ? Math.max(0, Math.min(2, t.act - 1)) : 0; }
   function unlocked(d) { if (!d.u) return true; const i = TIERS.findIndex(t => t.id === d.u); return i < 0 || !!G.cleared[i]; }
-  function cap(S) { return [3, 4, 5][zoneNow()] + (S.own.includes('lining') ? 1 : 0) + (typeof BOON !== 'undefined' ? BOON.bagAdd() : 0); } // [5단계 ②] 큰 가방 +2
+  function capB(S) { return [3, 4, 5][zoneNow()] + (typeof BOON !== 'undefined' ? BOON.bagAdd() : 0); } // 가방 바닥 칸 · [5단계 ②] 큰 가방 +2
+  function lin(S) { return S.own.includes('lining') ? 1 : 0; } // [t108] 안감 그물 주머니: 한 칸짜리 장비 하나만 (12-07 승민)
+  function cap(S, add) { const n1 = S.pack.filter(id => DEF[id] && DEF[id].s === 1).length + (add && add.s === 1 ? 1 : 0); return capB(S) + (lin(S) && n1 > 0 ? 1 : 0); } // 두 칸짜리는 그물 주머니에 못 들어간다
+  function linId(S) { if (!lin(S) || used(S) <= capB(S)) return null; const ones = S.pack.filter(id => DEF[id] && DEF[id].s === 1); return ones.length ? ones[ones.length - 1] : null; } // 바닥이 다 차면 마지막에 넣은 한 칸짜리가 그물 주머니로
   function used(S) { return S.pack.reduce((a, id) => a + (DEF[id] ? DEF[id].s : 0), 0); }
   function slotOwned(S) { return S.own.filter(id => DEF[id] && DEF[id].s > 0).length; }
   function sellV(d) { return Math.max(1, d.c - tune.sell_cut); }
   function st() {
     if (SG === G && G.items) return G.items;
     SG = G; const S = G.items && typeof G.items === 'object' ? G.items : (G.items = {}), ok = id => !!DEF[id];
-    S.own = (Array.isArray(S.own) ? S.own : []).filter((id, i, a) => ok(id) && a.indexOf(id) === i);
+    { const raw = (Array.isArray(S.own) ? S.own : []).map(id => id === 'face' ? 'route' : id), back = raw.filter(id => GONE[id]).reduce((a, id) => a + GONE[id], 0); // [t108] 표정 분석 칩 → 동선 예측 칩 · 뺀 장비는 산 값을 돌려준다
+      if (back > 0) { G.cr += back; setTimeout(() => { try { addNews('shop', `AI마켓: 판매를 멈춘 장비 환불 · 크레딧 ${back}`); save(); } catch (_) { } }, 0); }
+      S.own = raw; if (Array.isArray(S.pack)) S.pack = S.pack.map(id => id === 'face' ? 'route' : id); }
+    S.own = S.own.filter((id, i, a) => ok(id) && a.indexOf(id) === i);
     S.pack = (Array.isArray(S.pack) ? S.pack : []).filter((id, i, a) => ok(id) && DEF[id].s > 0 && S.own.includes(id) && a.indexOf(id) === i);
-    S.shop = (Array.isArray(S.shop) ? S.shop : []).filter(o => o && ok(o.id)).map(o => ({ id: o.id, sold: !!o.sold }));
+    { const sh0 = Array.isArray(S.shop) ? S.shop : []; S.shop = sh0.filter(o => o && ok(o.id)).map(o => ({ id: o.id, sold: !!o.sold })); if (S.shop.length && S.shop.length < sh0.length) S.shop = []; } // [t108] 진열에 뺀 장비가 있었으면 새로 진열
     S.np = Number(S.np) || 0; S.rr = Number(S.rr) || 0; S.free = Math.max(0, Number(S.free) || 0); S.fresh = !!S.fresh;
     S.tog = S.tog && typeof S.tog === 'object' ? S.tog : {};
     if (S.zmax == null) S.zmax = zoneNow();
@@ -174,6 +175,9 @@ const ITEMS = (() => {
       case 'pensparkle': rot(16, 24, -0.7, () => { r0(-2.5, -13, 5, 20, ink); r0(-2.5, -13, 5, 4, c); tri0([[-2.5, 7], [2.5, 7], [0, 12]], '#9aa4b4'); }); star(29, 10, 6, '#f5cc4a'); star(34, 21, 3.5, c); break;
       case 'freeze': R(15, 3, 10, 34, ink); D(20, 20, 11, '#7fc3ff'); D(20, 20, 8, lt); R(16, 15, 3, 10, ink); R(21, 15, 3, 10, ink); break;
       case 'camera': R(6, 14, 28, 16, ink); R(8, 16, 24, 12, '#3a4458'); D(20, 22, 6, ink); D(20, 22, 4, '#2a6fd6'); D(18.5, 20.5, 1.4, '#cfe4ff'); D(29, 17.5, 1.2, '#e8453e'); R(12, 11, 6, 3, ink); break;
+      case 'eraserx': rot(18, 24, -0.35, () => { r0(-13, -7, 26, 14, '#f4f4f8'); r0(-13, -7, 12, 14, c); }); R(26, 5, 11, 2, ink); R(26, 9, 9, 2, ink); Ln(27, 3, 37, 13, '#e8453e', 2); D(9, 35, 1.6, '#b8b2a0'); D(14, 37, 1.3, '#b8b2a0'); break; // [t108] 오답 지우개: 보기 줄에 빨간 빗금
+      case 'chiproute': chip(); D(15.5, 24.5, 1.6, '#ffffff'); D(19, 21, 1.4, '#ffffff'); D(22.5, 17.5, 1.4, '#ffffff'); Pg([[22, 14], [27, 14], [27, 19]], '#ffffff'); break; // [t108] 동선 예측 칩: 칩 위에 점선 화살표
+      case 'perfume': R(14, 15, 14, 19, '#cdb8f2'); R(14, 15, 14, 19, 'rgba(138,108,214,0.35)'); R(16, 25, 10, 7, c); R(17, 10, 8, 5, ink); R(19, 6, 4, 4, '#d9a520'); D(32, 8, 1.6, '#a78bea'); D(35, 13, 1.3, '#a78bea'); D(31, 15, 1.1, '#a78bea'); break; // [t108] 라벤더 향수병
       case 'button': R(7, 24, 26, 9, ink); D(20, 21, 9, '#e8453e'); D(20, 19, 9, '#ff6a62'); R(18.5, 13, 3, 8, lt); break;
       default: D(20, 20, 10, c);
     }
@@ -229,7 +233,7 @@ const ITEMS = (() => {
     const p = P.pop, d = p.kind === 'sell' ? DEF[S.own[p.idx]] : DEF[(S.shop[p.idx] || {}).id]; btns.length = 0; // 창이 떠 있으면 창의 버튼만 눌린다
     if (!d) { P.pop = null; return; }
     if (p.kind === 'full') { const w = 236, h = 104, x = (LW - w) / 2, y = (LH - h) / 2 - 6; b.globalAlpha = 0.5; R(0, 0, LW, LH, '#000000'); b.globalAlpha = 1; R(x, y, w, h, '#ffffff'); k.frame(x, y, w, h, '#8a93a3', 1); R(x, y, w, 24, '#0f1722'); T('AI마켓 안내', x + 10, y + 12, 12, '#ffffff', 'left', 800);
-      T('보관 공간이 가득 찼습니다', LW / 2, y + 44, 14, '#1d2433', 'center', 800); T(`칸 장비는 ${cap(S) + 2}개까지 · 내 장비에서 판매 후 구매`, LW / 2, y + 61, 10, '#5a6474', 'center', 700);
+      T('보관 공간이 가득 찼습니다', LW / 2, y + 44, 14, '#1d2433', 'center', 800); T(`칸 장비는 ${capB(S) + lin(S) + 2}개까지 · 내 장비에서 판매 후 구매`, LW / 2, y + 61, 10, '#5a6474', 'center', 700);
       const bx2 = LW / 2 - 40, by2 = y + h - 32; R(bx2, by2, 80, 24, inR(hover, bx2, by2, 80, 24) ? '#3a4660' : '#1d2433'); T('확인', LW / 2, by2 + 12, 13, '#ffffff', 'center', 800); btns.push({ x: bx2, y: by2, w: 80, h: 24, key: 'ipno' }); return; }
     const a = Math.min(1, (t - p.t) / 0.12), w = 254, h = 150, x = (LW - w) / 2, y = (LH - h) / 2 + (1 - a) * 8, dc = p.kind === 'buy' ? -d.c : sellV(d);
     b.globalAlpha = 0.5 * a; R(0, 0, LW, LH, '#000000'); b.globalAlpha = a; R(x + 3, y + 4, w, h, 'rgba(0,0,0,0.35)'); R(x, y, w, h, '#ffffff'); k.frame(x, y, w, h, GC[d.z], 2); R(x, y, w, 24, '#0f1722'); T(p.kind === 'buy' ? '주문 확인' : '중고로 내놓기', x + 10, y + 12, 12, '#ffffff', 'left', 800);
@@ -245,19 +249,19 @@ const ITEMS = (() => {
       if (a !== 'ipok') return true;
       const S = st(), p = P.pop; P.pop = null;
       if (p.kind === 'buy') { const o = S.shop[p.idx], d = o && DEF[o.id];
-        if (d && !o.sold && G.cr >= d.c) { G.cr -= d.c; o.sold = true; S.own.push(d.id); if (d.s > 0 && used(S) + d.s <= cap(S)) S.pack.push(d.id); // 빈칸이 있으면 가방에 바로 넣는다
+        if (d && !o.sold && G.cr >= d.c) { G.cr -= d.c; o.sold = true; S.own.push(d.id); if (d.s > 0 && used(S) + d.s <= cap(S, d)) S.pack.push(d.id); // 빈칸이 있으면 가방에 바로 넣는다
           hv.order.push({ id: d.id, name: d.n, item: true }); sfx.buy(); events.push({ type: 'item', act: 'buy', id: d.id }); save(); } }
       else if (p.kind === 'sell') { const id = S.own[p.idx], d = DEF[id];
         if (d) { S.own.splice(p.idx, 1); S.pack = S.pack.filter(x => x !== id); while (used(S) > cap(S)) S.pack.pop(); G.cr += sellV(d); sfx.buy(); events.push({ type: 'item', act: 'sell', id }); save(); } }
       return true;
     }
     if (a === 'ibuy') { const S = st(), o = S.shop[+b], d = o && DEF[o.id]; if (!d || o.sold) return true;
-      if (G.cr < d.c) { sfx.no(); P.shake = now; } else if (d.s > 0 && slotOwned(S) >= cap(S) + 2) { sfx.no(); P.pop = { kind: 'full', idx: +b, t: now }; } else { P.pop = { kind: 'buy', idx: +b, t: now }; sfx.flip(); } return true; }
+      if (G.cr < d.c) { sfx.no(); P.shake = now; } else if (d.s > 0 && slotOwned(S) >= capB(S) + lin(S) + 2) { sfx.no(); P.pop = { kind: 'full', idx: +b, t: now }; } else { P.pop = { kind: 'buy', idx: +b, t: now }; sfx.flip(); } return true; }
     if (a === 'isell') { const S = st(); if (S.own[+b]) { P.pop = { kind: 'sell', idx: +b, t: now }; sfx.flip(); } return true; }
     if (a === 'ireroll') { const S = st(), c = 1 + S.rr; hv.page = 0;
       if (S.free > 0) { S.free--; stock(S); P.spin = now; sfx.flip(); save(); } // 무료 초기화권: 값도 안 오른다
       else if (G.cr < c) { sfx.no(); P.shake = now; } else { G.cr -= c; S.rr++; stock(S); P.spin = now; sfx.flip(); save(); } return true; }
-    if (a === 'pkin') { const S = st(), d = DEF[b]; if (!d || !S.own.includes(b) || S.pack.includes(b)) return true; if (used(S) + d.s > cap(S)) { sfx.no(); P.shake = now; } else { S.pack.push(b); sfx.flip(); save(); } return true; }
+    if (a === 'pkin') { const S = st(), d = DEF[b]; if (!d || !S.own.includes(b) || S.pack.includes(b)) return true; if (used(S) + d.s > cap(S, d)) { sfx.no(); P.shake = now; } else { S.pack.push(b); sfx.flip(); save(); } return true; }
     if (a === 'pkout') { const S = st(); S.pack = S.pack.filter(x => x !== b); sfx.flip(); save(); return true; }
     if (a === 'pkpage' || (hv.view === 'bag' && (a === 'npage' || a === 'lpage'))) { P.ppage += Number(b) || 0; return true; }
     return false;
@@ -266,12 +270,12 @@ const ITEMS = (() => {
 
   // ---- 가방 싸기: 문고리에 건 가방으로 다가가 열린 가방 안에 담는다 (화면 640x360, 2D 는 이름표뿐) ----
   function openBag() { const S = st(); S.pack = S.pack.filter(id => S.own.includes(id)); while (used(S) > cap(S)) S.pack.pop(); P.ppage = 0; enterView('bag'); }
-  function bagLabel() { const S = st(), n = S.pack.length; return { text: n ? `가방 · ${used(S)} / ${cap(S)}칸` : '가방 싸기', hot: slotOwned(S) > 0 && !n }; }
+  function bagLabel() { const S = st(), n = S.pack.length; return { text: n ? `가방 · ${used(S)} / ${capB(S) + lin(S)}칸` : '가방 싸기', hot: slotOwned(S) > 0 && !n }; }
   function fresh() { return !!(G && st().fresh); }
   function packDraw(k, L, hv) {
     const S = st(), b = k.b, hover = STATE.hover, btns = [], full = now - P.shake < 0.4;
     const packed = S.pack.map(id => DEF[id]).filter(Boolean);
-    const rects = WORLD.bagSync ? WORLD.bagSync({ items: packed.map(d => ({ n: d.id, s: d.s, m: d.m, draw: g => icon(g, d, 0, 0, 96) })), cap: cap(S), z: hv.zoom, full }) : [];
+    const li = linId(S), rects = WORLD.bagSync ? WORLD.bagSync({ items: packed.map(d => ({ n: d.id, s: d.s, m: d.m, lin: d.id === li, draw: g => icon(g, d, 0, 0, 96) })), cap: capB(S), lining: lin(S), z: hv.zoom, full }) : []; // [t108] 안감 주머니 장비는 가방 안쪽 그물 주머니에
     const a = Math.max(0, Math.min(1, (hv.zoom - 0.8) / 0.2)); if (a <= 0 || hv.target === 'room') return { btns, rect: null };
     const tag = (text, x, y, hot, col) => { const w = k.TW(text, 10, 800) + 14; x = Math.max(w / 2 + 4, Math.min(L.W - w / 2 - 4, x)); b.globalAlpha = (hot ? 0.85 : 0.6) * a; k.R(x - w / 2, y - 9, w, 18, col || '#0a0a0e'); b.globalAlpha = a; k.T(text, x, y, 10, '#ffffff', 'center', 700); return { x: x - w / 2, y: y - 9, w, h: 18 }; };
     b.globalAlpha = a;
@@ -284,7 +288,7 @@ const ITEMS = (() => {
       if (d.s === 2) { k.R(x + iw - 22, y - 5, 26, 13, '#1d2433'); k.T('2칸', x + iw - 9, y + 2, 9, '#ffffff', 'center', 800); }
       let fs = 9; while (k.TW(d.n, fs, 700) > step - 4 && fs > 7) fs--; k.TO(d.n, x + iw / 2, y0 + iw + 10, fs, '#ffffff'); btns.push({ x: x - 4, y: y0 - 4, w: iw + 8, h: iw + 22, key: 'pkin:' + d.id }); });
     if (pages > 1) { if (P.ppage > 0) btns.push({ ...tag('<', x0 - 20, y0 + 25, false), key: 'pkpage:-1' }); if (P.ppage < pages - 1) btns.push({ ...tag('>', x0 + show.length * step + 6, y0 + 25, false), key: 'pkpage:1' }); }
-    tag(`가방 ${used(S)} / ${cap(S)}칸${full ? ' · 칸이 모자라요' : ''}`, L.W / 2, 16, full, full ? '#8a1f1f' : null);
+    tag(`가방 ${used(S) - (li ? 1 : 0)} / ${capB(S)}칸${lin(S) ? ` · 그물 주머니 ${li ? 1 : 0} / 1` : ''}${full ? ' · 칸이 모자라요' : ''}`, L.W / 2, 16, full, full ? '#8a1f1f' : null);
     if (!S.own.some(id => DEF[id].s > 0)) tag('가진 장비가 없어요 · 노트북 AI마켓에서 사요', L.W / 2, L.H - 70, false);
     else if (!rest.length && packed.length) tag('가진 장비를 다 넣었어요', L.W / 2, L.H - 70, false);
     if (S.pack.includes('bribe')) tag('두툼한 봉투: 시험마다 크레딧 1 · 못 내면 빨간 등 +2', L.W / 2, 38, false, '#5a1a1a');
@@ -314,14 +318,13 @@ const ITEMS = (() => {
     if (R.has.molar) g.earbud = Math.max(g.earbud || 0, 4);
     if (R.has.bone) g.autooff = Math.max(g.autooff || 0, 1);
     if (R.has.hat && ['metal', 'glasscheck', 'sticker'].some(m => T.mech.includes(m))) { R.hatOff = true; R.q.push(['입실 검사 때문에 모자를 벗었다', PAL.warn]); }
-    R.needFk = !!(R.has.face || R.has.parry || R.has.thought || R.has.eyelock); // 낌새가 진짜인지 속임수인지 낌새가 뜰 때 미리 정해 둔다
+    R.needFk = !!(R.has.parry || R.has.thought || R.has.eyelock); // 낌새가 진짜인지 속임수인지 낌새가 뜰 때 미리 정해 둔다
+    if (R.timeAdd) R.tfx = { part: -1 }; // [t108] 타이머 손목시계: 교시 시작 직전 오른쪽 위 시계가 +5초 올라가는 연출 (12-07 승민)
     return R;
   }
   function afterStart(E) { // 시험장이 다 만들어진 뒤: 감독관이 정해진 다음에 하는 것
     const R = E && E.it; if (!R || !R.on) return;
     if (R.has.gum) E.sus = Math.min(0.9, E.sus + 0.05);
-    if (R.has.misprint && E.layout === 'room') R.mis = 10;
-    if (R.has.bottle) { const cnt = side => E.staff.filter(s => !s.fixed && s.side === side).length; R.bottle = cnt('R') > cnt('L') ? 'R' : 'L'; R.q.push([`2L 생수병을 ${R.bottle === 'L' ? '왼쪽' : '오른쪽'}에 세웠다 · 5초 안에 ${R.key.bottle && !STATE.touchUI ? R.key.bottle + ' 키' : '버튼'}로 옮기기`, PAL.hud]); }
     if (R.has.bribe) { const el = E.staff.filter(s => !AI_TYPES[s.type] && !s.bossCtl && !s.bribed); // [5단계 ③] SAT 한패 관리관은 이미 내 편
       if (el.length) { if (G.cr >= 1) { G.cr -= 1; const s = el[Math.floor(rng() * el.length)]; s.bribed = true; R.q.push([`두툼한 봉투 · 매수한 감독관: ${s.name} (크레딧 1)`, PAL.good]); }
         else { addLamp('tip'); addLamp('tip'); addNews('reg', '두툼한 봉투: 봉투 값을 못 받은 감독관이 제보했다'); R.q.push(['봉투 값을 못 냈다 · 감독관이 제보했다 (빨간 등 +2)', PAL.bad]); } } }
@@ -334,10 +337,9 @@ const ITEMS = (() => {
       if (!c.length) return deny(d, '지우개를 맞힐 데가 없다');
       const s = c.sort((a, b) => Math.abs(a.u - my) - Math.abs(b.u - my))[0]; setPhase(s, 'stand', 3); s.away = true; sfx.pencil(); say('톡! 감독관이 지우개 소리 쪽을 본다 (3초)', PAL.good); return true; },
     tea(R) { const v = watcher() ? 0.1 : 0.2; E.sus = Math.max(0, E.sus - v); sfx.bubble(); say(`보리차 한 모금 · 의심 -${Math.round(v * 100)}%`, PAL.good); return true; },
-    elim(R, d) { const q = cur(); if (!scanQ(q) || E.ai || E.fb || E.scan >= 2 / 3 - 1e-6) return deny(d, '지금은 지울 오답이 없다'); E.scan = 2 / 3 + 1e-6; q.itFloor = 2 / 3 + 1e-6; sfx.elim(); return true; },
-    calm(R) { R.act.calm = 3; sfx.ai(); say('청심환 · 3초 동안 의심이 안 오른다', PAL.good); return true; },
+    elim(R, d) { const q = cur(); if (!scanQ(q) || E.ai || E.fb || E.scan >= 2 / 3 - 1e-6 || q.erased) return deny(d, '지금은 지울 오답이 없다'); // [t108] 지우개가 시험지의 오답 둘을 문질러 지운다 → 스캔은 그만큼(2/3) 찬 데서
+      q.erased = q.elim.slice(0, 2); R.er = { q, t: 0 }; E.scan = 2 / 3 + 1e-6; q.itFloor = 2 / 3 + 1e-6; sfx.pencil(); return true; },
     energy(R, d) { if (R.aft.energy > 0) return deny(d, '아직 손이 떨린다'); R.act.energy = 4; sfx.ai(); say('에너지 드링크 · 4초 동안 스캔 2배', PAL.good); return true; },
-    stand(R) { R.act.stand = 5; sfx.flip(); say('독서대를 세웠다 · 5초 정면 차단 (마킹 불가)', PAL.good); return true; },
     sick(R) { R.sick = 6; E.sus = Math.max(0, E.sus - 0.5); const q = cur(); if (scanQ(q, true) && !E.ai && !E.fb) completeScan(); sfx.door(); return true; },
     laser(R, d) { if (!E.cctv) return deny(d, 'CCTV가 없는 시험장'); R.act.laser = 6; R.laserPart = E.part; sfx.beep(); say('레이저 포인터 · CCTV 6초 하얗게', PAL.good); return true; },
     freeze(R) { R.act.freeze = 3; sfx.warp(); say('정지 손목시계 · 3초 동안 모두 멈춤 (마킹만 된다)', PAL.good); return true; },
@@ -348,7 +350,6 @@ const ITEMS = (() => {
       if (!s) { say('받아치기: 헛손질 (뜬 낌새가 없다)', PAL.warn); return true; }
       if (s.fk) { say('받아치기: 속임수였다 · 낭비', PAL.warn); return true; }
       setPhase(s, 'stand', (s.type === 'webcam' ? between(tune.webcam_off_min, tune.webcam_off_max) : procDur(E.T.stand)) * 1.5); s.away = true; sfx.ai(); say('받아쳤다! 이번 돌아보기는 나를 못 본다', PAL.good); return true; },
-    bottle(R, d) { if (E.part > 0 || E.clockT > 5) return deny(d, '시작하고 5초 안에만 옮길 수 있다'); R.bottle = R.bottle === 'L' ? 'R' : 'L'; sfx.flip(); say(`생수병을 ${R.bottle === 'L' ? '왼쪽' : '오른쪽'}에 세웠다`, PAL.hud); return true; },
     dark(R) { return togStart(R, 'dark', 0.5); }, lowpow(R) { return togStart(R, 'lowpow', 1); }, persona(R) { return togStart(R, 'persona', 0.3); },
   };
   function togStart(R, id, t) { if (R.togT[id] > 0) return false; R.togT[id] = t; sfx.flip(); return true; }
@@ -365,6 +366,21 @@ const ITEMS = (() => {
     if (ok) { R.uses[id] = (R.uses[id] || 0) + 1; R.pu[id] = (R.pu[id] || 0) + 1; R.fl[id] = 0.3; events.push({ type: 'item', act: 'use', id }); }
     return ok;
   }
+  // ---- [t108] 라벤더 향수 (12-07 승민): 내 자리 옆을 지나간 감독관에게 향이 묻고, 몇 초 뒤 확률로 꾸벅 존다 (숫자는 임시값) ----
+  const PERF = { near: 0.09, delay: [3.5, 5.5], p: 0.4, doze: 5 };
+  function perfume(R, dt) {
+    if (!R.pf || R.pf.part !== E.part) R.pf = { part: E.part, got: {} }; // 교시마다 감독관마다 한 번
+    const my = myU();
+    E.staff.forEach((s, i) => {
+      if (s.fixed || s.out || s.bossCtl || s.type === 'webcam' || AI_TYPES[s.type] || s.blink > 0) return;
+      if (!R.pf.got[i] && (s.phase === 'stand' || s.phase === 'walk' || (s.phase === 'check' && s.check && s.check.stage === 'at')) && Math.abs(s.u - my) < PERF.near) { R.pf.got[i] = 1; s.scent = { t: between(PERF.delay[0], PERF.delay[1]), fx: 0 }; }
+      const sc = s.scent; if (!sc) return; sc.fx += dt;
+      if (sc.t > 0) { sc.t -= dt; if (sc.t <= 0) { sc.t = 0; if (rng() < PERF.p) sc.want = true; else sc.miss = true; } }
+      if (sc.want && !(s.dozeT > 0) && (s.phase === 'stand' || s.phase === 'walk') && !E.finalQ) { sc.want = false; sc.doze = true; s.plan = null; s.fc = null; setPhase(s, 'stand', PERF.doze + 0.5); s.dozeT = PERF.doze; s.asleep = true; snore(); }
+      if (sc.miss && sc.fx > 9) s.scent = null;
+    });
+  }
+  function snore() { try { toneAt(150, 0.45, 'triangle', 0.05); toneAt(110, 0.6, 'triangle', 0.045, 0.35); } catch (_) { } } // 졸기 시작: 낮게 두 번 '음…'
   function holding(id) { const R = run(); if (!R || !R.has[id]) return false; if (R.key[id] && down.has('Key' + R.key[id])) return true; for (const p of ptrs.values()) if (p.zone === 'I' && p.item === id) return true; return false; }
   function endBeads(R) { R.beadsOn = false; R.beadsT = 0; R.cd.beads = 20; }
   function update(dt) { // 시험 중 매 프레임 (시작 전·쉬는 시간에는 불리지 않는다)
@@ -379,24 +395,21 @@ const ITEMS = (() => {
     for (const id in R.togT) if (R.togT[id] > 0) { R.togT[id] -= dt; if (R.togT[id] <= 0) { R.togT[id] = 0; togEnd(R, id); } }
     for (const id in R.aft) if (R.aft[id] > 0) R.aft[id] = Math.max(0, R.aft[id] - dt);
     for (const id in R.act) if (R.act[id] > 0) { R.act[id] -= dt; if (R.act[id] <= 0) { R.act[id] = 0;
-      if (id === 'calm') { E.sus = Math.min(1, E.sus + 0.1); say('청심환 효과가 끝났다 · 의심 +10%', PAL.warn); }
-      else if (id === 'energy') { R.aft.energy = 3; say('손이 떨린다 · 3초 동안 스캔 불가', PAL.warn); } } }
+      if (id === 'energy') { R.aft.energy = 3; say('손이 떨린다 · 3초 동안 스캔 불가', PAL.warn); } } }
     if (R.fs.length) R.fs = R.fs.filter(f => (f.a -= dt * 1.4) > 0);
     if (R.camQ && live) { R.camQ.t -= dt; if (R.camQ.t <= 0) { const c = R.camQ, q = E.qs[c.qi]; R.camQ = null; // 브로커 풀이가 왔다: 그 문제를 아직 보고 있으면 확실한 답
       if (q && E.qi === c.qi && !E.ai && !E.fb && !q.final) { q.aiPick = q.answer; q.elim = [0, 1, 2, 3].filter(i => i !== q.answer).slice(0, 2); q.conf = 99; q.broker = true; completeScan(); say('브로커 풀이 · 확실', PAL.good); }
       else say('브로커 풀이가 왔지만 이미 지나간 문제', PAL.warn); } }
     if (R.buzz > 0) R.buzz -= dt;
+    for (const z of ['matteT', 'strapT', 'candyT']) if (R[z] > 0) R[z] -= dt; // [t108] 무광 코팅·안경줄·목캔디가 일하는 중 표시
     if (R.th && (R.th.t += dt) > 2.4) R.th = null;
-    if (R.mis > 0 && live) R.mis = E.part === 0 ? Math.max(0, R.mis - dt) : 0;
     if (R.sick > 0) { R.sick -= dt; if (R.sick <= 0) { R.sick = 0; E.sus = Math.min(1, E.sus + 0.1); sfx.door(); say('화장실에서 돌아왔다 · 금속 검사로 의심 +10%', PAL.warn); } }
     for (const id in R.key) if (DEF[id].k !== 'hold' && pressed('Key' + R.key[id])) use(id);
     if (R.has.beads) { const h = live && holding('beads') && !(R.cd.beads > 0) && !(R.sick > 0) && !(R.act.freeze > 0); if (h) { if (!R.beadsOn) events.push({ type: 'item', act: 'use', id: 'beads' }); R.beadsOn = true; R.beadsT = (R.beadsT || 0) + dt; if (R.beadsT >= 5) endBeads(R); } else if (R.beadsOn) endBeads(R); }
-    if (R.has.coffee && !R.cofDone && E.part === 0 && live && E.clockT > 1.5) { R.cofDone = true; // 12-06 승민: 감독관 둘 이상일 때만 · 시험마다 첫 교시 한 번 · 6초
-      const c = E.staff.filter(s => !s.fixed && !s.bossCtl && s.type !== 'webcam' && !s.out), pick = c.filter(s => !s.visit);
-      if (c.length >= 2) { const s = (pick.length ? pick : c)[Math.floor(rng() * (pick.length || c.length))]; s.help = s.check = s.peek = null; setPhase(s, 'stand', 1); s.out = true; s.cofT = 6; sfx.door(); say(`커피 쿠폰: ${s.name} 6초 자리 비움`, PAL.good); }
-      else R.q.push(['커피 쿠폰: 감독관이 혼자라 쓸 데가 없다', PAL.warn]); }
+    if (R.er && (R.er.t += dt) > 1.6) R.er = null; // 오답 지우개: 문지르는 1.6초
+    if (R.has.route) for (const s of E.staff) if (!s.planOk && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'watch')) { s.planOk = true; planNext(s, s.phase); } // [t108] 동선 예측 칩: 시험 처음 자리의 감독관도
+    if (R.has.lavender && live) perfume(R, dt); // [t108] 라벤더 향수
     for (const s of E.staff) { const c = s.check; if (c && c.stage === 'at' && !c.itSeen) { c.itSeen = true; // 책상 앞 검사가 막 시작됐다
-      if (R.has.bottle && R.bottleGone !== E.part) { R.bottleGone = E.part; say('책상 검사: 생수병을 치웠다', PAL.warn); }
       if (R.has.inject && c.kind !== 'sheet' && rng() < 0.5) { E.sus = Math.min(1, E.sus + 0.3); E.source = { how: 'check', by: s }; say('책상 검사: 숨은 문장이 들켰다! 의심 +30%', PAL.bad); }
       think(R, s, '(책상 좀 볼까)'); } }
     if (R.has.eyelock) for (const s of E.staff) { // 보는 감독관과 1초 눈을 맞추면 다음 행동 셋이 보인다
@@ -410,15 +423,41 @@ const ITEMS = (() => {
   function onPhase(s, ph) { // setPhase 마다
     const R = run(); if (!R) return;
     if (ph === 'tell') {
-      if (R.needFk) { s.fk = s.fkSet != null ? s.fkSet : rng() < E.T.feint; s.fkSet = null; s.fkTag = !!(R.has.face && s.fk && rng() < 0.7); }
-      if (R.has.ring) { R.buzz = 0.45; try { if (!CHECKED && navigator.vibrate) navigator.vibrate(40); } catch (_) { } }
+      if (R.needFk) { s.fk = s.fkSet != null ? s.fkSet : rng() < E.T.feint; s.fkSet = null; }
+      if (R.has.ring) { R.buzz = 0.45; buzz(s); } // [t108] 12-07 승민 '실제 진동': 안드로이드 폰은 진짜로 떤다 (왼쪽 한 번 · 오른쪽 두 번 · 앞 길게)
       think(R, s, s.fk ? '(헛기침이나 한번 해 볼까)' : '(어디, 다들 잘 하고 있나)');
     } else {
-      s.fk = null; s.fkTag = false;
+      s.fk = null;
       if (ph === 'watch') think(R, s, E.sus > 0.35 ? '(저 학생 좀 수상한데)' : '(다들 조용하네)');
     }
+    s.plan = null; s.planOk = !!R.has.route; if (R.has.route) planNext(s, ph);
   }
-  function follow(s, T) { // 눈맞춤 분석 렌즈가 읽은 다음 행동을 그대로 한다 (서 있기·걷기에서 다음을 정할 때)
+  function buzz(s) { // 진동 반지: 돌아보려는 쪽마다 다른 떨림 (진동이 되는 폰만 · 아이폰 사파리·PC 는 진동 장치를 못 쓴다)
+    try { if (CHECKED || !navigator.vibrate) return; navigator.vibrate(s.fixed ? [180] : s.side === 'L' ? [90] : [70, 60, 70]); } catch (_) { } }
+  // ---- [t108] 동선 예측 칩: 감독관이 다음에 할 일을 미리 정해 두고(난수는 이 장비가 있을 때만 앞당겨 쓴다) 그대로 한다 ----
+  const ROUTE_SEE = 1.2; // 서 있다가 움직이기 몇 초 전부터 갈 방향이 뜬다 (임시값)
+  function planNext(s, ph) {
+    if (s.fixed || s.bossCtl || s.type === 'webcam' || (s.fc && s.fc.length) || !E || E.layout !== 'room') return;
+    const T = E.T, warp = T.mech.includes('teleport') && s.type === 'reaper';
+    if (ph === 'stand') { const look = rng() < 0.38; s.pre = look;
+      s.plan = look ? { act: 'look' } : warp ? { act: 'warp' } : rng() < T.cross ? { act: 'cross' } : { act: 'walk', dir: s.dir * (rng() < 0.5 ? -1 : 1) }; }
+    else if (ph === 'walk') { const look = rng() < 0.5; s.pre = look; s.plan = { act: look ? 'look' : 'stand' }; }
+    else if (ph === 'watch') s.plan = rng() < 0.5 || warp ? { act: 'stand' } : { act: 'walk', dir: rng() < 0.5 ? -1 : 1 };
+  }
+  function runPlan(s, T) { // follow 이 부른다: 정해 둔 다음 행동
+    const p = s.plan; s.plan = null; if (!p) return false;
+    if (s.phase === 'stand') {
+      if (p.act === 'look') { setPhase(s, 'tell', tellTime(s, T)); return true; }
+      if (p.act === 'warp') { teleport(s, T); return true; }
+      if (p.act === 'cross' && !(WIDE_PATHS && aisleBusy(s, s.side === 'L' ? 'R' : 'L'))) { s.from = s.side; s.crossEnd = s.u > 0.42 ? 'front' : 'back';
+        const along = Math.abs((s.crossEnd === 'front' ? 0.94 : 0.06) - s.u), across = 0.22; s.crossSplit = along / (along + across); setPhase(s, 'cross', (along + across) / Math.max(0.05, T.speed * tune.proctor_speed)); return true; }
+      setPhase(s, 'walk', procDur(T.walk)); s.dir = p.dir || s.dir || 1; if (WIDE_PATHS && aisleMates(s).some(o => o.side === s.side && Math.sign(o.u - s.u) === s.dir && Math.abs(o.u - s.u) < 0.22)) s.dir = -s.dir; return true; }
+    if (s.phase === 'walk') { if (p.act === 'look') setPhase(s, 'tell', tellTime(s, T)); else { setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; } return true; }
+    if (s.phase === 'watch') { if (p.act === 'walk') { setPhase(s, 'walk', procDur(T.walk)); s.dir = p.dir; } else { setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; } return true; }
+    return false;
+  }
+  function follow(s, T) { // 눈맞춤 분석 렌즈가 읽은 다음 행동을 그대로 한다 (서 있기·걷기에서 다음을 정할 때) · [t108] 동선 예측 칩이 정해 둔 다음 행동
+    if (s.plan && !(s.fc && s.fc.length)) return runPlan(s, T);
     if (!s.fc || !s.fc.length || (s.phase !== 'stand' && s.phase !== 'walk')) return false;
     const f = s.fc.shift();
     if (f === 'look') { s.fkSet = false; setPhase(s, 'tell', s.type === 'webcam' ? tune.webcam_tell + G.gear.predict * tune.predict_bonus + tellAdd() : tellTime(s, T)); }
@@ -431,28 +470,25 @@ const ITEMS = (() => {
   function stepStaff(s, T, dt) { // true 면 이번 프레임 이 감독관은 움직이지 않는다
     const R = run(); if (!R) return false;
     if (R.act.freeze > 0) return true;
-    if (s.cofT > 0) { s.cofT -= dt; if (s.cofT <= 0) { s.cofT = 0; s.out = false; s.u = 0.94; s.dir = -1; setPhase(s, 'walk', procDur(T.walk)); sfx.door(); say('감독관이 커피를 들고 돌아왔다', PAL.warn); } return true; }
+    if (s.dozeT > 0) { s.dozeT -= dt; if (s.dozeT <= 0) { s.dozeT = 0; s.scent = null; if (!E.finalQ) s.asleep = false; setPhase(s, 'stand', 0.5 + rng() * 0.6); s.away = rng() < 0.5; sfx.hand(); } return true; } // [t108] 라벤더 향수로 조는 중: 고개가 꾸벅이고 아무것도 안 본다
     return false;
   }
   function susK(how, by) { // 감시 하나가 올리는 의심의 배수
     if (by && by.bribed) return 0; // 매수한 감독관 (두툼한 봉투 · [5단계 ③] SAT 한패 관리관)
     const R = run(); if (!R) return 1; let m = 1;
-    if (R.has.matte && how === 'watch') m *= 0.8;
+    if (R.has.matte && how === 'watch') { m *= 0.8; R.matteT = 0.35; } // [t108] 무광 코팅이 일하는 중: 렌즈 둘레가 젖빛으로 (drawHud)
     if (R.tog.dark && (how === 'watch' || how === 'check' || how === 'webcam')) m *= 0.4;
     if (R.tog.lowpow && (how === 'drone' || how === 'check')) m = 0;
     if (R.has.blindmap && how === 'cctv') m *= 0.75;
     if (R.has.hat && !R.hatOff && (how === 'cctv' || how === 'drone' || (how === 'watch' && by && by.fixed && E.layout === 'room'))) m *= 0.4;
     if (R.has.inject && by && AI_TYPES[by.type]) m *= 0.5;
-    if (R.has.bottle && R.bottle && R.bottleGone !== E.part && by && !by.fixed && by.side === R.bottle) m *= 0.25;
-    if (R.act.stand > 0 && by && by.type !== 'webcam' && (by.fixed || by.u > myU() + 0.05)) m *= 0.3;
-    if (R.mis > 0 && E.part === 0) m *= 0.5;
     return m;
   }
   function glowK(s) { if (s && s.bribed) return 0; const R = run(); if (!R) return 1; if (R.tog.lowpow || R.has.bone) return 0; return R.tog.dark ? 0.4 : 1; }
-  function pulseK() { const R = run(); if (!R) return 1; return R.tog.lowpow ? 0 : R.has.strap ? 0.6 : 1; }
-  function adj(r, idle) { const R = run(); if (!R) return [r, idle]; if (R.act.freeze > 0 || R.act.calm > 0 || R.sick > 0) return [0, 0];
+  function pulseK() { const R = run(); if (!R) return 1; if (R.has.strap && !R.tog.lowpow) R.strapT = 0.35; return R.tog.lowpow ? 0 : R.has.strap ? 0.6 : 1; } // [t108] 안경줄이 막는 중이면 렌즈 둘레에 방패 (drawHud)
+  function adj(r, idle) { const R = run(); if (!R) return [r, idle]; if (R.act.freeze > 0 || R.sick > 0) return [0, 0];
     let m = 1; if (R.has.badge) m *= E.sus < 0.5 ? 0.6 : 1.4; if (R.has.thought && E.T.mech.includes('telepathy')) m *= 1.3; return [r * m, idle * m]; }
-  function decayK() { const R = run(); if (!R) return 1; if (R.act.freeze > 0 || R.act.calm > 0) return 0; /* '의심 멈춤': 오르지도 식지도 않는다 */ return (R.has.candy ? 1.5 : 1) * (R.beadsOn ? 3 : 1); }
+  function decayK() { const R = run(); if (!R) return 1; if (R.act.freeze > 0) return 0; /* '의심 멈춤': 오르지도 식지도 않는다 */ if (R.has.candy && E.sus > 0.004) R.candyT = 0.3; /* [t108] 피톤치드 잎 (drawHud) */ return (R.has.candy ? 1.5 : 1) * (R.beadsOn ? 3 : 1); }
   function noScan() { const R = run(); return !!R && (R.act.freeze > 0 || R.aft.energy > 0 || !!R.beadsOn || R.sick > 0 || (!!R.capQ && R.capQ === cur() && !E.ai)); } // capQ: 오답 둘만 지운 문제는 더 스캔해도 소용없다
   function scanK() { const R = run(); if (!R) return 1; let m = 1;
     if (R.has.loupe) m *= 0.9; if (R.act.energy > 0) m *= 0.5; if (R.tog.dark) m *= 1.3; if (R.has.hat && !R.hatOff) m *= 1.1;
@@ -468,18 +504,18 @@ const ITEMS = (() => {
   function onHold(hold) { const R = run(); if (R && hold) R.keepT = 3; }
   function aiAdd() { return has('battery') ? 0.1 : 0; }
   function tellAdd() { return has('ring') ? 0.15 : 0; }
-  function clockK() { const R = run(); return R && (R.act.freeze > 0 || (R.mis > 0 && E.part === 0)) ? 0 : 1; }
-  function staffK() { const R = run(); return R && R.has.lavender && E.timeLeft < E.timeTotal / 2 ? 0.8 : 1; }
+  function clockK() { const R = run(); return R && R.act.freeze > 0 ? 0 : 1; }
+  function staffK() { return 1; } // [t108] 라벤더 디퓨저(교시 후반 0.8배속)는 향수로 바뀜
   function cctvRate() { const R = run(); return R && R.has.laser && R.laserPart != null && E.part > R.laserPart ? 1.5 : 1; }
   function cctvOff() { const R = run(); return !!R && R.act.laser > 0; }
   function writeK() { return has('steno') ? 0.6 : 1; }
   function readK() { return has('tiepin') ? 0.7 : 1; }
   function listenNeed() { return has('rec') ? 0.6 : 1; }
-  function noMark(how) { const R = run(); return !!R && (how === 'tap' || how === 'key' || how === 'auto') && (R.act.stand > 0 || (R.mis > 0 && E.part === 0) || R.sick > 0); }
+  function noMark(how) { const R = run(); return !!R && (how === 'tap' || how === 'key' || how === 'auto') && R.sick > 0; }
   function onStep(s, near) { const R = run(); if (!R || !R.has.earplug) return;
     const side = s.phase === 'cross' && s.from ? (s.t / Math.max(0.01, s.dur) < 0.5 ? s.from : s.from === 'L' ? 'R' : 'L') : s.side;
     R.fs.push({ side, back: s.u < myU() - 0.05, a: 0.45 + 0.55 * near }); if (R.fs.length > 6) R.fs.shift(); }
-  function rescue() { // 처방전·존재감 지우개: 걸리는 순간을 넘긴다
+  function rescue() { // 존재감 지우개: 걸리는 순간을 넘긴다
     const T = E.T; E.sus = 0.6; E.source = null; E.rising = false; E.scare = null;
     if (E.eye != null) E.eye = Math.max(E.eye, 0.5); E.gaze = 0; E.gazeWarned = false; E.aiSus = Math.min(E.aiSus || 0, 0.6);
     if (T.mech.includes('lookcount') && E.looks > (T.lookLimit || 10) - 2) E.looks = Math.max(0, (T.lookLimit || 10) - 2);
@@ -490,19 +526,19 @@ const ITEMS = (() => {
     const R = run(); if (!R) return false;
     const src = E.source, staffy = !src || !!STAFF_HOW[src.how]; let id = null;
     if (R.has.ghost && !R.ghostUsed && staffy) { R.ghostUsed = true; id = 'ghost'; }
-    else if (R.has.rx && !R.rxUsed) { R.rxUsed = true; id = 'rx'; consume('rx'); }
     if (!id) return false;
-    rescue(); sfx.ai(); say(id === 'ghost' ? '존재감 지우개: 감독관이 나를 그냥 지나쳤다' : '안경 처방전: "그냥 안경이에요" · 경고로 끝났다 (처방전은 사라짐)', PAL.good);
+    rescue(); sfx.ai(); say('존재감 지우개: 감독관이 나를 그냥 지나쳤다', PAL.good);
     events.push({ type: 'item', act: 'save', id }); return true;
   }
   function fine() { const R = run(); if (!R || !R.has.fine || G.cr < 2) return false; G.cr -= 2; addNews('bank', '[출금] 벌금 봉투 · 크레딧 2'); return true; }
   function seize() { // 조사실 압수: 가게 장비부터 (변호사 명함이면 가장 싼 것, 이중 금고면 절반은 막는다). 가게 장비가 없으면 undefined → 예전처럼 안경 줄
     const S = st(); if (!S.own.length) return undefined;
-    if (S.own.includes('safe') && rng() < 0.5) { addNews('reg', '이중 금고가 압수를 막았다'); return null; }
+    if (S.own.includes('safe') && rng() < 0.3) { addNews('reg', '이중 금고가 압수를 막았다'); return null; } // [t108] 50% → 30% (12-07 승민 '너무 큰 것 같다', 임시값)
     const pool = S.own.filter(id => id !== 'lawyer' && id !== 'safe'), from = pool.length ? pool : S.own.slice(); let pick;
-    if (S.own.includes('lawyer')) { const lo = Math.min(...from.map(id => DEF[id].c)), ch = from.filter(id => DEF[id].c === lo); pick = ch[Math.floor(rng() * ch.length)]; }
+    let law = null;
+    if (S.own.includes('lawyer')) { const lo = Math.min(...from.map(id => DEF[id].c)), ch = from.filter(id => DEF[id].c === lo); pick = ch[Math.floor(rng() * ch.length)]; const top = from.slice().sort((a, b) => DEF[b].c - DEF[a].c)[0]; law = { top: DEF[top].n, saved: top !== pick }; } // [t108] 조사실에서 변호사가 전화로 끼어드는 장면 (exam-art.js drawProbeHud)
     else pick = from[Math.floor(rng() * from.length)];
-    consume(pick); return { id: pick, name: DEF[pick].n, left: '' };
+    consume(pick); return { id: pick, name: DEF[pick].n, left: '', law };
   }
   function onExamEnd(passed) { // finishExam 끝: 진열 갱신 셈 · 구간 입장 · 켜고 끈 상태 기억
     const S = st(), R = E && E.it;
@@ -516,69 +552,158 @@ const ITEMS = (() => {
     if (DEF[r.id].k !== 'hold') R.tq.push(r.id); return r.id; // 누르는 장비는 다음 프레임에 쓴다 (게임 규칙은 늘 프레임 안에서)
   }
 
-  // ---- 시험 화면: 오른쪽 끝 장비 버튼 · 장비 효과 표시 ----
+  // ---- 시험 화면: 왼쪽 끝 장비 버튼 · 장비 효과 표시 ([t108] 12-07 승민 '아이템은 좌측에 나열') ----
   function chip(k, text, x, y, col, size = 10) { const w = k.TW(text, size, 800) + 12; k.b.globalAlpha = 0.86; k.R(x - w / 2, y - 8, w, 16, col || '#0a0a0e'); k.b.globalAlpha = 1; k.T(text, x, y, size, '#ffffff', 'center', 800); }
   function staffTag(R, s) {
-    if (R.has.face && s.phase === 'tell' && s.fkTag) return ['가짜 낌새', '#1f7a55'];
     if (R.has.eyelock && s.fc && s.fc.length) return [s.fc.map(f => f === 'look' ? '돌아봄' : '딴청').join(' › '), '#5a3fa0'];
     if (s.bribed) return ['매수', '#8a6a10'];
-    if (s.cofT > 0) return null;
     return null;
+  }
+  function leftW(E0) { const R = E0 && E0.it; return R && R.on && R.list && R.list.length && !E0.intro && !E0.caught && !E0.over ? 46 : 0; } // 왼쪽 장비 칸이 차지하는 너비 (exam-art.js 가 왼쪽 HUD 를 그만큼 민다)
+  // 도트 그림: 문자열 한 줄이 한 줄, '#' 이 한 칸. 1칸 = c 픽셀, 오른쪽 아래로 검은 그림자 한 칸
+  function dots(k, pat, x, y, c, col, a = 1, flip = false, sh = 0.55) { const b = k.b, w = pat[0].length; b.save(); b.globalAlpha = a * sh; b.fillStyle = '#05060a';
+    for (let pass = 0; pass < 2; pass++) { for (let r = 0; r < pat.length; r++) for (let q = 0; q < w; q++) if (pat[r][flip ? w - 1 - q : q] === '#') b.fillRect(Math.round(x + q * c + (pass ? 0 : 1)), Math.round(y + r * c + (pass ? 0 : 1)), c, c); if (!pass) { b.globalAlpha = a; b.fillStyle = col; } }
+    b.restore(); }
+  const PX = {
+    arrow: ['...#...', '..##...', '.######', '#######', '.######', '..##...', '...#...'], // 왼쪽을 가리키는 화살표 (오른쪽은 뒤집어 그린다)
+    chev: ['..#', '.##', '##.', '.##', '..#'],
+    leaf: ['.....##', '...####', '..#####', '.#####.', '.###...', '.#.....', '#......'],
+    cam: ['#####...', '######.#', '########', '######.#', '#####...', '.#......', '###.....'],
+    eye: ['..#####..', '.#.....#.', '#..###..#', '.#.....#.', '..#####..'],
+    turn: ['.####.', '#....#', '#.....', '#..#..', '.###..', '...#..'],
+    matte: ['.####.', '#.#.##', '##.#.#', '#.#.##', '.####.'],
+    shield: ['#######', '#.....#', '#.###.#', '#.###.#', '.#.#.#.', '..#.#..', '...#...'],
+    z: ['#####', '...#.', '..#..', '.#...', '#####'],
+  };
+  function hudCol(E0) { const st = (E0.hudAt && E0.hudAt.st) || 'used'; return { st, ink: (typeof HUD_INK !== 'undefined' && HUD_INK[st]) || '#74ff8e' }; }
+  // 동선 예측 칩 (12-07 승민 '감독관이 다음으로 움직일 방향을 감독관 근처에 HUD 로'): 감독관 옆에 갈 방향 화살표, 돌아볼 거면 머리 위에 눈, 멈출 거면 두 줄.
+  // 곧(ROUTE_SEE 초 안에) 할 일이면 진하게 깜빡이고, 아직이면 옅게. 걷는 중이면 발밑에 갈 길을 점으로
+  function arrowAt(k, cx, cy, ang, len, col, a) { const c = Math.cos(ang), s2 = Math.sin(ang), P = (x, y) => [cx + x * c - y * s2, cy + x * s2 + y * c];
+    const shape = (g, cl) => { const h = len / 2, hx = h - 8; k.poly([P(-h - g, -3 - g), P(hx, -3 - g), P(hx, 3 + g), P(-h - g, 3 + g)], cl); k.poly([P(hx - g, -7 - g), P(h + g * 1.7, 0), P(hx - g, 7 + g)], cl); };
+    k.b.globalAlpha = a * 0.75; shape(1.5, '#05060a'); k.b.globalAlpha = a; shape(0, col); k.b.globalAlpha = 1; }
+  function drawRoute(k, L, E0, t, ink) {
+    if (!WORLD.staffRects || !WORLD.aisle || !WORLD.projEx || E0.layout !== 'room') return; const A = WORLD.aisle(); if (!A) return;
+    const T = E0.T, sp = T.speed * tune.proctor_speed, W = L.W, HH = L.H, IL = leftW(E0), b = k.b, cl = v => Math.max(0.06, Math.min(0.94, v));
+    const pt = (side, u) => WORLD.projEx(side === 'L' ? A.AL : A.AR, 0.03, A.zB + (A.zF - A.zB) * u);
+    const angOf = (p0, p1, fb) => { if (!p0 || !p1) return fb; const dx = p1[0] - p0[0], dy = p1[1] - p0[1]; return Math.hypot(dx, dy) < 1.5 ? fb : Math.atan2(dy, dx); };
+    const dotsPath = P => { let prev = null, acc = 0; for (const p of P) { if (!p) { prev = null; continue; } if (prev) { const d = Math.hypot(p[0] - prev[0], p[1] - prev[1]); acc += d; while (acc >= 12) { acc -= 12; const f = d > 0 ? 1 - acc / d : 1, x = prev[0] + (p[0] - prev[0]) * f, y = prev[1] + (p[1] - prev[1]) * f;
+      if (x < IL || x > W || y < 0 || y > HH) continue; b.globalAlpha = 0.7; b.fillStyle = '#05060a'; b.fillRect(Math.round(x) - 2.5, Math.round(y) - 1.5, 5, 5); b.globalAlpha = 0.95; b.fillStyle = ink; b.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); } } prev = p; } b.globalAlpha = 1; };
+    const walkPts = (side, u, dir, dist) => { const P = [pt(side, u)]; let left = dist; while (left > 1e-4 && P.length < 40) { const st0 = Math.min(0.04, left); u += dir * st0; if (u < 0.06) { u = 0.06; dir = 1; } else if (u > 0.94) { u = 0.94; dir = -1; } P.push(pt(side, u)); left -= st0; } return P; };
+    for (const r of WORLD.staffRects()) { const s = E0.staff[r.i]; if (!s || s.fixed || s.out || s.bossCtl || s.type === 'webcam' || s.dozeT > 0 || r.h < 18 || s.blink > 0) continue;
+      const left = Math.max(0, s.dur - s.t), soon = left < ROUTE_SEE, p = s.plan, blink = soon ? (Math.floor(t * 5) % 2 ? 1 : 0.55) : 0.5;
+      const rh = Math.min(r.h, HH - r.y), cx0 = r.x + r.w / 2, cy = Math.max(40, Math.min(HH - 40, r.y + rh * 0.38)), side = (ang, w) => { const x = Math.cos(ang) >= 0 ? r.x + r.w + w : r.x - w; return Math.max(IL + 22, Math.min(W - 22, x)); };
+      const eye = a => { if (r.y - 22 >= 58) dots(k, PX.eye, Math.max(IL + 4, Math.min(W - 31, cx0 - 13.5)), r.y - 22, 3, '#ffcf5a', a); else { const x = Math.max(IL + 4, Math.min(W - 31, r.x + r.w + 8 > W - 40 ? r.x - 35 : r.x + r.w + 8)); dots(k, PX.eye, x, cy - 8, 3, '#ffcf5a', a); } }; // 머리가 화면 위로 넘치면(가까이 왔을 때) 몸 옆에
+      const stop = a => { const x = Math.max(IL + 8, Math.min(W - 20, r.x + r.w + 8)); b.globalAlpha = a * 0.75; k.R(x - 1, cy - 9, 14, 20, '#05060a'); b.globalAlpha = a; k.R(x, cy - 8, 4, 18, ink); k.R(x + 8, cy - 8, 4, 18, ink); b.globalAlpha = 1; };
+      const walkArrow = (sd, u, dir, a) => { const ang = angOf(pt(sd, u), pt(sd, cl(u + dir * 0.07)), dir > 0 ? Math.PI / 2 : -Math.PI / 2); arrowAt(k, side(ang, 18), cy, ang, 26, ink, a); };
+      if (s.phase === 'walk') { dotsPath(walkPts(s.side, s.u, s.dir, sp * left)); walkArrow(s.side, s.u, s.dir, 0.95); if (p && p.act === 'look') eye(blink); else if (p && soon) stop(blink); }
+      else if ((s.phase === 'stand' || s.phase === 'watch') && p) {
+        if (p.act === 'walk') walkArrow(s.side, s.u, p.dir || s.dir || 1, blink);
+        else if (p.act === 'cross') { const o = s.side === 'L' ? 'R' : 'L', ang = angOf(pt(s.side, s.u), pt(o, s.u), s.side === 'L' ? 0 : Math.PI); arrowAt(k, side(ang, 18), cy, ang, 26, ink, blink); }
+        else if (p.act === 'look') eye(blink);
+        else if (p.act === 'stand') stop(blink); }
+      else if (s.phase === 'cross' && s.from) { const end = s.crossEnd === 'back' ? 0.06 : 0.94, o = s.from === 'L' ? 'R' : 'L', ang = angOf(pt(s.from, end), pt(o, end), s.from === 'L' ? 0 : Math.PI); arrowAt(k, side(ang, 18), cy, ang, 26, ink, 0.95); } }
+  }
+  function drawPerfume(k, E0, t) { // 라벤더 향수: 향이 묻은 감독관 어깨 둘레에 보랏빛 알갱이가 맴돌다 흩어지고, 졸면 머리 위로 z 가 떠오른다
+    if (!WORLD.staffRects) return; const b = k.b;
+    for (const r of WORLD.staffRects()) { const s = E0.staff[r.i], sc = s && s.scent; if (!sc || r.h < 14) continue; const doze = s.dozeT > 0, rh = Math.min(r.h, 360 - r.y), cx = r.x + r.w / 2, top = Math.max(26, r.y);
+      if (doze) { for (let i = 0; i < 3; i++) { const ph = (t * 0.45 + i / 3) % 1, x = cx + 6 + ph * 16 + Math.sin(t * 2 + i) * 3, y = top - 4 - ph * 26, c = ph < 0.5 ? 3 : 2;
+          dots(k, PX.z, x, y, c, i % 2 ? '#d9c8ff' : '#b89cff', Math.min(1, (1 - ph) * 1.6)); } continue; }
+      const a = Math.max(0, Math.min(1, (3.6 - sc.fx) / 1.0)); if (a <= 0) continue; // 묻은 뒤 3초쯤 보이다 흩어진다
+      for (let i = 0; i < 12; i++) { const ang = t * 1.6 + i * 0.5236, ph = (t * 0.5 + i / 12) % 1, rx = r.w * 0.55 + 6, x = cx + Math.cos(ang) * rx, y = r.y + rh * 0.3 + Math.sin(ang) * 5 - ph * rh * 0.25, sz = i % 3 ? 3 : 4;
+        b.globalAlpha = a * (1 - ph * 0.7) * 0.95; b.fillStyle = '#05060a'; b.fillRect(Math.round(x) + 1, Math.round(y) + 1, sz, sz); b.fillStyle = i % 2 ? '#b89cff' : '#e2d4ff'; b.fillRect(Math.round(x), Math.round(y), sz, sz); } b.globalAlpha = 1; }
+  }
+  const SHI = 26; // 전파 차단 막: 렌즈 가장자리에서 이만큼 안쪽 (exam-art.js 잡음이 여기서 멈춘다)
+  function shieldIns(E0) { const R = E0 && E0.it; return R && R.on && R.has.strap && !R.tog.lowpow && E0.T.pulse !== 'alert' && !(typeof BOON !== 'undefined' && BOON.warnOff && BOON.warnOff()) ? SHI : 0; } // 뉴럴링코 베타(경고 다 감춤)면 막도 안 보인다
+  function drawShield(k, L, E0, t, R) { // 전파 차단 안경줄 (12-07 승민 '막아낸다는 연출'): 전파가 오면 렌즈 둘레에 육각 막이 서고, 잡음은 막 바깥에서 부서진다
+    const p = E0.pulse; if (!p || !(p.warn > 0 || p.active > 0) || !shieldIns(E0)) return;
+    const b = k.b, W = L.W, H = L.H, act = p.active > 0, ins = SHI, col = '#8fe8ff';
+    const ring = (o, a, gap, sz) => { b.globalAlpha = a; b.fillStyle = col; for (let x = ins - o, n = 0; x <= W - ins + o; x += gap, n++) { const dy = n % 2 ? 2 : 0; b.fillRect(Math.round(x), ins - o + dy, sz, sz); b.fillRect(Math.round(x), H - ins + o - sz - dy, sz, sz); } for (let y = ins - o, n = 0; y <= H - ins + o; y += gap, n++) { const dx = n % 2 ? 2 : 0; b.fillRect(ins - o + dx, Math.round(y), sz, sz); b.fillRect(W - ins + o - sz - dx, Math.round(y), sz, sz); } };
+    if (!act) ring(0, 0.25 + 0.3 * (Math.floor(t * 5) % 2), 9, 2); // 예고: 막이 깜빡이며 선다
+    else { const f = Math.min(1, Math.max(0, 1 - p.active / 0.6)), hum = 0.75 + 0.25 * Math.sin(t * 40); ring(0, 0.9 * hum, 6, 2); ring(3, 0.35 * hum, 6, 2); // 막이 버틴다 (두 겹)
+      b.fillStyle = '#ffffff'; for (let i = 0; i < 18; i++) { const h = Math.abs(Math.sin(i * 91.7 + Math.floor(t * 24) * 13.1) * 437.5) % 1, sd = i % 2, y = ins + 6 + h * (H - ins * 2 - 12), x = sd ? W - ins - 1 : ins - 1; // 잡음이 막에 부딪힌 자리: 흰 불꽃
+        b.globalAlpha = 0.9; b.fillRect(x - 1, Math.round(y) - 1, 3, 3); b.globalAlpha = 0.5; b.fillRect(sd ? x + 3 : x - 5, Math.round(y), 3, 1); }
+      const A = E0.hudAt || {}; if (A.sx != null) { const x = A.sx + (R.has.candy && R.candyT > 0 ? 18 : 0) + (R.has.matte && R.matteA > 0.3 ? 16 : 0); dots(k, PX.shield, x, A.sy - 7, 2, col, hum); } } // 의심 칸 옆: 방패 (전파 몫이 줄어드는 중)
+    b.globalAlpha = 1;
+  }
+  function drawMatte(k, L, R, t) { // 무광 코팅: 감독관이 보는 중에 스캔하면 렌즈 둘레가 젖빛으로 가라앉는다 (빛이 새지 않게)
+    const a = Math.min(1, R.matteA || 0); if (a <= 0.01) return; const b = k.b, W = L.W, H = L.H, band = 30;
+    b.save(); b.fillStyle = '#d8dce4'; for (let y = 0; y < H; y += 3) for (let x = (y / 3) % 2 ? 0 : 3; x < W; x += 6) { const e = Math.min(x, y, W - x, H - y); if (e > band) { if (y > band && y < H - band && x > band) { x = W - band - 6; } continue; } b.globalAlpha = a * 0.22 * (1 - e / band); b.fillRect(x, y, 2, 2); } b.restore();
   }
   function drawHud(k, L, E, t) {
     const R = E && E.it; if (!R || !R.on || E.intro || E.stairs || E.caught || E.over) return;
-    const b = k.b, q = cur(), touch = !!STATE.touchUI;
+    const b = k.b, q = cur(), touch = !!STATE.touchUI, A = E.hudAt || {}, HC = hudCol(E), INK = HC.ink, W = L.W, live = !(E.start > 0) && !(E.breakT > 0) && !E.finalQ;
     // 1) 화면 전체 효과
     if (R.sick > 0) { b.globalAlpha = 0.9; k.R(0, 0, L.W, L.H, '#07070b'); b.globalAlpha = 1; k.TO(`화장실 · ${Math.ceil(R.sick)}초`, L.W / 2, L.H / 2 - 10, 16, '#ffffff'); k.TO('그동안 AI가 지금 문제를 풀어 둔다', L.W / 2, L.H / 2 + 12, 10, '#c9c4d8'); }
     if (R.camQ) chip(k, `브로커 풀이 중 · ${Math.ceil(R.camQ.t)}초`, L.W / 2, 140, '#2b5278');
     if (R.act.freeze > 0) { b.globalAlpha = 0.16; k.R(0, 0, L.W, L.H, '#9fd0ff'); b.globalAlpha = 1; chip(k, `멈춤 ${R.act.freeze.toFixed(1)}초 · 마킹만 된다`, L.W / 2, 112, '#2a5a8a'); }
-    if (R.act.stand > 0) { b.globalAlpha = 0.85; k.poly([[L.W / 2 - 130, 0], [L.W / 2 + 130, 0], [L.W / 2 + 108, 30], [L.W / 2 - 108, 30]], '#8a5a32'); k.R(L.W / 2 - 108, 28, 216, 4, '#5a3a20'); b.globalAlpha = 1; k.T(`독서대 ${Math.ceil(R.act.stand)}초 · 마킹 불가`, L.W / 2, 14, 11, '#fff1d8', 'center', 800); }
-    if (R.has.bottle && R.bottle && R.bottleGone !== E.part) { const bx = R.bottle === 'L' ? 18 : L.W - 104, by = L.H - 96; b.globalAlpha = 0.5; k.R(bx, by + 14, 34, 82, '#8fcdf5'); k.R(bx + 7, by + 2, 20, 12, '#cfe9fb'); k.R(bx + 7, by - 6, 20, 8, '#2b6fd6'); k.R(bx, by + 34, 34, 18, GC[0]); b.globalAlpha = 0.7; k.R(bx + 5, by + 18, 4, 70, '#ffffff'); b.globalAlpha = 1; }
-    // 2) 감독관 위 표시 (가짜 낌새 · 다음 행동 · 매수)
-    if (R.has.face || R.has.eyelock || R.has.bribe) { const rs = WORLD.staffRects ? WORLD.staffRects() : [], seen = {};
+    if (R.has.matte) { R.matteA = Math.max(0, Math.min(1, (R.matteA || 0) + ((R.matteT > 0 && E.rising) ? 0.12 : -0.06))); drawMatte(k, L, R, t); }
+    if (R.has.strap && live) drawShield(k, L, E, t, R);
+    // 2) 감독관 곁에 뜨는 것: 동선 · 향 · 다음 행동 · 매수
+    if (R.has.route && live) drawRoute(k, L, E, t, INK);
+    if (R.has.lavender && live) drawPerfume(k, E, t);
+    if (R.has.eyelock || R.has.bribe) { const rs = WORLD.staffRects ? WORLD.staffRects() : [], seen = {};
       for (const r of rs) { const s = E.staff[r.i]; if (!s) continue; seen[r.i] = 1; const lab = staffTag(R, s); if (lab) chip(k, lab[0], r.x + r.w / 2, Math.max(12, r.y - 10), lab[1]); }
       E.staff.forEach((s, i) => { if (seen[i] || s.out || s.bribed) return; const lab = staffTag(R, s); if (lab) chip(k, `${s.fixed ? '앞' : s.side === 'L' ? '왼쪽' : '오른쪽'} · ${lab[0]}`, s.fixed ? L.W / 2 : s.side === 'L' ? 70 : L.W - 110, s.fixed ? 40 : 128, lab[1]); }); }
-    // 3) 작은 표시들
-    if (R.has.blindmap && E.cctv) { const c = E.cctv, rate = 2 * Math.PI / tune.cctv_period * cctvRate(), a0 = Math.asin(0.28), m = ((c.ph % Math.PI) + Math.PI) % Math.PI, on = c.on || m < a0 || m > Math.PI - a0, left = on ? 0 : (Math.PI - a0 - m) / rate, x = 8, y = 66;
-      b.globalAlpha = 0.72; k.R(x, y, 132, 18, '#0a0a0e'); b.globalAlpha = 1; k.R(x + 4, y + 6, 8, 6, '#c9ced8'); k.R(x + 12, y + 7, 3, 4, '#c9ced8');
-      const txt = R.act.laser > 0 ? `CCTV 하얗게 ${Math.ceil(R.act.laser)}초` : on ? 'CCTV 훑는 중!' : `CCTV ${left.toFixed(1)}초 뒤`; k.T(txt, x + 20, y + 9, 10, R.act.laser > 0 ? '#9fe0ff' : on ? '#ff8a80' : '#ffffff', 'left', 800);
-      const per = Math.PI / rate, fill = on ? 1 : 1 - left / per; k.R(x + 96, y + 7, 32, 4, '#3a4252'); k.R(x + 96, y + 7, 32 * Math.max(0, Math.min(1, fill)), 4, on ? '#e8453e' : '#f5cc4a'); }
+    // 3) 안경 화면에 붙는 작은 표시 (그 단계 화면의 자리·글씨에 맞춰)
+    if (R.has.blindmap && E.cctv && live) { const c = E.cctv, rate = 2 * Math.PI / tune.cctv_period * cctvRate(), a0 = Math.asin(0.28), m = ((c.ph % Math.PI) + Math.PI) % Math.PI, on = c.on || m < a0 || m > Math.PI - a0, soonT = on ? 0 : (Math.PI - a0 - m) / rate; // 12-07 승민: 오른쪽 위에 'CCTV 주시 중'
+      const lz = R.act.laser > 0, show = lz || on || soonT < 1.2;
+      if (show) { const x = A.ccx != null ? A.ccx : W - 40, y = A.ccy != null ? A.ccy : 70, txt = lz ? `CCTV 하얗게 ${Math.ceil(R.act.laser)}` : on ? 'CCTV 주시 중' : 'CCTV 곧', col = lz ? '#9fe0ff' : on ? '#ff5a5a' : '#ffcf5a', blink = on && !lz ? (Math.floor(t * 4) % 2 ? 1 : 0.45) : 1;
+        b.globalAlpha = blink; const w = k.M(txt, x, y, 9, col, 'right', 700) || k.TW(txt, 9, 700); dots(k, PX.cam, x - w - 22, y - 7, 2, col, blink); b.globalAlpha = 1; } }
     else if (R.act.laser > 0) chip(k, `CCTV 하얗게 ${Math.ceil(R.act.laser)}초`, L.W / 2, 112, '#1d5a7a');
-    if (R.mis > 0 && E.part === 0) chip(k, `파본 확인 ${Math.ceil(R.mis)}초 · 시계 멈춤 · 마킹은 뒤에`, L.W / 2, 92, '#3a4660');
+    if (R.has.candy && R.candyT > 0 && A.sx != null && !(A.st === 'brain' && !live)) { const bob = Math.round(Math.sin(t * 3) * 1), sx = A.sx, sy = A.sy; // 피톤치드 잎: 의심이 식는 동안 의심 칸 옆에 잎이 돋고 작은 알갱이가 위로 날린다
+      dots(k, PX.leaf, sx, sy - 8 + bob, 2, '#7dffb0', Math.min(1, R.candyT / 0.3));
+      for (let i = 0; i < 3; i++) { const ph = (t * 0.9 + i / 3) % 1; b.globalAlpha = (1 - ph) * 0.85; b.fillStyle = '#c8ffe0'; b.fillRect(Math.round(sx + 4 + i * 4 + Math.sin(t * 3 + i) * 2), Math.round(sy - 10 - ph * 14), 2, 2); } b.globalAlpha = 1; }
+    if (R.has.matte && R.matteA > 0.3 && A.sx != null) dots(k, PX.matte, A.sx + (R.has.candy && R.candyT > 0 ? 18 : 0), A.sy - 6, 2, '#e2e6ee', Math.min(1, R.matteA)); // 무광 코팅이 일하는 중
+    if (R.tfx && A.cx != null) { const k0 = E.start > 0 ? (R.tfx.c0 = E.clockT || 0, E.start) : -((E.clockT || 0) - (R.tfx.c0 != null ? R.tfx.c0 : -9)); if (k0 < 1.3 && k0 > -0.7) { const a = k0 > 1.0 ? (1.3 - k0) / 0.3 : k0 > 0 ? 1 : Math.max(0, 1 + k0 / 0.7), lift = k0 > 0 ? 0 : -k0 * 10; // 타이머 손목시계: 교시 시작 직전 시계 옆에 +5 가 뜨며 숫자가 올라간다
+        b.globalAlpha = a; k.M('+5', A.cx - (A.cw || 40) - 8, A.cy - lift, A.st === 'brain' ? 9 : 11, '#ffd678', 'right', 700); b.globalAlpha = 1; } }
     if (q && R.has.rec && q.kind === 'listen' && !E.ai && !(typeof gmkListenOn === 'function' && gmkListenOn(q))) { const need = listenNeed(), f = Math.min(1, (E.listen || 0) / need), x = L.W / 2 - 70, y = 124, h0 = holding('rec');
       b.globalAlpha = 0.75; k.R(x - 30, y - 9, 170, 18, '#0a0a0e'); b.globalAlpha = 1; if (!h0 || Math.floor(t * 3) % 2) k.disc(x - 21, y, 4, '#e8453e'); k.T('REC', x - 14, y, 9, '#ffffff', 'left', 800); k.R(x + 12, y - 3, 120, 6, '#3a4252'); k.R(x + 12, y - 3, 120 * f, 6, h0 ? '#e8453e' : '#ff8a80'); }
     if (q && R.has.second && E.ai && !E.fb && q.conf < 70 && scanQ(q)) { const alt = [0, 1, 2, 3].find(i => i !== q.aiPick && !(q.elim || []).includes(i)); if (alt != null) chip(k, `AI 두 번째 의견: ${alt + 1}번`, L.W / 2, 92, '#2a6a8a'); }
     if (q && R.capQ === q && !E.ai && !E.fb) chip(k, R.capWhy === 'low' ? '저전력: 오답 둘만 지웠다 · 나머지는 직접' : 'AI(신중): 모름 · 남은 둘 중 직접', L.W / 2, 92, '#5a4a20');
-    for (const f of R.fs) { const x = f.side === 'L' ? 10 : L.W - 52, y = f.back ? 236 : 160, dir = f.side === 'L' ? -1 : 1; b.globalAlpha = Math.min(1, f.a); const cx = x + 14; k.poly([[cx + dir * 12, y], [cx - dir * 6, y - 11], [cx - dir * 6, y + 11]], '#ffe14a'); if (f.back) k.T('뒤', cx, y + 18, 9, '#ffe14a', 'center', 800); b.globalAlpha = 1; }
+    // AI 귀마개: 발소리가 난 쪽 가장자리에 도트 화살표 (가까울수록 진하고 꺾쇠가 더 붙는다). 뒤쪽이면 아래에 '뒤'
+    for (const f of R.fs) { const L0 = f.side === 'L', a = Math.min(1, f.a), y = 96, x = L0 ? leftW(E) + 4 : W - 4 - 21, col = '#ffd23f';
+      dots(k, PX.arrow, x, y, 3, col, a, !L0); const nC = f.a > 0.8 ? 2 : f.a > 0.5 ? 1 : 0; for (let j = 0; j < nC; j++) dots(k, PX.chev, L0 ? x + 24 + j * 9 : x - 12 - j * 9, y + 3, 3, col, a * (0.7 - j * 0.25), !L0);
+      if (f.back) k.M('뒤', x + 10.5, y + 30, 9, col, 'center', 700); }
     if (R.th) { const a = Math.min(1, R.th.t / 0.15, (2.4 - R.th.t) / 0.3); if (a > 0) { b.globalAlpha = a; k.TO(R.th.text, L.W / 2, L.H - 120, 11, '#e6dcff'); b.globalAlpha = 1; } }
-    // 4) 오른쪽 끝 장비 버튼 (누르는 장비는 크게, 늘 켜진 장비는 작게)
-    const list = R.list.map(id => DEF[id]).filter(Boolean), act = list.filter(isBtn), pas = list.filter(d => !isBtn(d)), x0 = L.W - 36;
+    // 4) 왼쪽 끝 장비 버튼 (누르는 장비는 크게 아래에서부터, 늘 켜진 장비는 작게 그 위에). 휴대폰은 왼손 엄지 자리
+    const list = R.list.map(id => DEF[id]).filter(Boolean), act = list.filter(isBtn), pas = list.filter(d => !isBtn(d)), x0 = 8;
     R.rects = []; let yb = L.H - 14, tip = null;
-    for (const d of act) { const sz = 30, y = yb - sz, x = x0 - 1;
+    for (const d of act) { const sz = 30, y = yb - sz, x = x0;
       const exLeft = EXAM_MAX[d.id] ? EXAM_MAX[d.id] - (R.uses[d.id] || 0) : null, ptLeft = PART_MAX[d.id] ? PART_MAX[d.id] - (R.pu[d.id] || 0) : null, left = exLeft != null ? exLeft : ptLeft;
-      const off = left === 0 || R.cd[d.id] > 0 || (d.id === 'bottle' && (E.part > 0 || E.clockT > 5)) || (d.id === 'energy' && R.aft.energy > 0);
-      const on = (d.k === 'toggle' && (d.id === 'persona' ? true : R.tog[d.id])) || R.act[d.id] > 0 || (d.k === 'hold' && holding(d.id)) || (d.id === 'beads' && R.beadsOn);
+      const off = left === 0 || R.cd[d.id] > 0 || (d.id === 'energy' && R.aft.energy > 0);
+      const on = (d.k === 'toggle' && (d.id === 'persona' ? true : R.tog[d.id])) || R.act[d.id] > 0 || (d.k === 'hold' && holding(d.id)) || (d.id === 'beads' && R.beadsOn) || (d.id === 'elim' && R.er);
       b.globalAlpha = 0.66; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = off ? 0.4 : 1; icon(b, d, x, y, sz); b.globalAlpha = 1;
       if (R.cd[d.id] > 0) { const f = R.cd[d.id] / (d.id === 'parry' ? 15 : 20); b.globalAlpha = 0.6; k.R(x, y, sz, sz * f, '#000000'); b.globalAlpha = 1; k.TO(String(Math.ceil(R.cd[d.id])), x + sz / 2, y + sz / 2, 11, '#ffffff'); }
       if (on) k.frame(x - 2, y - 2, sz + 4, sz + 4, d.k === 'toggle' && d.id !== 'persona' ? '#3ddc84' : '#ffffff', 2);
       if (R.togT[d.id] > 0 && Math.floor(t * 8) % 2) k.frame(x - 2, y - 2, sz + 4, sz + 4, '#f5cc4a', 2);
       if (R.fl[d.id] > 0) { b.globalAlpha = R.fl[d.id] / 0.3 * 0.7; k.R(x, y, sz, sz, '#ffffff'); b.globalAlpha = 1; }
       if (d.id === 'persona' || (d.k === 'toggle' && R.tog[d.id])) { const lab = d.id === 'persona' ? (R.tog.persona === 'b' ? '대담' : '신중') : 'ON'; k.R(x, y + sz - 9, sz, 9, '#0a0a0e'); k.T(lab, x + sz / 2, y + sz - 4.5, 8, d.id === 'persona' ? '#ffffff' : '#3ddc84', 'center', 800); }
-      if (d.id === 'bottle') { k.R(x, y + sz - 9, sz, 9, '#0a0a0e'); k.T(R.bottleGone === E.part ? '치움' : R.bottle === 'L' ? '왼쪽' : '오른쪽', x + sz / 2, y + sz - 4.5, 8, '#ffffff', 'center', 800); }
       if (left != null) { k.R(x + sz - 8, y - 4, 11, 11, left > 0 ? '#e8453e' : '#5a6474'); k.T(String(left), x + sz - 2.5, y + 1.5, 8, '#ffffff', 'center', 800); }
       if (!touch && R.key[d.id]) { k.R(x - 3, y + sz - 11, 11, 11, '#1d2433'); k.T(R.key[d.id], x + 2.5, y + sz - 5.5, 8, '#ffffff', 'center', 800); }
-      R.rects.push({ id: d.id, x: x - 5, y: y - 3, w: sz + 9, h: sz + 6 });
-      if (inR(STATE.hover, x - 5, y - 3, sz + 9, sz + 6)) tip = [d, y + sz / 2];
+      R.rects.push({ id: d.id, x: x - 4, y: y - 3, w: sz + 9, h: sz + 6 });
+      if (inR(STATE.hover, x - 4, y - 3, sz + 9, sz + 6)) tip = [d, y + sz / 2];
       yb = y - 6; }
-    for (const d of pas) { const sz = 20, y = yb - sz, x = x0 + 9, gone = (d.id === 'rx' && R.rxUsed) || (d.id === 'ghost' && R.ghostUsed) || (d.id === 'hat' && R.hatOff) || (d.id === 'coffee' && R.cofDone && !E.staff.some(s => s.cofT > 0)) || (d.id === 'misprint' && !(R.mis > 0));
+    for (const d of pas) { const sz = 20, y = yb - sz, x = x0 + 5, gone = (d.id === 'ghost' && R.ghostUsed) || (d.id === 'hat' && R.hatOff);
       const bz = d.id === 'ring' && R.buzz > 0 ? Math.sin(t * 90) * 1.5 : 0;
       b.globalAlpha = 0.6; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = gone ? 0.3 : 0.85; icon(b, d, x + bz, y, sz); b.globalAlpha = 1;
       if (gone) k.line(x, y + sz, x + sz, y, '#e8453e', 2);
       if (inR(STATE.hover, x - 2, y - 2, sz + 4, sz + 4)) tip = [d, y + sz / 2];
       yb = y - 5; }
-    if (tip) { const [d, ty] = tip, w = Math.max(k.TW(d.n, 11, 800), k.TW(d.d, 9, 700)) + 16, x = x0 - 12 - w; b.globalAlpha = 0.85; k.R(x, ty - 16, w, 32, '#0a0a0e'); b.globalAlpha = 1; k.T(d.n, x + 8, ty - 7, 11, '#ffffff', 'left', 800); k.T(d.d, x + 8, ty + 8, 9, '#c9c4d8', 'left', 700); }
+    if (tip) { const [d, ty] = tip, w = Math.max(k.TW(d.n, 11, 800), k.TW(d.d, 9, 700)) + 16, x = x0 + 40; b.globalAlpha = 0.85; k.R(x, ty - 16, w, 32, '#0a0a0e'); b.globalAlpha = 1; k.T(d.n, x + 8, ty - 7, 11, '#ffffff', 'left', 800); k.T(d.d, x + 8, ty + 8, 9, '#c9c4d8', 'left', 700); }
   }
-
+  function clockLag(E0) { const R = E0 && E0.it; if (!R || !R.on || !R.tfx || !(E0.start > 0)) return 0; const k0 = E0.start, lag = k0 > 0.95 ? R.timeAdd : Math.max(0, Math.min(R.timeAdd, Math.ceil((k0 - 0.1) / 0.17)));
+    if (R.tfx.lag != null && lag < R.tfx.lag && !CHECKED) { try { toneAt(1250 + (R.timeAdd - lag) * 90, 0.035, 'square', 0.05); } catch (_) { } } R.tfx.lag = lag; return lag; } // 타이머 손목시계: 시작 직전 1초 동안 시계가 한 칸씩 +5초까지 올라간다
+  // 오답 지우개: 시험지 위에서 지우개가 오답 둘을 차례로 문질러 지운다 (exam-art.js drawPaperTexture0 끝에서 부른다)
+  function paperSig(E0) { const R = E0 && E0.it, q = cur(); return R && R.er ? 'er' + Math.floor(R.er.t * 24) : q && q.erased ? 'e' + q.erased.join('') : ''; }
+  function paperFx(g, E0, q) {
+    if (!q || !q.erased || q.kind === 'essay') return; const R = E0.it, er = R && R.er && R.er.q === q ? R.er.t : 9, bg = E0.T.device === 'tablet' ? '#fbfcfe' : '#f6f2e6', x0 = 128, w = PAPER_W - 170;
+    q.erased.forEach((ci, n) => { const y = PAPER_ROW(ci), e = Math.max(0, Math.min(1, (er - n * 0.7) / 0.7)); if (e <= 0) return; const ex = x0 + w * e;
+      g.save(); g.globalAlpha = 0.84; g.fillStyle = bg; g.fillRect(x0, y - 56, w * e, 72); // 문질러 흐려진 자리 (글자 자국은 옅게 남는다)
+      g.globalAlpha = 0.22; g.strokeStyle = '#8a8676'; g.lineWidth = 3; g.beginPath(); for (let x = x0 + 6; x < ex - 6; x += 22) { g.moveTo(x, y - 40); g.lineTo(x + 14, y - 4); } g.stroke(); // 지운 결
+      g.globalAlpha = 0.55; g.fillStyle = '#b8b2a0'; for (let i = 0; i < 9; i++) { const cx = x0 + ((i * 97) % 100) / 100 * w * e, cy = y + 6 + (i * 13) % 14; g.fillRect(cx, cy, 6 + (i % 3) * 3, 4); } // 지우개 똥
+      if (e < 1) { g.globalAlpha = 1; g.translate(ex, y - 22); g.rotate(-0.18 + Math.sin(er * 40) * 0.06); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(-34, -20, 74, 48); g.fillStyle = '#f4f4f8'; g.fillRect(-38, -26, 76, 48); g.fillStyle = '#4f7fd6'; g.fillRect(-38, -26, 34, 48); g.fillStyle = '#ffffff'; g.fillRect(-30, -18, 16, 4); } // 문지르는 지우개 (반은 파란 종이 띠)
+      g.restore(); });
+  }
   // ---- 점검용 주소 (?items=ring,tea · ?ishop=ring,tea,flick,loupe · ?ipop=buy:0) ----
   function checkSet(ids, shopIds, pop) { const S = st();
     if (ids) { for (const id of String(ids).split(',')) if (DEF[id] && !S.own.includes(id)) S.own.push(id); S.pack = S.own.filter(id => DEF[id].s > 0); } // 점검: 칸 수와 상관없이 다 담는다
@@ -587,7 +712,7 @@ const ITEMS = (() => {
   }
 
   function owns(id) { return !!G && st().own.includes(id); }
-  function give(id) { const S = st(); if (!DEF[id] || S.own.includes(id)) return; S.own.push(id); if (DEF[id].s > 0 && used(S) + DEF[id].s <= cap(S)) S.pack.push(id); } // 브로커 택배 (값은 텔레그램에서 냈다)
+  function give(id) { const S = st(); if (!DEF[id] || S.own.includes(id)) return; S.own.push(id); if (DEF[id].s > 0 && used(S) + DEF[id].s <= cap(S, DEF[id])) S.pack.push(id); } // 브로커 택배 (값은 텔레그램에서 냈다)
   return { owns, give, DEFS, DEF, st, has, fresh, use, examStart, afterStart, update, onPhase, follow, stepStaff, k: susK, glowK, pulseK, adj, decayK, noScan, scanK, scanEnd, keep, onHold, aiAdd, tellAdd, clockK, staffK, cctvRate, cctvOff, writeK, readK, holding, listenNeed, noMark, onStep,
-    save: bustSave, fine, seize, onExamEnd, ptrDown, drawHud, drawCards, drawShopOver, packDraw, bagLabel, openBag, key, popOpen, icon, checkSet };
+    save: bustSave, fine, seize, onExamEnd, ptrDown, drawHud, drawCards, drawShopOver, packDraw, bagLabel, openBag, key, popOpen, icon, checkSet, leftW, clockLag, paperFx, paperSig, shieldIns };
 })();
