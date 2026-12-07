@@ -1,10 +1,13 @@
 // [새 틀 5단계 ①] 시험 고유 장치 셋 — 12-04 승민이 정한 것 (기획 시안 `기획/고유장치_해보기/목각/gimmick.js` 를 새 틀에 맞춤)
 //   가오카오 물 검사: 젖은 안경이 진짜 고장 난 것처럼 답이 두 개 사이에서 오락가락한다. 손을 뗐다가 다시 스캔하면 하나로 (처음 네 번)
 //   감정평가사 단추 스티커 (2번 안): 단추 카메라에 스티커. 카메라를 꾹 누르는 동안만 들춰지고(0.6초), 다 들춰지면 찍힌다. 왼쪽 아래에 카메라 화면
+//   [t104] 12-07 승민: 모든 AI 장비는 옷 어딘가에 숨긴 카메라로 본다는 설정 → 초소형 카메라가 없어도 스티커는 늘 붙고, 스캔(꾹)도 먼저 스티커를 다 들춘 뒤에야 읽는다.
+//          붙이는 장면은 예전 상자 셔츠 대신 목각 주인공 몸통 + 목각 감독관 팔 (아래 STK3D)
 //   토익 듣기: 방송이 나오는 동안 꾹 누른 만큼만 녹음 → 80% 이상 답 하나, 50~80% 둘 중 하나(확률), 그 아래는 못 품. 시작 종소리 + 영어 음성
 // 새 틀(처음부터 AI 안경)에 맞춘 것: 단추 카메라 = 브로커 카메라(가방에 넣어 왔을 때만), 듣기 결과는 지우개 액정 대신 안경 화면에.
 // 예전 사다리가 저절로 주던 방수(glasscase)·이어폰(earbud)은 이 장치들을 지우지 않는다. 목각 감정평가사 화면의 몸 보기·손 들기 안은 안 씀.
 // 새 틀(GLASS.ON)에서만 켜지고, ?gimmick=old 면 예전 그대로. game.js 앞에서 불러온다(choiceConf·drawExamHud·drawPaperTexture 를 감싼다).
+const STK_AT = [1.05, 1.6], STK_DUR = 3.6; // [t104] 단추 스티커 장면: 스티커가 붙는 시각(소리도 이때) · 장면 길이
 const GMK = (() => { const on = typeof GLASS !== 'undefined' && GLASS.ON && new URLSearchParams(location.search).get('gimmick') !== 'old'; return { on, wet: on, stk: on, lc: on, WETQ: 4, PEEL: 0.6 }; })();
 const gmkRnd = n => { const h = Math.sin(n * 12.9898) * 43758.5453; return h - Math.floor(h); };
 var gmkNow = 0, gmkC0 = null; // gmkC0: 둘로 갈린 동안 그리는 사이 원래 확신도
@@ -18,10 +21,10 @@ function gmkStart(E, T, glassOn, N) {
     if (glassOn) { E.intro = { kind: 'water', t: 0, dur: 4.6, ok: false, wet: true }; E.wetQ = GMK.WETQ; N.push({ text: '안경이 물을 먹었다. 화면이 오락가락한다', col: PAL.bad }); }
     else N.push({ text: '안경 물 검사: 얼굴에 안경이 없어 그냥 지나감', col: PAL.good });
   }
-  if (T.mech.includes('sticker')) { did = true; const cam = typeof ITEMS !== 'undefined' && ITEMS.has('cam');
-    E.intro = { kind: 'sticker', t: 0, dur: 3.6, cam };
-    if (cam) E.stk = { p: 0, on: false, shot: false, go: false, used: false };
-    N.push({ text: cam ? '단추 카메라에 스티커. 카메라를 꾹 누르는 동안만 들춰진다' : '옷 단추마다 스티커 (안경이라 상관없음)', col: cam ? PAL.warn : PAL.good });
+  if (T.mech.includes('sticker')) { did = true; const cam = typeof ITEMS !== 'undefined' && ITEMS.has('cam'); // [t104] 카메라 장비가 없어도 늘 붙는다 (옷 속 숨은 카메라)
+    E.intro = { kind: 'sticker', t: 0, dur: STK_DUR, cam, at: STK_AT };
+    E.stk = { p: 0, on: false, shot: false, go: false, used: false, cam: false };
+    N.push({ text: '단추마다 스티커 · 스캔하려면 먼저 들춘다', col: PAL.warn });
   }
   return did;
 }
@@ -60,7 +63,7 @@ function gmkRescan(q, manual) { // 젖은 안경: 손을 뗐다가 다시 누르
     const I = E.intro; if (!GMK.on || !I || (I.kind !== 'water' && I.kind !== 'sticker')) return in0(k, L, E, now);
     const W = L.W, HH = L.H, who = E.T.staff[0].name, say = s => k.SUB(`${who}: "${s}"`, W / 2, HH - 48, 12, '#ffffff', 'center'), me = s => k.SUB(s, W / 2, HH - 48, 12, '#ffffff', 'center');
     if (I.kind === 'water') { if (I.t < 3.5) say('안경은 전부 물에 담갔다가 돌려드립니다.'); else me('(…화면이 이상하다.)'); }
-    else { if (I.t < 3.0) say('단추마다 스티커 붙이겠습니다. 떼면 퇴실입니다.'); else me(I.cam ? '(단추 카메라가 가려졌다. 누르는 동안만 들출 수 있다.)' : '(안경이라 상관없다.)'); }
+    else say('단추마다 스티커 붙이겠습니다. 떼면 퇴실입니다.'); // [t104] 속마음 설명 줄은 뺐다 (스캔 때 들추는 모습·카메라 화면으로 보인다)
   };
 }
 
@@ -105,14 +108,22 @@ function gmkLcHud(k, L, E, now, q, lc) { // 듣기: 방송 길이만큼의 띠(�
   } else k.M('? ?  못 알아들었다', bx + 10, by + 22, 10, '#ffffff', 'left', 700);
 }
 
-// ---- 단추 스티커: 브로커 카메라를 꾹 = 들추기 (game.js 놀이 단계에서 매 프레임) ----
-function gmkStep(dt) {
+// ---- 단추 스티커: 꾹 = 들추기 ----
+// [t104] 스캔(꾹)도, 초소형 카메라 장비를 꾹 누르는 것도 먼저 스티커를 들춘다 (0.6초). 다 들춰져야 스캔이 오르고 · 카메라는 찰칵. 떼면 0.2초 만에 다시 붙는다
+//  들추는 동안은 스캔하는 것처럼 위험하다 (game.js risky 에 E.stk.on)
+function gmkStep(dt) { // game.js 놀이 단계 매 프레임, 스캔 계산보다 먼저: 카메라 장비를 누르고 있나만 본다
   const st = E && E.stk; if (!st) return;
-  const want = typeof ITEMS !== 'undefined' && ITEMS.holding('cam') && !E.fb && !E.dead && !E.caught && !E.over && !E.intro && !(E.start > 0) && !(E.breakT > 0);
+  st.cam = typeof ITEMS !== 'undefined' && ITEMS.holding('cam') && !E.fb && !E.dead && !E.caught && !E.over && !E.intro && !(E.start > 0) && !(E.breakT > 0);
+  if (E.start > 0 || E.breakT > 0) gmkPeel(false, dt); // 시작 전·쉬는 시간엔 스캔 계산까지 안 가므로 여기서 다시 붙인다
+}
+function gmkPeel(scan, dt) { // game.js 스캔 계산 자리: scan = 스캔하려고 꾹 누르고 있나 → 다 들춰졌을 때만 true 를 돌려준다
+  const st = E && E.stk; if (!st) return scan;
+  const want = !!scan || !!st.cam;
   if (want && !st.on) { sfx.pencil(); st.used = true; } if (!want && st.on && st.p > 0.2) sfx.hand();
   st.on = want; st.p = want ? Math.min(1, st.p + dt / GMK.PEEL) : Math.max(0, st.p - dt / 0.2);
-  if (st.p >= 1 && !st.shot) { st.shot = true; st.go = true; try { ITEMS.use('cam'); } finally { st.go = false; } } // 다 들춰졌다: 찰칵
-  if (!want) st.shot = false;
+  if (st.p >= 1 && st.cam && !st.shot) { st.shot = true; st.go = true; try { ITEMS.use('cam'); } finally { st.go = false; } } // 초소형 카메라: 다 들춰졌다 → 찰칵
+  if (!st.cam) st.shot = false;
+  return !!scan && st.p >= 1;
 }
 function gmkCamBlocked() { return !!(GMK.stk && typeof E !== 'undefined' && E && E.stk && !E.stk.go); } // 스티커가 붙어 있으면 카메라를 눌러도 바로 찍히지 않는다 (items.js)
 let gmkPipC = null, gmkPipSig = '';
@@ -171,7 +182,91 @@ function gmkListen(q, dt, held) { // game.js 가 듣기 문제마다 매 프레�
 function gmkHint(q0) { // 아래쪽 조작 안내 (examHint 맨 앞)
   if (!GMK.on || !E) return null;
   if (gmkListenOn(q0) && !E.ai && !(q0.lc && q0.lc.res)) return '방송이 나오는 동안 꾹 눌러 녹음 · 감독관이 볼 땐 떼기';
-  if (E.stk && !E.stk.used && !E.ai) return '카메라 장비를 꾹: 스티커를 들추면 찰칵 · 떼면 다시 붙는다';
   const q = q0; if (GMK.wet && q && q.wetAlt != null && E.ai && !E.fb) return '답이 둘 사이에서 튄다 · 손을 뗐다가 다시 꾹 = 한 번 더 읽기';
   return null;
 }
+
+// ---- [t104] 단추 스티커 입실 장면을 새 목각 모델로 (12-07 승민: '예전 픽셀 연출이라 새 모델에 맞게 새로 연출') ----
+//  고개를 숙이면 내 가슴(목각 주인공 boy.json 의 몸통, 금단추 둘)이 화면 아래에서 올라오고, 앞쪽(화면 위)에서 목각 감독관(proctor.json)의
+//  오른팔이 들어와 단추마다 스티커를 하나씩 꾹 붙이고 빠진다. 카메라에 붙여 맨 위에 그린다(책상에 묻히지 않게). 예전 상자 셔츠는 숨긴다.
+//  목각 모델을 못 쓰면(?mokgak=0 · 모델을 아직 받는 중) 예전 연출 그대로. 시각은 위의 STK_AT·STK_DUR
+const STK3D = (() => {
+  const QS = new URLSearchParams(location.search);
+  if (!GMK.on || typeof THREE === 'undefined' || typeof WORLD === 'undefined' || QS.get('me3d') !== 'carve') return null;
+  const V3 = THREE.Vector3, num = (k, d) => QS.get(k) != null ? +QS.get(k) : d;
+  const BTN = [new V3(0.010, 0.457, 0.0035), new V3(0.008, 0.414, 0.0035)], MID = new V3(0.009, 0.4355, 0); // 목각 주인공 금단추 두 개 (모델 좌표, 단추 앞면)
+  const SC = num('stksc', 0.95), TILT = num('stktilt', -0.55), PX = num('stkx', 0), PY = num('stky', -0.06), PZ = num('stkz', -0.42); // 몸통 크기 · 기울기(가슴이 나를 보게) · 단추 가운데가 놓이는 자리(카메라 기준)
+  const ADIR = new V3(num('stkdx', -0.6), num('stkdy', 0.75), num('stkdz', -0.3)).normalize(), ROLL = num('stkroll', 0), ASC = num('stkas', 0.6), EM = num('stkem', 0x70); // 감독관 팔이 들어오는 쪽(주먹 → 어깨, 화면 왼쪽 위: 마주 선 감독관의 오른팔) · 팔 크기 · 몸통 밝기(내려다본 재킷이 어둡게 묻히지 않게). 점검용으로 주소 ?stk..= 로 바꿔 볼 수 있다
+  const B = { ok: false };
+  const b64 = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
+  fetch('assets/carve/boy.json?v=b1').then(r => r.json()).then(meta => { // me-carve.js 와 같은 주소 (한 번만 받는다)
+    const buf = b64(meta.data), n = meta.n; let o = 0; const take = k => { const a = buf.slice(o, o + k); o += k; return a; };
+    const q16 = new Int16Array(take(n * 6)), pos = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) pos[i] = q16[i] / meta.q;
+    const uv = new Float32Array(take(n * 8)), idx = new Uint16Array(take(meta.tris * 6)), si = new Uint16Array(new Uint8Array(take(n * 4))), w8 = new Uint8Array(take(n * 4));
+    const dom = v => { let b = 0; for (let k = 1; k < 4; k++) if (w8[v * 4 + k] > w8[v * 4 + b]) b = k; return meta.joints[si[v * 4 + b]]; };
+    const ok = v => { const j = dom(v), y = pos[v * 3 + 1], z = pos[v * 3 + 2]; return z < 0.03 && (j === 'Spine' || (j === 'Hips' && y > 0.37)); }; // 몸통(재킷)만: 무릎·팔·머리·가슴 앞 오른손 조각은 뺀다
+    const keep = []; for (let t = 0; t < idx.length; t += 3) if (ok(idx[t]) && ok(idx[t + 1]) && ok(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(keep); g.computeVertexNormals(); B.geo = g;
+    const tx = new THREE.Texture(), img = new Image(); tx.flipY = false; img.onload = () => { tx.image = img; tx.needsUpdate = true; B.ok = true; }; img.src = 'assets/carve/boy.jpg?v=b1'; B.tex = tx;
+  }).catch(e => { B.fail = true; console.warn('stk3d', e); });
+
+  function mat(tex, key, em) { // 목각 재질 (me-carve·proctor-carve 와 같게) + 맨 위에 그리려고 투명 단계로
+    const m = new THREE.MeshLambertMaterial({ map: tex, color: WORLD.REAL ? 0xa8a8a8 : 0xf0f0f0, flatShading: true, side: THREE.DoubleSide, transparent: true, fog: false });
+    if (em) { m.emissive = new THREE.Color(em, em, em).multiplyScalar(1 / 255); m.emissiveMap = tex; }
+    if (!WORLD.REAL) { const snap = new THREE.Vector2(WORLD.DW / 2, WORLD.DH / 2);
+      m.onBeforeCompile = sh => { sh.uniforms.snapRes = { value: snap }; sh.vertexShader = 'uniform vec2 snapRes;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position.xy = floor(gl_Position.xy / gl_Position.w * snapRes + 0.5) / snapRes * gl_Position.w;'); };
+      m.customProgramCacheKey = () => 'psx-stk-' + key; }
+    return m;
+  }
+  function armPiece() { // 목각 감독관의 오른팔 한 덩어리(어깨~주먹). 주먹 끝·팔 축을 잰다
+    const D = typeof PROCTOR_GEN !== 'undefined' && PROCTOR_GEN.models && PROCTOR_GEN.models.proctor; if (!D || !D.ok || !D.geo) return null;
+    const G = D.geo, P = G.attributes.position.array, SI = G.attributes.skinIndex.array, SW = G.attributes.skinWeight.array, IX = G.index.array, jA = D.J.RightArm, jF = D.J.RightForeArm, jH = D.J.RightHand;
+    const dom = v => { let b = 0; for (let k = 1; k < 4; k++) if (SW[v * 4 + k] > SW[v * 4 + b]) b = k; return SI[v * 4 + b]; }, arm = v => { const j = dom(v); return j === jA || j === jF || j === jH; };
+    const keep = [], used = new Set(); for (let t = 0; t < IX.length; t += 3) if (arm(IX[t]) && arm(IX[t + 1]) && arm(IX[t + 2])) { keep.push(IX[t], IX[t + 1], IX[t + 2]); used.add(IX[t]); used.add(IX[t + 1]); used.add(IX[t + 2]); }
+    if (!keep.length) return null;
+    const vs = [...used].map(v => new V3(P[v * 3], P[v * 3 + 1], P[v * 3 + 2])).sort((a, b) => b.y - a.y), k = Math.max(1, Math.floor(vs.length * 0.1)), avg = a => a.reduce((s, v) => s.add(v), new V3()).multiplyScalar(1 / a.length);
+    const top = avg(vs.slice(0, k)), bot = avg(vs.slice(-k)), ax = bot.clone().sub(top).normalize(); // 어깨 → 주먹
+    let tip = vs[0]; for (const v of vs) if (v.dot(ax) > tip.dot(ax)) tip = v;
+    const tipC = tip.clone().addScaledVector(ax, -0.02); // 주먹 끝에서 조금 안쪽 (누르는 자리)
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', G.attributes.position); g.setAttribute('uv', G.attributes.uv); g.setIndex(keep); g.computeVertexNormals();
+    return { g, tex: D.tex, ax, tip: tipC };
+  }
+  function stickerTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = '#b05a10'; g.beginPath(); g.arc(32, 32, 31, 0, 7); g.fill(); g.fillStyle = '#ff8a2a'; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,244,228,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(32, 32, 21, 0, 7); g.stroke(); g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(21, 33); g.lineTo(29, 41); g.lineTo(44, 23); g.stroke(); // 검사필 체크
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t; }
+  let S = null;
+  function build(sc) {
+    const A = armPiece(); if (!A || !B.ok) return null;
+    const root = new THREE.Group(), torso = new THREE.Group(), armG = new THREE.Group();
+    const tm = new THREE.Mesh(B.geo, mat(B.tex, 'boy', EM)); tm.renderOrder = 9990; tm.onBeforeRender = r => r.clearDepth(); torso.add(tm); // 몸통을 그리기 전에 깊이를 지워 책상·시험지 위에 그린다
+    const st = stickerTex(), stk = BTN.map(p => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0135, 18), new THREE.MeshBasicMaterial({ map: st, transparent: true, fog: false })); m.position.copy(p).add(new V3(0, 0, 0.0025)); m.rotation.z = Math.PI; m.renderOrder = 9991; m.visible = false; torso.add(m); return m; }); // 스티커는 빛과 상관없이 또렷한 주황
+    const am = new THREE.Mesh(A.g, mat(A.tex, 'parm')); am.renderOrder = 9992; armG.add(am);
+    torso.scale.setScalar(SC); torso.quaternion.setFromEuler(new THREE.Euler(TILT, 0, Math.PI, 'XYZ')); // 뒤집어 '내려다본' 모습: 깃은 화면 아래, 배는 안쪽. 가슴은 나를 보게 조금 기울인다
+    armG.scale.setScalar(SC * ASC); armG.quaternion.setFromUnitVectors(A.ax.clone().negate(), ADIR); if (ROLL) armG.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ADIR, ROLL));
+    root.add(torso); root.add(armG); root.visible = false; sc.add(root);
+    return { root, torso, armG, A, stk, sc };
+  }
+  const ease = x => x * x * (3 - 2 * x), cl = x => Math.max(0, Math.min(1, x)), _v = new V3(), _w = new V3(), _n = new V3();
+  function key(t, K) { // 감독관 주먹 끝이 지나는 자리들 [시각, 자리] 사이를 부드럽게
+    if (t <= K[0][0]) return K[0][1].clone(); for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const a = K[i - 1], b = K[i], u = ease(cl((t - a[0]) / (b[0] - a[0]))); return a[1].clone().lerp(b[1], u); }
+    return K[K.length - 1][1].clone();
+  }
+  (window.EXAM_HOOKS = window.EXAM_HOOKS || []).push((E0, now, EX, cam) => {
+    const I = E0 && E0.intro, want = I && I.kind === 'sticker' && EX.layout === 'room' && !EX.home;
+    if (S && S.sc !== EX.scene) { S.sc.remove(S.root); S = null; }
+    if (!want) { if (S) S.root.visible = false; return; }
+    if (!S) S = build(EX.scene); if (!S) return; // 모델이 아직 없으면 예전 상자 셔츠 그대로
+    if (EX.gadget && EX.gadget.shirt) EX.gadget.shirt.visible = false;
+    const t = I.t, inn = ease(cl(t / 0.45)) * (1 - ease(cl((t - 3.1) / 0.4))); // 고개를 숙이면 몸통이 화면 아래에서 올라오고, 끝에 다시 내려간다
+    S.root.visible = true; S.root.position.copy(cam.position); S.root.quaternion.copy(cam.quaternion);
+    _v.copy(MID).multiplyScalar(SC).applyQuaternion(S.torso.quaternion); S.torso.position.set(PX, PY - (1 - inn) * 0.25, PZ).sub(_v); S.torso.updateMatrix();
+    const bt = BTN.map(p => p.clone().applyMatrix4(S.torso.matrix)), nm = _n.set(0, 0, 1).applyQuaternion(S.torso.quaternion).clone();
+    STK_AT.forEach((a, i) => { const m = S.stk[i], u = cl((t - a) / 0.1); m.visible = t >= a - 0.02; m.scale.setScalar(1 + 0.25 * (1 - u)); });
+    const K = [[0.42, bt[0].clone().addScaledVector(ADIR, 0.6)], [0.92, bt[0].clone().addScaledVector(nm, 0.04).addScaledVector(ADIR, 0.02)], [STK_AT[0] - 0.03, bt[0].clone().addScaledVector(nm, 0.004)], [STK_AT[0] + 0.1, bt[0].clone().addScaledVector(nm, 0.035)],
+      [STK_AT[1] - 0.12, bt[1].clone().addScaledVector(nm, 0.04)], [STK_AT[1] - 0.03, bt[1].clone().addScaledVector(nm, 0.004)], [STK_AT[1] + 0.1, bt[1].clone().addScaledVector(nm, 0.035)], [2.3, bt[1].clone().addScaledVector(ADIR, 0.65)]];
+    S.armG.visible = t > K[0][0] && t < K[K.length - 1][0];
+    if (S.armG.visible) { const tip = key(t, K); _w.copy(S.A.tip).multiplyScalar(SC * ASC).applyQuaternion(S.armG.quaternion); S.armG.position.copy(tip).sub(_w); }
+  });
+  return { B, get S() { return S; } };
+})();

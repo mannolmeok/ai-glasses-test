@@ -54,14 +54,15 @@ const BOON = (() => {
     else { if (at(1.3)) sfx.hand(); if (at(2.3)) sfx.door(); }
   }
   function drawBagIntro(k, L, E0, now) { // 아래에서 감싼 drawIntro 가 kind 'bag' 이면 부른다
-    const I = E0.intro, t = I.t, W = L.W, HH = L.H, who = E0.T.staff[0].name, say = s => k.SUB(`${who}: "${s}"`, W / 2, HH - 48, 12, '#ffffff', 'center'), me = s => k.SUB(s, W / 2, HH - 48, 12, '#ffffff', 'center');
+    const I = E0.intro, t = I.t, W = L.W, HH = L.H, who = E0.T.staff[0].name, say = s => k.SUB(`${who}: "${s}"`, W / 2, HH - 48, 12, '#ffffff', 'center');
+    // [t104] 12-07 승민: 말은 소지품 회수만 (안경·시야 장치 언급과 속마음 줄은 뺐다)
     if (I.alien) {
-      if (t < 2.6) say('모든 소지품을 회수한다. 시야 장치만 허용한다.'); else me(I.n ? '(가방이 빛에 빨려 갔다. 안경만 남았다.)' : '(빈 가방이라 상관없다. 안경만 있으면 된다.)');
+      say('모든 소지품을 회수한다.');
       if (t > 0.8 && t < 2.6) { k.b.globalAlpha = (Math.floor(now * 12) % 2 ? 0.12 : 0.05) * Math.min(1, (t - 0.8) * 3); k.R(0, 0, W, HH, '#ff2030'); k.b.globalAlpha = 1; }
-    } else { if (t < 2.5) say('소지품은 가방째 비서에게 맡기시죠. 안경만 쓰고 앉으세요.'); else me(I.n ? '(가방을 뺏겼다. 안경만 남았다.)' : '(빈 가방이라 상관없다. 안경만 있으면 된다.)'); }
+    } else say('소지품은 가방째로 비서에게 맡겨 주시기 바랍니다.');
   }
 
-  // 3D: 내 가방(고시원 문고리의 목각 가방 모델)을 화면 왼쪽 아래에 두고, 월가는 비서의 손이 집어 가고 외계는 감독관 Ω 의 빛이 빨아들인다 (world3d.js 가 매 프레임 부른다)
+  // 3D: 내 가방(고시원 문고리의 목각 가방 모델)을 화면 왼쪽 아래에 두고, 월가는 가방이 화면 오른쪽으로 들려 나가고(t104: 비서 손 상자는 뺐다) 외계는 감독관 Ω 의 빛이 빨아들인다 (world3d.js 가 매 프레임 부른다)
   let RIG = null, GEO = null, loading = false;
   const b64 = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
   function load(A) {
@@ -96,17 +97,15 @@ const BOON = (() => {
     if (!V.a) { V.a = new THREE.Vector3(); V.b = new THREE.Vector3(); V.c = new THREE.Vector3(); V.up = new THREE.Vector3(0, 1, 0); }
     R.root.visible = true; R.root.position.copy(cam.position); R.root.quaternion.copy(cam.quaternion); // 카메라에 붙인다 (방이 달라도 화면 같은 자리)
     const inn = ease(clamp(t / 0.35, 0, 1)), S = I.alien ? 0.2 : 0.16, bx = I.alien ? -0.15 : 0.12, by = (I.alien ? -0.105 : -0.1) - (1 - inn) * 0.25, bz = I.alien ? -0.42 : -0.45;
-    R.beam.visible = false; R.arm.visible = !I.alien;
+    R.beam.visible = false; R.arm.visible = false; // [t104] 12-07 승민: 월가는 가방만 어디론가 사라지면 충분 (비서 손 상자 안 씀)
     if (I.alien) { // 감독관 Ω 의 붉은 빛이 가방을 들어 올려 눈 쪽으로 빨아들인다
       const lift = ease(clamp((t - 1.2) / 1.4, 0, 1)), gone = t > 2.6;
       R.bagP.visible = !gone; R.bagP.position.set(lerp(bx, 0, lift), lerp(by, 0.04, lift), lerp(bz, -5.5, lift * lift)); R.bagP.scale.setScalar(S * (1 - 0.6 * lift)); R.bagP.rotation.set(0.25 + lift * 2.4, 0.5 + lift * 3.1, lift * 1.2);
       R.bagM.emissive.setHex(t > 0.8 && Math.floor(now * 12) % 2 ? 0x6a1010 : 0x2a2018);
       if (t > 0.8 && !gone) { const p0 = V.a.set(0, 0.05, -7), p1 = V.b.copy(R.bagP.position), len = p0.distanceTo(p1), w = 1 + 0.3 * Math.sin(now * 30);
         R.beam.visible = true; R.beam.position.copy(p0).add(p1).multiplyScalar(0.5); R.beam.scale.set(w, len, w); R.beam.quaternion.setFromUnitVectors(V.up, V.c.copy(p1).sub(p0).normalize()); R.beam.material.opacity = 0.35 + 0.2 * Math.sin(now * 40); }
-    } else { // 월가: 내 오른쪽에 둔 가방을, 옆에 선 비서의 손이 오른쪽 아래에서 들어와 손잡이를 잡고 들고 나간다
-      const reach = ease(clamp((t - 0.7) / 0.6, 0, 1)), away = ease(clamp((t - 1.45) / 0.85, 0, 1)), top0 = by + S * 0.46;
-      const hx = lerp(0.5, bx + 0.01, reach) + away * 0.75, hy = lerp(-0.3, top0, reach) + away * 0.02;
-      R.arm.position.set(hx, hy, bz + 0.01); R.arm.rotation.set(0, -0.35, -0.75 + away * 0.25); R.arm.scale.setScalar(0.2);
+    } else { // 월가: 내 오른쪽에 둔 가방이 살짝 들렸다가 화면 오른쪽 밖으로 들려 나간다 (비서가 가져간다)
+      const away = ease(clamp((t - 1.45) / 0.85, 0, 1));
       R.bagP.visible = true; R.bagP.position.set(bx + away * 0.75, by + away * 0.02 + Math.sin(away * Math.PI) * 0.03, bz); R.bagP.rotation.set(0.15, -0.45 + away * 0.3, away * 0.25); R.bagP.scale.setScalar(S); R.bagM.emissive.setHex(0x3a3024);
     }
   }

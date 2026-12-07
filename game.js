@@ -603,7 +603,6 @@ function beginPart(p, firstEver) { // 교시·모듈·블록 하나를 시작
   E.qi = 0; E.answers = []; E.via = []; E.scan = 0; E.ai = false; E.fb = null; E.listen = 0; E.earbudT = 0; E.unsafeT = 0;
   E.timeLeft = E.timeTotal; E.partOver = false;
   if (p > 0) {
-    VEN.part(p); // [새 틀 5단계 ③] LEET 감독관 교대(의심을 넘기기 전에) · SAT 수사관 · USMLE 재검사
     E.sus *= tune.session_keep; E.breakT = tune.break_time;
     resetWatch(T); // 종이 울리면 쳐다보던 감독관·앞자리 비밀 감독관도 고개를 돌리고, 다음 교시는 처음 상태로 (아래 교시별 연출이 그 위에 덮는다)
     if (E.T.id === 'leet' && p === 1 && CONFIG.eggs.stairs) E.stairs = { phase: 'intro', t: 0, steps: 0, last: null, left: tune.stairs_time, stumble: 0, result: null }; // 쉬는 시간: 계단 앞에 서 있다
@@ -675,6 +674,7 @@ function startExam(ti) {
   const T = TIERS[ti], fee = 0; // [새 틀 2단계] 응시료 없음
   { const nh = CONFIG.helper.find(h => h.need && ti >= h.tier && (h.id === 'visa' ? T.act === 2 : T.act === 3) && !tgHas(h.id)); if (nh && !STATE.titleBuild && !params.get('scene')) { sfx.no(); STATE.note = { text: nh.block, t: 0 }; return false; } } // 조력자의 길이 있어야 넘어가는 구간
   const g = G.gear, firstEver = ti === 0 && G.stats.exams === 0, R = WORLD_LAYOUT(T);
+  VEN.dogPick(T); // [t104] 캘리포니아 탐지견: 가방 장비를 정하기 전에 하나를 물어 간다 (exam-venue.js)
   const IR = ITEMS.examStart(ti, T, !!STATE.titleBuild); GLASS.examStart(!!STATE.titleBuild); // [새 틀 3단계] 가방에 담아 온 장비 (타이머 손목시계 +5초 등)
   const total = T.time * tune.time_scale + g.watch * tune.watch_bonus + IR.timeAdd + BOON.timeAdd(); // [5단계 ②] 벼락치기 모드: 교시마다 +30초
   E = { it: IR, tier: ti, T, layout: R, parts: T.parts ? T.parts.length : 1, part: 0, done: [], leftSum: 0, qs: [], qi: 0, answers: [], via: [], selfN: 0, aiN: 0, fee,
@@ -709,7 +709,7 @@ function startExam(ti) {
     if (T.mech.includes('sticker')) { E.intro = { kind: 'sticker', t: 0, dur: 3.6 }; if (camOn) E.deadNext = 'sticker'; N.push({ text: camOn ? '단추 카메라가 스티커에 가려졌다. 이 시험은 AI 없이' : '옷 단추마다 스티커 (안경이라 상관없음)', col: camOn ? PAL.bad : PAL.good }); }
   }
   BOON.bagIntro(E, T); // [새 틀 5단계 ②] 월가·인류의 마지막 시험: 입실 때 가방을 걷어 간다 (boss-boon.js)
-  VEN.start(E, T, N); // [새 틀 5단계 ③] 시험장 장치 10곳: 복도 감독관·화장실·칸막이·감독관 교대·매수·늦은 신고·재검사·탐지견·심장 저울·메두사 (exam-venue.js)
+  VEN.start(E, T, N); // [새 틀 5단계 ③ → t104] 시험장 장치: 탐지견·메두사 (exam-venue.js)
   const names = [...T.mech.filter(m => !['tutorial', 'metal', 'glasscheck', 'sticker'].includes(m)).map(m => m === 'idcheck' && T.check === 'calc' ? MECH_NAME.calc : MECH_NAME[m]), ...T.sec.map(s => s === 'pulse' && T.pulse ? SEC_NAME[T.pulse] : SEC_NAME[s])].filter(Boolean); // 이름이 없는 장치(시선 추적·재배열 등)는 빼서 '마주 보는 면접 · '처럼 꼬리가 남지 않게
   if (names.length) N.push({ text: names.join(' · '), col: PAL.warn });
   if (T.noAuto && (g.autoscan > 0 || g.lens >= 7)) N.push({ text: 'AI 감독관이 이어폰·자동 스캔을 막는다', col: PAL.bad });
@@ -1011,15 +1011,11 @@ function threat() { // 지금 스캔하면 초당 오르는 의심도와, 스캔
   { const ec = earCheck(); if (ec && ec.phase === 'watch' && E.cover !== ec.side) { idle += base * 1.1; tag(ik, 'ear', ec); if (!src) src = { v: 0, how: 'ear', by: ec }; } } // 귀를 안 가린 채 눈이 마주치면 이어폰이 보인다
   if (T.mech.includes('telepathy') && E.ai && !E.fb && E.staff.some(s => !s.out && s.phase === 'watch')) { idle += base * 1.3; ik.mind = 1; E.mindRead = true; } else if (E) E.mindRead = false; // 독심: 답을 떠올리고 있는 동안 보면 읽힌다
   if (E.hz && E.hz.kind === 'watch' && E.hz.phase === 'on') add(base * 1.3, E.T.id === 'dream' ? 'watch' : 'mirror', E.T.id === 'dream' ? E.staff[0] : null); // [거울 나라] 거울에 비친 감독관도 본다
-  VEN.threat(add, base); // [새 틀 5단계 ③] 편입: 문 유리창으로 들여다보는 복도 감독관
-  const rc0 = r;
   if (E.cctv && E.cctv.on && !ITEMS.cctvOff() && !GLASS.cctvOff()) add(base * tune.cctv_rate * (tgHas('cctvmap') ? 0.5 : 1) * jamFactor(g.cctvjam, 3), 'cctv', null);
-  let rc = r - rc0; // [5단계 ③] GRE: CCTV 몫은 멀리 있는 관찰자가 20초 뒤에 신고한다
-  r *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1); idle *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1); rc *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1);
+  r *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1); idle *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1);
   if (E.pulse && E.pulse.active > 0 && T.pulse !== 'alert') { const v = tune.pulse_rate * E.pulseCut * ITEMS.pulseK() * GLASS.pulseK(); r += v; if (v > 0) kinds[T.pulse || 'pulse'] = 1; if (v > 0 && (!src || v > src.v)) src = { v, how: T.pulse || 'pulse', by: null }; }
-  { const rb = r, m2 = ITEMS.adj(r, idle); r = m2[0]; idle = m2[1]; const m3 = GLASS.adj(r, idle); r = m3[0]; idle = m3[1]; rc = rb > 0 ? rc * r / rb : 0; } // 반장 배지 · 청심환 · 정지 손목시계 · 화장실
-  if (VEN.deferOn() && rc > 1e-9) { r = Math.max(0, r - rc); delete kinds.cctv; if (src && src.how === 'cctv') src = r > 0 ? { v: r, how: 'watch', by: E.staff.find(s => s.phase === 'watch' && !s.out) || null } : null; } else rc = 0; // [5단계 ③] GRE: 지금은 안 오르고 신고로 온다
-  return { r, idle, src, kinds, ik, rc };
+  { const m2 = ITEMS.adj(r, idle); r = m2[0]; idle = m2[1]; const m3 = GLASS.adj(r, idle); r = m3[0]; idle = m3[1]; } // 반장 배지 · 청심환 · 정지 손목시계 · 화장실
+  return { r, idle, src, kinds, ik };
 }
 function markAnswer(i, how) { // 정답인지는 시험이 끝날 때까지 모른다
   if (!E || E.fb || E.caught || E.over || E.start > 0 || E.breakT > 0 || i < 0 || i > 3) return;
@@ -1205,7 +1201,7 @@ function updateExam(dt) {
     const at = s => t0 < s && I.t >= s;
     if (I.kind === 'metal') { if (at(1.5)) { sfx.beep(); sfx.no(); } }
     else if (I.kind === 'water') { if (at(1.3)) sfx.warp(); if (at(3.4)) (I.ok ? sfx.ai : sfx.no)(); }
-    else if (I.kind === 'sticker') { for (const s of [0.9, 1.4, 1.9]) if (at(s)) sfx.pencil(); }
+    else if (I.kind === 'sticker') { for (const s of I.at || [0.9, 1.4, 1.9]) if (at(s)) sfx.pencil(); } // [t104] 새 틀: 단추 두 개에 붙는 시각 (exam-gimmick.js STK_AT)
     else if (I.kind === 'bag') BOON.introStep(I, at); // [5단계 ②] 가방 걷기
     else if (I.kind === 'dog') VEN.introStep(I, at); // [5단계 ③] 캘리포니아 탐지견
     if (I.t >= I.dur) { E.intro = null; if (E.deadNext) { E.dead = E.deadNext; E.deadNext = null; } }
@@ -1240,7 +1236,7 @@ function updateExam(dt) {
   if (E.timeLeft <= 0) { E.timeLeft = 0; endPart(false); return; }
   for (const s of E.staff) if (!s.bossCtl) stepStaff(s, T, dt * warp * ITEMS.staffK()); // 라벤더 디퓨저 // 보스가 움직이는 감독관은 보스 쪽에서
   if (E.ar && !E.boss && !E.dead && hudStage(E) === 'brain' && !BOON.warnOff()) { // 뉴럴링코 '예감': 돌아보기 직전에 심장이 먼저 뛴다
-    if (E.staff.some(s => omenOf(s) > 0)) { E.omenB = (E.omenB || 0) - dt; if (E.omenB <= 0) { E.omenB = 0.5; toneAt(62, 0.1, 'sine', 0.3, 0); toneAt(52, 0.13, 'sine', 0.24, 0.16); } } else E.omenB = 0; }
+    if (E.staff.some(s => omenOf(s) > 0 && !VEN.hidden(s))) { E.omenB = (E.omenB || 0) - dt; if (E.omenB <= 0) { E.omenB = 0.5; toneAt(62, 0.1, 'sine', 0.3, 0); toneAt(52, 0.13, 'sine', 0.24, 0.16); } } else E.omenB = 0; }
   if (E.labSay) { E.labSay.t += dt; if (E.labSay.t > 2.2) E.labSay = null; }
   if (E.gasp > 0) E.gasp -= dt;
   if (M_.includes('spin')) E.roll = Math.sin(E.clockT * 0.55) * 0.42 + Math.sin(E.clockT * 1.3) * 0.08; // 회전 장치: 화면이 기운다
@@ -1259,7 +1255,7 @@ function updateExam(dt) {
   if (E.emp) stepEmp(dt); // [변호사시험 3교시] EMP 총
   stepEvents(T, dt);
   if (T.id === 'afterlife') { stepUnderworld(T, dt); if (E.caught) return; } // [저승] 세 번 부르기 · 물방울 망자
-  VEN.step(dt); if (E.caught) return; // [새 틀 5단계 ③] 시험장 장치 10곳
+  VEN.step(dt); if (E.caught) return; // [새 틀 5단계 ③ → t104] 메두사
   E.float = T.mech.includes('float') ? 0.5 + 0.5 * Math.sin(E.clockT * 1.1) : 0;
   if (T.mech.includes('signal')) seaSignal(dt); // [용궁] 물속 신호
   const q = E.qs[E.qi], th = E.boss && BOSS[E.boss].threat ? BOSS[E.boss].threat(threat()) : threat(), listen = q.kind === 'listen'; // 보스전은 의심 규칙을 덮어쓸 수 있다
@@ -1274,7 +1270,7 @@ function updateExam(dt) {
   }
   if (E.hz && E.hz.kind === 'lift') { const h = E.hz; if (h.phase === 'on' && manual && !E.hzWas) { h.phase = 'grab'; h.t = 0.5; sfx.hand(); } E.hzWas = manual; } // [은하수능] 떠오른 시험지는 손을 뗐다가 다시 눌러야 잡힌다
   gmkRescan(q, manual); // [새 틀 5단계 ①] 젖은 안경: 떼었다가 다시 꾹 = 한 번 더 읽기
-  const hold = (manual || autoHold) && !E.ai && !E.fb && !E.dead && !(E.gasp > 0) && !E.breathing && !(E.hz && E.hz.block) && !ITEMS.noScan(); // 장비가 먹통이면 아무리 눌러도 스캔되지 않는다
+  const hold = gmkPeel((manual || autoHold) && !E.ai && !E.fb && !E.dead && !(E.gasp > 0) && !E.breathing && !(E.hz && E.hz.block) && !ITEMS.noScan(), dt); // 장비가 먹통이면 아무리 눌러도 스캔되지 않는다 · [t104] 감정평가사: 단추 스티커를 다 들춰야 스캔된다 (exam-gimmick.js)
   E.tryHold = !!E.dead && manual;
   const late = hold && !E.wasHold && manual && E.ptrLate > 0 ? E.ptrLate : 0; // 손가락·마우스로 꾹 누른 스캔이 막 시작됐다: 톡인지 기다린 시간만큼 스캔과 의심도를 한꺼번에 반영
   const essay = q.kind === 'essay', table = E.layout === 'table', blind = table && E.staff.some(s => s.fixed && s.phase === 'watch'); // 면접관이 보는 동안은 읽히지 않는다
@@ -1371,12 +1367,11 @@ function updateExam(dt) {
   if (!hold && !E.ai && !E.fb && E.scan > 0 && !ITEMS.keep(dt)) E.scan = Math.max(q.itFloor || 0, table ? Math.floor(E.scan * 4 + 1e-6) / 4 : tune.scan_drop >= 10 ? 0 : Math.max(0, E.scan - tune.scan_drop * dt)); // 책갈피 칩 3초 · 오답 지우개 칩이 지운 데까지는 남는다 // 손을 떼면 스캔이 처음으로 돌아간다
   ITEMS.onHold(hold); E.wasHold = hold; E.holding = hold; E.autoHolding = autoHold && !manual;
   E.rising = (risky && th.r > 0) || th.idle > 0;
-  if (risky && th.r > 0) { E.sus += th.r * (dt + late) * BOON.riskK(hold) * VEN.riskK(hold); E.source = th.src; msHit(th.kinds); } // [5단계 ②] 과열 칩 ×1.5(스캔 중) · 암막 렌즈 ×0.5 · [5단계 ③] 칸막이 렌즈 빛 ×2 · 주의 쪽지 ×2
-  if (risky && th.rc > 0) VEN.defer(th.rc * (dt + late) * BOON.riskK(hold) * VEN.riskK(hold)); // [5단계 ③] GRE: 관찰자가 본 몫은 20초 뒤 신고로
-  if (th.idle > 0) { E.sus += th.idle * dt * VEN.idleK(); msHit(th.ik); if (!(risky && th.r > 0)) E.source = { how: E.mindRead ? 'mind' : atDesk ? 'check' : 'webcam', by: E.staff.find(s => s.phase === 'check') || E.staff[0] }; }
+  if (risky && th.r > 0) { E.sus += th.r * (dt + late) * BOON.riskK(hold); E.source = th.src; msHit(th.kinds); } // [5단계 ②] 과열 칩 ×1.5(스캔 중) · 암막 렌즈 ×0.5
+  if (th.idle > 0) { E.sus += th.idle * dt; msHit(th.ik); if (!(risky && th.r > 0)) E.source = { how: E.mindRead ? 'mind' : atDesk ? 'check' : 'webcam', by: E.staff.find(s => s.phase === 'check') || E.staff[0] }; }
   if (!E.rising) E.sus -= tune.sus_decay * dt * ITEMS.decayK(); // 목캔디 · 명상 염주
   E.sus = clamp(E.sus, 0, 1);
-  if (E.sus >= BOON.susMax() - 1e-9 && !VEN.noCatch()) { getCaught(); return; } // [5단계 ②] 큰 가방: 의심 한도 60 · [5단계 ③] 저승 심장 저울: 100%에서 바로 안 걸리고 끝에 평균으로 잰다
+  if (E.sus >= BOON.susMax() - 1e-9) { getCaught(); return; } // [5단계 ②] 큰 가방: 의심 한도 60
   E.cover = listen && g.earbud > 0 && g.earbud < 4 && !gmkListenOn(q) ? earCover() : null; // 듣기 중에 화면 왼쪽·오른쪽을 누르면 그쪽 귀를 손으로 가린다 (그동안은 받아 적지 못한다)
   if (gmkListenOn(q)) gmkListen(q, dt, held || penHold); // [새 틀 5단계 ①] 토익 듣기: 방송 중 꾹 누른 만큼 녹음
   else if (listen && !E.ai && !E.fb && !E.dead && ((g.earbud > 0 && !E.cover) || penHold)) { E.listen += dt / tune.listen_time; if (E.listen >= ITEMS.listenNeed()) { E.listen = 1; completeScan(); } } // 이어폰이 방송을 받아쓴다
@@ -1515,7 +1510,6 @@ function unlockNews(ti) { // 처음 합격: 신상 입고, 새 AI 모델, 다음
 }
 function finishExam() {
   const T = E.T, passMark = tune.pass_mark + BOON.passAdd(), pass = Math.round(passMark * 100); // [5단계 ②] 벼락치기 모드: 합격선 70
-  VEN.beforeFinish(); // [5단계 ③] 저승 심장 저울: 평균 의심이 깃털(30%)보다 무거우면 불합격
   if (E.caught && E.done.length < E.parts * T.qn) { closePart(); while (E.done.length < E.parts * T.qn) E.done.push({ r: '-' }); }
   msFrame();
   const ivx = T.mech.includes('interview') || T.mech.includes('gaze'); // 면접(웹캠·대면·스피킹·최종 면접)은 만점이 나오지 않는다: 그래서 빨간 등도 조사실도 없다
@@ -1567,7 +1561,6 @@ function finishExam() {
     marks, self: E.selfN, ai: E.aiN, heat0, heat: 0, lamps0, lamps: G.lamps, lampLine, audited, tut, unlock, final, deal, next: passed ? (final ? 'end' : E.tier + 1) : null, focus: passed ? 'next' : 'retry', canRetry: true, canNext: true };
   perfect ? sfx.top() : passed ? sfx.pass() : sfx.fail();
   RZ.stamp = audited ? '합격 취소' : E.caught ? '부정행위' : perfect ? '수석 합격' : passed ? '합격' : '불합격';
-  VEN.results(); // [5단계 ③] 심장 저울 판정을 결과 화면에
   BOON.offer(T, passed, tut); // [5단계 ②] 변호사시험·월가 면접을 붙으면 양날 아이템 셋 중 하나
   E.result = RZ; E.holding = false; E.scan = 0; E.rising = false; E.sus = Math.min(E.sus, 0.4); // 가채점은 기기 화면에, 통지표는 우편으로
   events.push({ type: 'result', passed, perfect, caught: E.caught, correct, reward, fee: 0, stars: st, gain: got });
@@ -1907,7 +1900,7 @@ const scenes = {
     },
     draw(B) {
       RZ.canRetry = true; RZ.canNext = RZ.next != null && !RZ.final; // 응시료가 없어졌다
-      WORLD.renderExam(E, now); drawExamHud(B.k, B.L, E, now, hudSet()); BTNS = drawResultHud(B.k, B.L, RZ, now, hudSet()); if (RZ.lampLine && RZ.shownAt != null && now - RZ.shownAt > 0.6) B.k.SUB(RZ.lampLine, B.L.W / 2, RZ.ms && RZ.ms.length && RZ.passed ? (RZ.deal ? 165 : 150) : 104, 12, '#ffffff', 'center'); drawNote(B); VEN.drawResults(B.k, B.L); BOON.drawPick(B.k, B.L); // [5단계 ②] · [5단계 ③] 심장 저울
+      WORLD.renderExam(E, now); drawExamHud(B.k, B.L, E, now, hudSet()); BTNS = drawResultHud(B.k, B.L, RZ, now, hudSet()); if (RZ.lampLine && RZ.shownAt != null && now - RZ.shownAt > 0.6) B.k.SUB(RZ.lampLine, B.L.W / 2, RZ.ms && RZ.ms.length && RZ.passed ? (RZ.deal ? 165 : 150) : 104, 12, '#ffffff', 'center'); drawNote(B); BOON.drawPick(B.k, B.L); // [5단계 ②] · [5단계 ③] 심장 저울
     },
   },
   ending: {

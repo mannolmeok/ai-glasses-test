@@ -202,7 +202,7 @@ const ITEMS = (() => {
       R(cx, cy, cw, ch, '#ffffff'); k.frame(cx, cy, cw, ch, sold ? '#d0d5de' : GC[d.z], 2);
       icon(b, d, cx + 8, cy + 8, 46);
       const nl = wrap(k, d.n, cw - 70, 15).slice(0, 2); nl.forEach((ln, j) => T(ln, cx + 62, cy + (nl.length > 1 ? 20 : 26) + j * 17, 15, '#12161f', 'left', 800));
-      const tag = `${ZN[d.z]} · ${USE_NAME[d.k]}${d.s === 2 ? ' · 두 칸' : d.s === 0 ? ' · 칸 안 차지' : ''}${typeof VEN !== 'undefined' && VEN.ON && VEN.isEl(d.id) ? ' · 전자' : ''}`; T(tag, cx + 62, cy + 50, 9, '#7a8494', 'left', 700); // [5단계 ③] 전자 = 캘리포니아 탐지견이 맡는 장비
+      const tag = `${ZN[d.z]} · ${USE_NAME[d.k]}${d.s === 2 ? ' · 두 칸' : d.s === 0 ? ' · 칸 안 차지' : ''}`; T(tag, cx + 62, cy + 50, 9, '#7a8494', 'left', 700); // [5단계 ③] 전자 = 캘리포니아 탐지견이 맡는 장비
       if (!shop && S.pack.includes(d.id)) { const w = k.TW('가방에 넣음', 9, 800) + 8; R(cx + cw - w - 4, cy + 4, w, 13, '#2a6ad9'); T('가방에 넣음', cx + cw - w / 2 - 4, cy + 10.5, 9, '#ffffff', 'center', 800); }
       R(cx + 8, cy + 60, cw - 16, 1, '#dfe3ea');
       const dl = wrap(k, d.d, cw - 16, 12).slice(0, 2); dl.forEach((ln, j) => T(ln, cx + 8, cy + 72 + j * 14, 12, '#12161f', 'left', 800));

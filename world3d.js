@@ -1141,7 +1141,7 @@ const WORLD = (() => {
       const pitch = s.phase === 'stand' ? 0.55 : s.phase === 'tell' ? 0.22 : 0;
       if (EX.layout === 'table') { const fx = T.staff.map((d, j) => j).filter(j => T.staff[j].fixed), n = fx.length, k = fx.indexOf(i), ST = EX.seats || SEATS, x = (ST[n] || ST[3])[Math.max(0, k)];
         if (s.type === 'holo' && !IV2_ROBOT) { const hm = !!holoModel(); return { x: 0, z: -0.6, y: hm ? 0.93 : 0.86, scale: hm ? 1.15 : 1.25, yaw: 0, moving: false, headPitch: 0, seated: false }; } // 투사기(테이블 위) 바로 위에 떠 있는 상반신
-        const bigAI = s.type === 'robot' || s.type === 'holo'; return { x, z: bigAI ? -0.7 : (EX.tz || -0.95), y: bigAI ? -1.15 : 0, scale: bigAI ? 2.2 : 1, seatY: EX.tseat || undefined, yaw: toMe(x) * (s.phase === 'stand' ? 0.3 : 1), moving: false, headPitch: pitch, seated: !bigAI, chair: !bigAI && EX.fitChairs ? 1 : 0 }; }
+        const bigAI = s.type === 'robot' || s.type === 'holo'; return { x, z: bigAI ? -0.7 : (EX.tz || -0.95), y: bigAI ? -1.15 : 0, scale: bigAI ? 2.2 : 1, seatY: EX.tseat || undefined, yaw: toMe(x) * (s.phase === 'stand' ? 0.3 : 1), moving: false, headPitch: pitch, seated: !bigAI, chair: !bigAI && EX.fitChairs ? 1 : 0, tableY: bigAI ? undefined : EX.ty }; } // [t104] tableY: 목각 면접관 주먹을 탁자 위에 (proctor-carve.js)
       if (s.type === 'omega') return { x: 0, y: 2.3, z: -5.5, yaw: s.asleep ? 0 : s.phase === 'stand' ? (s.away ? 0.7 : -0.7) : 0, headPitch: s.phase === 'stand' ? -0.2 : 0.18, moving: false };
       return { x: -1.8, z: EX.frontZ - 1.55, yaw: toMe(-1.8), moving: false, headPitch: pitch, seated: true, chair: s.type === 'yeomra' ? 1 : 0 }; // 염라대왕(제우스): 붉은 책상 뒤 옥좌 (목각일 때)
     }
@@ -1377,7 +1377,7 @@ const WORLD = (() => {
     }
     if (window.HAZ3D) HAZ3D(E, now, bossApi()); // 외계 시험의 방해 요소를 시험장에 그린다 (haz3d.js)
     if (typeof BOON !== 'undefined' && BOON.ON) BOON.world(E, now, bossApi()); // [새 틀 5단계 ②] 보스 입실 때 가방 걷기 (boss-boon.js)
-    if (typeof VEN !== 'undefined' && VEN.ON) VEN.world(E, now, bossApi()); // [새 틀 5단계 ③] 문 유리창·투명 칸막이·메두사 뱀 머리·탐지견 (exam-venue.js)
+    if (typeof VEN !== 'undefined' && VEN.ON) VEN.world(E, now, bossApi()); // [새 틀 5단계 ③ → t104] 메두사 뱀 머리·탐지견 (exam-venue.js)
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
     if (NOCONE || (typeof BOON !== 'undefined' && BOON.warnOff())) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false; // [5단계 ②] 뉴럴링코 베타: 시선 뿔(경고)도 끈다
     if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)

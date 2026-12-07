@@ -170,6 +170,33 @@
     }
     return out;
   }
+  // ---- 탁자에 손 올리기 (12-07 승민: '월가 면접장 면접관들 손이 책상에 파묻혀 있다') ----
+  //  목각 팔은 어깨부터 주먹까지 한 조각이라 아래팔만 굽힐 수 없다. 앉은 자세에서 팔 조각째 앞으로 더 들어, 주먹 밑이 탁자 윗면(p.tableY)에 닿게 한다
+  //  (주먹이 이미 탁자 위에 있으면 그대로). 면접처럼 탁자 앞에 앉은 면접관만 (world3d.js 가 p.tableY 를 넘긴다)
+  const _fa = new THREE.Vector3(), _fs = new THREE.Vector3(), _fx = new THREE.Vector3(), _fr = new THREE.Vector3(), _fp = new THREE.Vector3(), _fw = new THREE.Vector3(), _fT = new THREE.Matrix4();
+  function fistOf(D, side) { // 묶은 자세(모델 좌표)에서 팔 조각 주먹 가운데: 어깨에서 가장 먼 점에서 팔 축을 따라 주먹 반지름만큼 안쪽
+    const k = 'fist' + side; if (D[k] !== undefined) return D[k];
+    const j = D.J[side + 'Arm'], G = D.geo, P = G.attributes.position, si = G.attributes.skinIndex.array, sw = G.attributes.skinWeight.array; if (j == null) return (D[k] = null);
+    const sh = restJoints(D)[j], v = new THREE.Vector3(); let far = null, fd = 0;
+    for (let i = 0; i < P.count; i++) if (domOf(si, sw, i) === j) { v.fromBufferAttribute(P, i); const d = v.distanceTo(sh); if (d > fd) { fd = d; far = v.clone(); } }
+    if (!far) return (D[k] = null);
+    const r = 0.045; return (D[k] = { c: far.clone().addScaledVector(far.clone().sub(sh).normalize(), -r), r }); // r: 주먹 반지름 (모델 단위, 대략 4.5cm)
+  }
+  function armsOnTable(u, g, tableY) {
+    const D = u.D, sk = u.mesh.skeleton; g.updateMatrixWorld(true);
+    _fx.set(1, 0, 0).applyQuaternion(g.quaternion); // 몸의 옆 축 (turn 의 'x' · 앞으로 = -)
+    for (const side of ['Left', 'Right']) {
+      const F = fistOf(D, side), j = D.J[side + 'Arm']; if (!F) continue;
+      const bone = u.B[j]; _fT.multiplyMatrices(bone.matrixWorld, sk.boneInverses[j]);
+      _fa.copy(F.c).applyMatrix4(_fT); _fs.setFromMatrixPosition(bone.matrixWorld); // 주먹 가운데 · 어깨 (월드)
+      const want = tableY + F.r * u.mesh.scale.x * g.scale.x; if (_fa.y >= want) continue; // 주먹 가운데가 와야 할 높이 (밑면이 탁자 윗면)
+      _fr.copy(_fa).sub(_fs); const par = _fx.dot(_fr); _fp.copy(_fr).addScaledVector(_fx, -par); _fw.crossVectors(_fx, _fp); // 어깨를 축으로 돌 때 주먹 높이 = 어깨 + p.y·cos φ + w.y·sin φ
+      const A = _fp.y, Bc = _fw.y, C = want - _fs.y, R = Math.hypot(A, Bc); if (R < 1e-6 || Math.abs(C) > R) continue;
+      const ph0 = Math.atan2(Bc, A), dd = Math.acos(C / R); let best = null;
+      for (const ph of [ph0 + dd, ph0 - dd]) for (const q of [-2 * Math.PI, 0, 2 * Math.PI]) { const a = ph + q; if (a < 0 && a > -Math.PI && (best == null || a > best)) best = a; } // 앞으로 가장 조금 들어서 닿는 각
+      if (best != null) turn(u.mesh, bone, 'x', best);
+    }
+  }
   function sitPose(D, mesh, B, K, w) { setPose(D, mesh, B, K); if (D.knee && w > 0) for (const l in D.knee) B[D.J[l]].position.addScaledVector(D.knee[l], w); if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = w; }
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const FEET = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
@@ -360,6 +387,7 @@
         sitPose(u.D, u.mesh, u.B, K, sit); more(); u.cut = null; u.cur = null; u.ph = null;
         const sc = p.scale || 1, ds = Math.max(sc * u.D.footSit, (p.seatY || SEAT) - sc * u.D.hipY); // 크기를 줄여도 엉덩이는 의자 높이에 (p.seatY: 방마다 의자 높이)
         g.position.set(p.x, (p.y || 0) + sc * u.D.drop[0] + (ds - sc * u.D.drop[0]) * sit + 0.004, p.z); g.rotation.set(0, m.yaw || 0, 0); g.scale.setScalar(sc);
+        if (p.tableY != null && !p.raise && sit > 0.99) armsOnTable(u, g, p.tableY); // [t104] 면접관: 주먹을 탁자 위에
         if (CHAIR_ON && p.chair) seatChair(m, u.D, o.scene, p, (ds + 0.004) / sc, sc, sit);
         return true;
       }
