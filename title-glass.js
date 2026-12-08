@@ -5,7 +5,7 @@
 //  '시험 시작'을 누르면 감독관이 제자리(왼쪽 통로 맨 앞)로 간 뒤 고개를 숙여 시험지를 보고, 튜토리얼이 그 자리·자세를 그대로 이어받는다 (가까이 와 있으면 5초쯤)
 //  소리: 2번 살금살금(×1.27, 제목 '쿵'에 첫 박) · 효과음 B(시험지·지퍼·안경·부팅·제목·버튼) · 목각 발소리(가까울수록 크게) · 교실 연필·종이 (초침 없음)
 //        브라우저 규칙상 화면을 한 번 누르거나 키를 눌러야 소리가 난다 (그 뒤 소리부터)
-//  [임시] 저장이 있으면 연출 중에 누르면 타이틀 화면으로 건너뛴다 · 게임 안에서 타이틀로 돌아오면 안경을 쓴 타이틀 화면부터
+//  [12-08 승민] 처음 온 사람은 연출을 한 번 끝까지 본다 · 그다음부터는(또는 저장이 있으면) 연출 중에 누르면 타이틀 화면으로 건너뛴다 · 게임 안에서 타이틀로 돌아오면 안경을 쓴 타이틀 화면부터
 //  예전 타이틀(렌즈 반사 영상)은 ?title=old (목각을 끄거나 ?glass=old 여도 예전 타이틀)
 'use strict';
 (function () {
@@ -418,6 +418,8 @@
     const fonts = !document.fonts || (document.fonts.check('400 60px "Black Han Sans"', 'AI 안경으로 살아남기') && document.fonts.check('12px "Galmuri11"', '석차표 시험 시작'));
     return TG.ok3d && (fonts || TG.wait > 4) && !!rimKit();
   }
+  const INTRO_KEY = 'ai-glasses-intro-seen'; let introOk = null; // 타이틀 연출을 한 번 끝까지 봤나 (새로 하기로 저장을 지워도 남는다)
+  function introSeen(set) { if (set) { introOk = true; try { localStorage.setItem(INTRO_KEY, '1'); } catch (_) { } return true; } if (introOk == null) { try { introOk = localStorage.getItem(INTRO_KEY) === '1'; } catch (_) { introOk = false; } } return introOk; }
   function skipTo(t) { if (TG.t >= t) return; TG.t = t; TG.sched = t; }
   function press() { clickSnd(); TG.ret = planReturn(TG.t); }
   function handoff() { // 튜토리얼로: 같은 시험장·같은 자리. 감독관은 지금 선 자리·자세 그대로(칠판 쪽 서 있기), 나는 시험지를 보는 채로
@@ -439,7 +441,8 @@
     RK.k = clamp(RK.k + (RK.open ? 1 : -1) * dt / 0.6, 0, 1);
     STATE.newArm = Math.max(0, (STATE.newArm || 0) - dt);
     if (TG.ret) { sound(t); if (t >= TG.ret.P + HAND) handoff(); return; } // 눌렀다: 감독관이 제자리에 서고 고개를 다 숙이면 튜토리얼
-    if (t < ARM_T) { if (hasSave && (taps.length || pressed('Enter') || pressed('Space'))) skipTo(READY_T); sound(TG.t); return; } // [임시] 저장이 있으면 눌러서 건너뛰기
+    if (t >= ARM_T && !introSeen()) introSeen(true); // [12-08 승민] 처음 온 사람은 한 번은 끝까지 본다 → 그다음부터는 눌러서 건너뛴다
+    if (t < ARM_T) { if ((hasSave || introSeen()) && (taps.length || pressed('Enter') || pressed('Space'))) skipTo(READY_T); sound(TG.t); return; } // 저장이 있거나 연출을 한 번 끝까지 봤으면 눌러서 건너뛰기
     let key = null; for (const [x, y] of taps) { const h = (BTNS || []).find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); if (h) key = h.key; }
     if (RK.open) {
       if (key === 'rank:close' || pressed('Escape') || pressed('Backspace')) { RK.open = false; RK.old = false; sfx.flip(); }

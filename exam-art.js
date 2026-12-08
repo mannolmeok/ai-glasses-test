@@ -871,21 +871,26 @@ function drawRhythmPreview(k, L, E, now, v, q) {
   }
 }
 // ---- 실험 중인 새 시험들의 화면 효과 ----
+// [12-08 승민 안건 a_text A] 시험 중 사건은 글씨 대신 그림·소리로, 규칙 설명은 그 시험(그 장치)을 처음 볼 때 속마음 자막 한 줄로만 (?quiet=0 이면 예전 글씨)
+const QUIET = new URLSearchParams(location.search).get('quiet') !== '0';
 function drawLabFx(k, L, E, now, live) {
   const Mm = E.T.mech, W = L.W, HH = L.H, b = k.b, R = k.R, M = k.M, S = k.S || HUD_SCALE;
   const meter = (label, v, col, x = 24, y = HH - 96, w = 110) => { M(label, x, y - 9, 8, '#ffffff', 'left', 700); b.globalAlpha = 0.35; R(x, y, w, 4, '#ffffff'); b.globalAlpha = 1; R(x, y, Math.round(w * Math.max(0, Math.min(1, v))), 4, col); };
   if (Mm.includes('bolt')) { const z = { t: 0.5 - (E.boltFlash || 0) }, flashOn = E.boltFlash > 0, tell = !flashOn && E.boltT != null && E.boltT < 0.9;
     b.globalAlpha = flashOn ? 0 : tell ? 0.5 + 0.08 * Math.sin(now * 40) : 0.46; R(0, 0, W, HH, '#05060f'); b.globalAlpha = 1;
     if (flashOn) { b.globalAlpha = Math.max(0, 0.85 - z.t * 1.6); R(0, 0, W, HH, '#ffffff'); b.globalAlpha = 1; }
-    if (live && tell) k.SUB('(우르릉…)', W / 2, HH - 70, 12, '#ffffff', 'center'); }
+    if (live && tell && !QUIET) k.SUB('(우르릉…)', W / 2, HH - 70, 12, '#ffffff', 'center'); } // QUIET: 천둥 소리 + 어둑해지는 화면
   if (Mm.includes('helmet')) { const f = E.fog || 0; b.save(); b.setTransform(S, 0, 0, S, 0, 0); const gr = b.createRadialGradient(W / 2, HH * 0.56, Math.max(10, 190 * (1 - f)), W / 2, HH * 0.56, 430); gr.addColorStop(0, `rgba(236,240,244,${0.9 * f * f})`); gr.addColorStop(1, `rgba(236,240,244,${Math.min(0.96, 0.22 + f * 0.8)})`); b.fillStyle = gr; b.fillRect(0, 0, W, HH); b.restore();
     b.globalAlpha = 0.9; for (const [x, w] of [[0, 26], [W - 26, 26]]) R(x, 0, w, HH, '#1a1410'); R(0, 0, W, 16, '#1a1410'); R(0, HH - 14, W, 14, '#1a1410'); b.globalAlpha = 1; // 헬멧 테두리
-    if (live) meter(`헬멧 김 서림 ${Math.round(f * 100)}%`, f, f > 0.6 ? '#ff6a6a' : '#ffffff'); }
+    if (live && !QUIET) meter(`헬멧 김 서림 ${Math.round(f * 100)}%`, f, f > 0.6 ? '#ff6a6a' : '#ffffff'); } // QUIET: 김 자체가 보인다
   if (Mm.includes('breath')) { b.globalAlpha = 0.2; R(0, 0, W, HH, '#0a6a8a'); b.globalAlpha = 0.07; for (let i = 0; i < 6; i++) R(0, Math.round((now * 14 + i * 60) % HH), W, 10, '#bff4ff'); b.globalAlpha = 1;
     const n = E.breathing ? 14 : E.holding ? 5 : E.gasp > 0 ? 26 : 2; for (let i = 0; i < n; i++) { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, x = (E.gasp > 0 ? W / 2 - 120 + h * 240 : 60 + h * (W - 120)), y = HH - ((now * (40 + h * 60) + h * 400) % (HH + 40)); b.globalAlpha = 0.55; k.ring(x, y, 3 + Math.round(h * 4), '#e8fbff'); } b.globalAlpha = 1;
     const br = E.breath == null ? 1 : E.breath;
     if (br < 0.5) { const d = (0.5 - br) * 2; b.save(); b.setTransform(S, 0, 0, S, 0, 0); const gr = b.createRadialGradient(W / 2, HH * 0.55, Math.max(30, 270 * (1 - d * 0.75)), W / 2, HH * 0.55, 390); gr.addColorStop(0, 'rgba(2,10,22,0)'); gr.addColorStop(1, `rgba(2,10,22,${Math.min(0.97, 0.45 + d * 0.6)})`); b.fillStyle = gr; b.fillRect(0, 0, W, HH); b.restore(); } // 숨이 모자라면 시야가 가장자리부터 좁아진다
-    if (live) { const BR = BREATH_BTN, on = !!E.breathing, low = br < 0.3;
+    if (live && QUIET) { const BR = BREATH_BTN, on = !!E.breathing, low = br < 0.3, cx = BR.x + BR.w / 2, cy = BR.y + BR.h / 2; // 숨 단추: 글씨 없이 거품 셋 (숨이 모자라면 테두리가 깜빡)
+      b.globalAlpha = on ? 0.85 : 0.5; k.disc(cx, cy, BR.h / 2 + 2, on ? '#1d6f8c' : '#06202c'); b.globalAlpha = 1; k.ring(cx, cy, BR.h / 2 + 2, low && Math.floor(now * 5) % 2 ? '#ff6a6a' : '#8fe6ff');
+      for (const [dx, dy, r] of [[-5, 4, 4], [4, -1, 5.5], [-1, -9, 3]]) { b.globalAlpha = on ? 0.95 : 0.75; k.ring(cx + dx, cy + dy - (on ? (now * 14) % 6 : 0), r, '#e8fbff'); } b.globalAlpha = 1; }
+    if (live && !QUIET) { const BR = BREATH_BTN, on = !!E.breathing, low = br < 0.3;
       meter(E.gasp > 0 ? '허우적거리는 중' : on ? '숨 쉬는 중' : `숨 ${Math.round(br * 100)}%`, br, low ? '#ff6a6a' : '#8fe6ff', BR.x + 2, BR.y - 8, BR.w - 4);
       b.globalAlpha = on ? 0.9 : 0.6; R(BR.x, BR.y, BR.w, BR.h, on ? '#1d6f8c' : '#06202c'); b.globalAlpha = 1; k.frame(BR.x, BR.y, BR.w, BR.h, low && Math.floor(now * 5) % 2 ? '#ff6a6a' : '#8fe6ff', 1);
       M(STATE.touchUI ? '숨쉬기' : '숨쉬기  B', BR.x + BR.w / 2, BR.y + BR.h / 2 + 0.5, 9, '#ffffff', 'center', 700); } }
@@ -893,54 +898,65 @@ function drawLabFx(k, L, E, now, live) {
   if (E.emp) drawEmpStatus(k, L, E, now, live, meter); // [변호사시험 3교시] EMP 총
   if (Mm.includes('dream')) { const t = E.dreamT == null ? 9 : E.dreamT, near = t < 1.4; b.globalAlpha = 0.14 + (near ? 0.16 : 0); R(0, 0, W, HH, '#b48aff'); b.globalAlpha = 1;
     if (near) for (let y = 0; y < HH; y += 6) { b.globalAlpha = 0.25; R(Math.round(Math.sin(now * 9 + y * 0.12) * 10), y, W, 2, '#ffffff'); } b.globalAlpha = 1;
-    if (live && near) k.SUB('(화면이 일렁인다…)', W / 2, HH - 70, 12, '#ffffff', 'center'); }
+    if (live && near && !QUIET) k.SUB('(화면이 일렁인다…)', W / 2, HH - 70, 12, '#ffffff', 'center'); } // QUIET: 일렁이는 화면만
   if (Mm.includes('loop') && live) { const x = 120, w = W - 240, y = 66, T0 = E.timeTotal || 60, t = E.partT || 0; b.globalAlpha = 0.45; R(x, y, w, 5, '#0a0c0e'); b.globalAlpha = 1;
     for (const a of E.loopLog || []) for (const v of a) { const px = x + Math.round(w * Math.min(1, v / T0)), ww = Math.max(3, Math.round(w * 2.4 / T0)); b.globalAlpha = 0.8; R(px - ww / 2, y - 3, ww, 11, '#ff5a5a'); b.globalAlpha = 1; }
-    R(x + Math.round(w * Math.min(1, t / T0)) - 1, y - 6, 2, 17, '#ffffff'); M(`${E.part + 1}회차 · 빨간 때는 감독관이 기억한다`, x, y - 12, 7.5, '#ffffff', 'left', 500);
+    R(x + Math.round(w * Math.min(1, t / T0)) - 1, y - 6, 2, 17, '#ffffff'); if (!QUIET) M(`${E.part + 1}회차 · 빨간 때는 감독관이 기억한다`, x, y - 12, 7.5, '#ffffff', 'left', 500); else for (let i = 0; i < 3; i++) { const on = i <= E.part; b.globalAlpha = on ? 0.95 : 0.4; if (on) k.disc(x + 4 + i * 11, y - 12, 3.5, '#ffffff'); else k.ring(x + 4 + i * 11, y - 12, 3.5, '#ffffff'); b.globalAlpha = 1; } // QUIET: 회차는 점 셋
     const pv = E.loopPrev && E.loopPrev[E.qi]; if (pv != null && !E.fb) M(`지난번에 고른 답: ${pv + 1}번`, x + w, y - 12, 7.5, '#ffe08a', 'right', 700); }
-  if (Mm.includes('mirror') && live) M('좌우 반전', W / 2, 30, 8, '#ffffff', 'center', 700);
-  if (Mm.includes('telepathy') && live) { const on = E.ai && !E.fb; if (on) { const rd = E.mindRead, c = rd ? '#ff6a6a' : '#e0c8ff'; b.globalAlpha = 0.6; R(W / 2 - 96, 50, 192, 20, '#1a1028'); b.globalAlpha = 1; k.frame(W / 2 - 96, 50, 192, 20, c, 1); M(rd ? '생각을 읽히는 중!' : '답을 떠올리는 중 · 보이면 읽힌다', W / 2, 60.5, 8, c, 'center', 700); } }
-  if (Mm.includes('warp') && live) { const w = E.warp || 1, c = w > 1.4 ? '#ff6a6a' : w < 0.8 ? '#8fe6ff' : '#ffffff'; M(`시간 ×${w.toFixed(1)}`, W / 2, 30, 11, c, 'center', 700); if (w > 1.4) { b.globalAlpha = 0.1; R(0, 0, W, HH, '#ff5a3a'); b.globalAlpha = 1; } else if (w < 0.8) { b.globalAlpha = 0.12; R(0, 0, W, HH, '#3a8aff'); b.globalAlpha = 1; } }
+  if (Mm.includes('mirror') && live && !QUIET) M('좌우 반전', W / 2, 30, 8, '#ffffff', 'center', 700); // QUIET: 처음 볼 때 속마음 한 줄 (game.js examRule)
+  if (Mm.includes('telepathy') && live && !QUIET) { const on = E.ai && !E.fb; if (on) { const rd = E.mindRead, c = rd ? '#ff6a6a' : '#e0c8ff'; b.globalAlpha = 0.6; R(W / 2 - 96, 50, 192, 20, '#1a1028'); b.globalAlpha = 1; k.frame(W / 2 - 96, 50, 192, 20, c, 1); M(rd ? '생각을 읽히는 중!' : '답을 떠올리는 중 · 보이면 읽힌다', W / 2, 60.5, 8, c, 'center', 700); } }
+  if (Mm.includes('warp') && live) { const w = E.warp || 1, c = w > 1.4 ? '#ff6a6a' : w < 0.8 ? '#8fe6ff' : '#ffffff'; if (!QUIET) M(`시간 ×${w.toFixed(1)}`, W / 2, 30, 11, c, 'center', 700); if (w > 1.4) { b.globalAlpha = 0.1; R(0, 0, W, HH, '#ff5a3a'); b.globalAlpha = 1; } else if (w < 0.8) { b.globalAlpha = 0.12; R(0, 0, W, HH, '#3a8aff'); b.globalAlpha = 1; } }
   if (E.hz && live) { const h = E.hz, w = h.phase === 'warn', on = h.phase === 'on' || h.phase === 'grab';
-    if (h.kind === 'lift') { if (w) k.SUB('(시험지가 떠오르려 한다…)', W / 2, HH - 70, 12, '#ffffff', 'center'); else if (on) { b.globalAlpha = 0.12; R(0, 0, W, HH, '#8fd0ff'); b.globalAlpha = 1; M(h.phase === 'grab' ? '잡는 중…' : STATE.touchUI ? '시험지가 떠올랐다 · 손을 뗐다가 다시 눌러 잡기' : '시험지가 떠올랐다 · 스페이스를 뗐다가 다시 눌러 잡기', W / 2, 80, 10, '#ffffff', 'center', 700); } }
-    else if (h.kind === 'dead') { if (w || on) { b.globalAlpha = w ? 0.1 + 0.08 * Math.sin(now * 22) : 0.2; R(0, 0, W, HH, '#c8743a'); b.globalAlpha = 1; } if (w) k.SUB('(모래폭풍이 몰려온다…)', W / 2, HH - 70, 12, '#ffffff', 'center'); }
-    else if (h.kind === 'watch') { if (w) M(h.wt, W / 2, 80, 10, '#ffe08a', 'center', 700); else if (on) { b.globalAlpha = 0.1; R(0, 0, W, HH, '#ff5a3a'); b.globalAlpha = 1; M(h.ot, W / 2, 80, 10, '#ff6a6a', 'center', 700); } }
-    else if (h.kind === 'sweep' && (w || on)) { const u = w ? 0.5 * (1 - h.t / h.warn) : 0.5 + 0.5 * (1 - h.t / h.dur), x = Math.round(W * u); b.globalAlpha = 0.16; R(x - 14, 0, 28, HH, '#ff3a3a'); b.globalAlpha = 0.9; R(x - 1, 0, 2, HH, '#ff4a4a'); b.globalAlpha = 1; M(on ? '전수 스캔 통과 중' : '전수 스캔이 다가온다', W / 2, 80, 10, on ? '#ff6a6a' : '#ffe08a', 'center', 700); } }
-  if (Mm.includes('telepathy') && live && E.noise != null) { const x = 20, y = HH - 96, w = 92, v = E.noise, c = v > 0.7 ? '#ff6a6a' : '#e0c8ff'; b.globalAlpha = 0.55; R(x, y, w, 7, '#1a1028'); b.globalAlpha = 1; R(x, y, Math.round(w * v), 7, c); k.frame(x, y, w, 7, c, 1); M('생각 소음', x, y - 7, 7.5, '#ffffff', 'left', 700); }
-  if (Mm.includes('spin') && live) { const r = E.roll || 0, cx = 70, cy = HH - 90; b.globalAlpha = 0.5; k.disc(cx, cy, 24, '#061018'); b.globalAlpha = 1; k.ring(cx, cy, 24, '#ffffff'); k.line(cx - Math.cos(r) * 20, cy - Math.sin(r) * 20, cx + Math.cos(r) * 20, cy + Math.sin(r) * 20, Math.abs(r) > 0.25 ? '#ff6a6a' : '#9dff8a', 2); M(`기울기 ${Math.round(Math.abs(r) * 57)}°`, cx, cy + 34, 7.5, '#ffffff', 'center', 700); }
+    if (h.kind === 'lift') { if (w && !QUIET) k.SUB('(시험지가 떠오르려 한다…)', W / 2, HH - 70, 12, '#ffffff', 'center'); else if (on) { b.globalAlpha = 0.12; R(0, 0, W, HH, '#8fd0ff'); b.globalAlpha = 1; if (!QUIET) M(h.phase === 'grab' ? '잡는 중…' : STATE.touchUI ? '시험지가 떠올랐다 · 손을 뗐다가 다시 눌러 잡기' : '시험지가 떠올랐다 · 스페이스를 뗐다가 다시 눌러 잡기', W / 2, 80, 10, '#ffffff', 'center', 700); } }
+    else if (h.kind === 'dead') { if (w || on) { b.globalAlpha = w ? 0.1 + 0.08 * Math.sin(now * 22) : 0.2; R(0, 0, W, HH, '#c8743a'); b.globalAlpha = 1; } if (w && !QUIET) k.SUB('(모래폭풍이 몰려온다…)', W / 2, HH - 70, 12, '#ffffff', 'center'); } // QUIET: 모래바람·깜빡이는 조명·우르르 소리
+    else if (h.kind === 'watch') { if (w && !QUIET) M(h.wt, W / 2, 80, 10, '#ffe08a', 'center', 700); else if (on) { b.globalAlpha = 0.1; R(0, 0, W, HH, '#ff5a3a'); b.globalAlpha = 1; if (!QUIET) M(h.ot, W / 2, 80, 10, '#ff6a6a', 'center', 700); } } // QUIET: 손거울 속 눈 · 책상 위 그림자와 옆에 선 담임 (haz3d)
+    else if (h.kind === 'sweep' && (w || on)) { const u = w ? 0.5 * (1 - h.t / h.warn) : 0.5 + 0.5 * (1 - h.t / h.dur), x = Math.round(W * u); b.globalAlpha = 0.16; R(x - 14, 0, 28, HH, '#ff3a3a'); b.globalAlpha = 0.9; R(x - 1, 0, 2, HH, '#ff4a4a'); b.globalAlpha = 1; if (!QUIET) M(on ? '전수 스캔 통과 중' : '전수 스캔이 다가온다', W / 2, 80, 10, on ? '#ff6a6a' : '#ffe08a', 'center', 700); } } // QUIET: 다가오는 빨간 스캔 막만
+  if (Mm.includes('telepathy') && live && E.noise != null && !QUIET) { const x = 20, y = HH - 96, w = 92, v = E.noise, c = v > 0.7 ? '#ff6a6a' : '#e0c8ff'; b.globalAlpha = 0.55; R(x, y, w, 7, '#1a1028'); b.globalAlpha = 1; R(x, y, Math.round(w * v), 7, c); k.frame(x, y, w, 7, c, 1); M('생각 소음', x, y - 7, 7.5, '#ffffff', 'left', 700); }
+  if (Mm.includes('spin') && live) { const r = E.roll || 0, cx = 70, cy = HH - 90; b.globalAlpha = 0.5; k.disc(cx, cy, 24, '#061018'); b.globalAlpha = 1; k.ring(cx, cy, 24, '#ffffff'); k.line(cx - Math.cos(r) * 20, cy - Math.sin(r) * 20, cx + Math.cos(r) * 20, cy + Math.sin(r) * 20, Math.abs(r) > 0.25 ? '#ff6a6a' : '#9dff8a', 2); if (!QUIET) M(`기울기 ${Math.round(Math.abs(r) * 57)}°`, cx, cy + 34, 7.5, '#ffffff', 'center', 700); }
   if (E.labSay && !E.caught) k.SUB(E.labSay.text, W / 2, HH - 94, 12, '#ffffff', 'center');
 }
 // ---- 대응책에 당한 화면: 먹통이 된 안경, 재난문자·EMP·눈 피로의 화면 효과, 입실 검사 장면 ----
+function deadIcon(k, kind, x, y) { // 꺼진 안경 화면 가운데 빨간 그림: 왼쪽 전원 꺼짐 표시 + 오른쪽 까닭 (water 물방울 · storm 모래바람 · bolt 번개 · 그 밖 전파 끊김)
+  hudDraw(k, c => { const R0 = '#ff6a6a'; c.strokeStyle = R0; c.fillStyle = R0; c.lineWidth = 2.2; c.lineCap = 'round'; c.lineJoin = 'round';
+    const px = x - 14, py = y; c.beginPath(); c.arc(px, py, 8, -Math.PI / 2 + 0.75, -Math.PI / 2 - 0.75 + Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(px, py - 11); c.lineTo(px, py - 2); c.stroke(); // 전원 표시
+    const qx = x + 14, qy = y;
+    if (kind === 'water') { c.beginPath(); c.moveTo(qx, qy - 11); c.quadraticCurveTo(qx + 8, qy - 1, qx + 6, qy + 4); c.arc(qx, qy + 3, 6, 0.15, Math.PI - 0.15); c.quadraticCurveTo(qx - 8, qy - 1, qx, qy - 11); c.fill(); }
+    else if (kind === 'storm') { for (let i = 0; i < 3; i++) { const yy = qy - 7 + i * 7; c.beginPath(); c.moveTo(qx - 9, yy); c.bezierCurveTo(qx - 4, yy - 4, qx + 1, yy + 4, qx + 6, yy); c.stroke(); } c.beginPath(); c.arc(qx + 8, qy - 7, 1.6, 0, 7); c.arc(qx + 9, qy + 7, 1.4, 0, 7); c.fill(); }
+    else if (kind === 'bolt') { c.beginPath(); c.moveTo(qx + 3, qy - 12); c.lineTo(qx - 6, qy + 1); c.lineTo(qx, qy + 1); c.lineTo(qx - 3, qy + 12); c.lineTo(qx + 7, qy - 2); c.lineTo(qx + 1, qy - 2); c.closePath(); c.fill(); }
+    else { for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(qx - 6, qy + 6, 5 + i * 5, -Math.PI / 2, 0); c.stroke(); } c.beginPath(); c.moveTo(qx - 10, qy + 10); c.lineTo(qx + 10, qy - 10); c.stroke(); } });
+}
 function drawDeadHud(k, L, E, now, ST, sec) {
   const W = L.W, HH = L.H, b = k.b, CO = (typeof BOON !== 'undefined' && BOON.clockOff()), low = !CO && E.timeLeft < 10 && Math.floor(now * 4) % 2;
   b.globalAlpha = 0.22; k.R(0, 0, W, HH, '#000000'); b.globalAlpha = 1;
   for (let i = 0; i < 5; i++) { const h = Math.abs(Math.sin(i * 12.9898 + Math.floor(now * 9) * 78.233) * 43758.5453) % 1; b.globalAlpha = 0.18; k.R(0, Math.floor(h * HH), W, 1, '#c9d4e0'); } b.globalAlpha = 1;
   k.SUB(E.finalQ || CO ? '--:--' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, W - 62, 44, 13, low ? '#ff6a6a' : '#ffffff', 'right'); k.SUB(`${Math.min(E.qi + 1, E.qs.length)} / ${E.qs.length}`, W - 62, 60, 9, '#e8e4da', 'right');
   if (ST === 'brain') { k.SUB('…머릿속이 조용하다.', W / 2, 60, 11, '#f0ece2', 'center'); return; }
+  if (QUIET) { if (Math.floor(now * 1.5) % 2 === 0) deadIcon(k, E.dead, W / 2, 44); return; } // [12-08 a_text] 꺼진 까닭은 글씨 대신 그림 하나 (전원 끔 + 물방울·모래바람·번개·전파)
   if (Math.floor(now * 1.5) % 2 === 0) k.M(E.dead === 'water' ? '침수 감지 · 전원 차단' : E.dead === 'storm' ? '모래폭풍 · 전원 차단' : E.dead === 'bolt' ? '낙뢰 · 재부팅 중' : '— NO SIGNAL —', W / 2, 44, 10, '#ff6a6a', 'center', 700);
 }
 function drawCounterFx(k, L, E, now, live) {
   const W = L.W, HH = L.H, b = k.b, T = E.T, p = E.pulse;
   if (E.wetT > 0 && E.ar) { const a = Math.min(1, E.wetT / 2); for (let i = 0; i < 9; i++) { const x = 60 + ((i * 197) % (W - 120)), y = 50 + ((i * 131) % (HH - 110)) + (8 - E.wetT) * (3 + i % 4); b.globalAlpha = 0.28 * a; k.disc(x, y, 5 + i % 4, '#cfeaff'); b.globalAlpha = 0.5 * a; k.disc(x - 1.5, y - 1.5, 1.5, '#ffffff'); } b.globalAlpha = 1; } // 렌즈의 물방울
-  if (live && p && T.pulse === 'alert' && p.warn > 0) { const on = Math.floor(now * 7) % 2; b.globalAlpha = on ? 0.3 : 0.12; k.R(0, 0, 46, HH, '#ffcf5a'); k.R(W - 46, 0, 46, HH, '#ffcf5a'); b.globalAlpha = 1; k.SUB('(교실 여기저기서 재난문자 경보음이 울린다)', W / 2, HH - 48, 11, '#ffffff', 'center'); }
+  if (live && p && T.pulse === 'alert' && p.warn > 0) { const on = Math.floor(now * 7) % 2; b.globalAlpha = on ? 0.3 : 0.12; k.R(0, 0, 46, HH, '#ffcf5a'); k.R(W - 46, 0, 46, HH, '#ffcf5a'); b.globalAlpha = 1; if (!QUIET) k.SUB('(교실 여기저기서 재난문자 경보음이 울린다)', W / 2, HH - 48, 11, '#ffffff', 'center'); }
   if (live && E.cover) { const L0 = E.cover === 'L', x0 = L0 ? 0 : W - 92; b.globalAlpha = 0.5; k.R(L0 ? 0 : W - 130, 0, 130, HH, '#000000'); b.globalAlpha = 1; // 귀 가리기: 그쪽 화면 가장자리에 손이 올라온다
-    k.R(x0, 70, 92, 190, '#d98a55'); k.R(x0 + (L0 ? 92 : -14), 96, 14, 150, '#d98a55'); for (let i = 0; i < 4; i++) k.R(x0 + (L0 ? 20 : 8), 92 + i * 42, 64, 3, '#b56f3f'); k.SUB('귀 가리는 중 · 받아 적기 멈춤', W / 2, HH - 48, 11, '#ffffff', 'center'); }
-  else if (live && typeof earCheck === 'function' && earCheck()) { const s0 = earCheck(), L0 = s0.side === 'L', on = Math.floor(now * 6) % 2; b.globalAlpha = on ? 0.45 : 0.2; k.R(L0 ? 0 : W - 40, 0, 40, HH, '#ff5a5a'); b.globalAlpha = 1; k.SUB(`${L0 ? '◀ 왼쪽' : '오른쪽 ▶'}에서 귀 확인`, W / 2, HH - 48, 12, '#ffd0d0', 'center'); }
+    k.R(x0, 70, 92, 190, '#d98a55'); k.R(x0 + (L0 ? 92 : -14), 96, 14, 150, '#d98a55'); for (let i = 0; i < 4; i++) k.R(x0 + (L0 ? 20 : 8), 92 + i * 42, 64, 3, '#b56f3f'); if (!QUIET) k.SUB('귀 가리는 중 · 받아 적기 멈춤', W / 2, HH - 48, 11, '#ffffff', 'center'); }
+  else if (live && typeof earCheck === 'function' && earCheck()) { const s0 = earCheck(), L0 = s0.side === 'L', on = Math.floor(now * 6) % 2; b.globalAlpha = on ? 0.45 : 0.2; k.R(L0 ? 0 : W - 40, 0, 40, HH, '#ff5a5a'); b.globalAlpha = 1; if (!QUIET) k.SUB(`${L0 ? '◀ 왼쪽' : '오른쪽 ▶'}에서 귀 확인`, W / 2, HH - 48, 12, '#ffd0d0', 'center'); }
   if (live && E.family && E.family.phase !== 'idle') { const f = E.family, inn = f.phase === 'in'; // 가족 난입: 왼쪽에 방문이 열리고 사람이 서 있다
     k.R(0, 40, inn ? 96 : 26, HH - 80, '#ffe2a8'); if (inn) { k.R(30, 96, 40, 40, '#3a2a22'); k.R(34, 104, 32, 30, '#f0c7a0'); k.R(22, 136, 56, 110, '#c85a6a'); k.R(28, 150, 44, 70, '#f4efe6'); k.R(8, 176, 30, 8, '#e9e2d0'); k.R(12, 168, 8, 8, '#e8453e'); k.R(22, 168, 8, 8, '#f0a030'); k.R(38, 246, 12, 34, '#2b2f3d'); k.R(52, 246, 12, 34, '#2b2f3d');
-      b.globalAlpha = 0.9; k.R(W / 2 - 150, 52, 300, 22, '#b3261e'); b.globalAlpha = 1; k.T('웹캠에 다른 사람이 잡혔다', W / 2, 63, 11, '#ffffff', 'center', 800); if (f.shoo > 0) { k.R(W / 2 - 60, 80, 120, 4, '#3a3548'); k.R(W / 2 - 60, 80, Math.round(120 * Math.min(1, f.shoo / 0.7)), 4, '#8dffa8'); } } }
+      if (!QUIET) { b.globalAlpha = 0.9; k.R(W / 2 - 150, 52, 300, 22, '#b3261e'); b.globalAlpha = 1; k.T('웹캠에 다른 사람이 잡혔다', W / 2, 63, 11, '#ffffff', 'center', 800); } if (f.shoo > 0) { k.R(W / 2 - 60, 80, 120, 4, '#3a3548'); k.R(W / 2 - 60, 80, Math.round(120 * Math.min(1, f.shoo / 0.7)), 4, '#8dffa8'); } } }
   if (live && p && T.pulse === 'emp') {
-    if (p.warn > 0) k.SUB('(천장 장치가 윙— 하고 충전된다)', W / 2, HH - 48, 11, '#ffffff', 'center');
+    if (p.warn > 0 && !QUIET) k.SUB('(천장 장치가 윙— 하고 충전된다)', W / 2, HH - 48, 11, '#ffffff', 'center');
+    if (p.warn > 0 && QUIET) { const f = 1 - p.warn / 1.6, S2 = k.S || HUD_SCALE; b.save(); b.setTransform(S2, 0, 0, S2, 0, 0); const gr = b.createLinearGradient(0, 0, 0, HH * 0.45); gr.addColorStop(0, `rgba(150,215,255,${(0.2 + 0.45 * f) * (0.75 + 0.25 * Math.sin(now * 30))})`); gr.addColorStop(1, 'rgba(150,215,255,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, HH * 0.45); b.restore(); } // QUIET: 천장 쪽이 점점 푸르게 달아오른다
     if (p.active > 0) { const f = 1 - p.active / 0.6, S = k.S || HUD_SCALE; b.save(); b.setTransform(S, 0, 0, S, 0, 0); b.globalAlpha = 0.25 * (1 - f); b.fillStyle = '#9fd0ff'; b.fillRect(0, 0, W, HH); b.globalAlpha = 0.9 * (1 - f); b.strokeStyle = '#cfe6ff'; b.lineWidth = 5; b.beginPath(); b.arc(W / 2, HH * 0.3, 20 + f * W * 0.75, 0, 7); b.stroke(); b.lineWidth = 1.5; b.beginPath(); b.arc(W / 2, HH * 0.3, 60 + f * W * 0.85, 0, 7); b.stroke(); b.restore(); b.globalAlpha = 1 - f; k.R(0, HH * 0.42, W, 4, '#ffffff'); k.R(0, HH * 0.66, W, 2, '#ffffff'); b.globalAlpha = 1; }
   }
   if (live && T.mech.includes('fatigue')) { const f = Math.min(1, E.part * 0.4) * (typeof gearCut === 'function' ? gearCut(E.gear.eyedrop) : 1); // 눈 피로: 블록이 쌓일수록 눈꺼풀이 내려오고, 저절로 깜빡인다
     if (f > 0.02) { const lid = f * 46, gap = 8 - f * 4, bl = (now % gap) < 0.16; let gr = b.createLinearGradient(0, 0, 0, lid * 1.6); gr.addColorStop(0, 'rgba(0,0,0,0.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, lid * 1.6);
       gr = b.createLinearGradient(0, HH - lid * 1.4, 0, HH); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.95)'); b.fillStyle = gr; b.fillRect(0, HH - lid * 1.4, W, lid * 1.4);
-      b.globalAlpha = 0.1 * f; k.R(0, 0, W, HH, '#7a1e1e'); b.globalAlpha = 1; if (E.qi === 0 && E.timeLeft > E.timeTotal - 3) k.SUB('…눈이 뻑뻑하다.', W / 2, HH - 70, 11, '#ffffff', 'center'); } }
+      b.globalAlpha = 0.1 * f; k.R(0, 0, W, HH, '#7a1e1e'); b.globalAlpha = 1; if (E.qi === 0 && E.timeLeft > E.timeTotal - 3 && (!QUIET || !(G.hints.r_fatigue > 0) || E.rules && E.rules.r_fatigue != null)) { if (QUIET && !(E.rules && E.rules.r_fatigue != null)) { (E.rules || (E.rules = {})).r_fatigue = E.clockT || 0; G.hints.r_fatigue = 1; } k.SUB('…눈이 뻑뻑하다.', W / 2, HH - 70, 11, '#ffffff', 'center'); } } } // QUIET: 처음 한 번만
 }
 function drawIntro(k, L, E, now) { // 입실 검사 장면의 자막과 화면 효과
   const I = E.intro, W = L.W, HH = L.H, b = k.b, t = I.t, who = E.T.staff[0].name, say = s => k.SUB(`${who}: "${s}"`, W / 2, HH - 48, 12, '#ffffff', 'center'), me = s => k.SUB(s, W / 2, HH - 48, 12, '#ffffff', 'center');
-  if (I.kind === 'metal') { if (t > 1.5 && t < 2.3) { b.globalAlpha = Math.floor(now * 10) % 2 ? 0.22 : 0.08; k.R(0, 0, W, HH, '#ff2020'); b.globalAlpha = 1; k.M('삑—!', W / 2, 60, 16, '#ff6a6a', 'center', 700); } if (t < 1.5) say('소지품 검사하겠습니다.'); else say('…주머니에 뭐 있습니까? 일단 앉으세요.'); }
+  if (I.kind === 'metal') { if (t > 1.5 && t < 2.3) { b.globalAlpha = Math.floor(now * 10) % 2 ? 0.22 : 0.08; k.R(0, 0, W, HH, '#ff2020'); b.globalAlpha = 1; if (!QUIET) k.M('삑—!', W / 2, 60, 16, '#ff6a6a', 'center', 700); } if (t < 1.5) say('소지품 검사하겠습니다.'); else say('…주머니에 뭐 있습니까? 일단 앉으세요.'); }
   else if (I.kind === 'water') { if (t < 3.5) say('안경은 전부 물에 담갔다가 돌려드립니다.'); else me(I.ok ? '(방수 덕에 멀쩡하다.)' : '(…안경이 켜지지 않는다.)'); }
   else if (I.kind === 'sticker') {
     const cam = E.gear.lens < tune.glass_level; // 옷과 스티커는 3D 장면에서 그린다 (world3d)
@@ -1216,7 +1232,8 @@ function drawExamOverlays(k, L, E, now, H) {
     else if (gd.k === 'sides') { spot(51, 173, '←'); spot(W - 51, 173, '→'); cap('양옆을 누르면 그쪽으로 고개를 돌린다'); }
     else if (gd.k === 'end') cap('감독관이 볼 때는 손을 뗀다. 이제 시작!');
   }
-  if (E.hint && !E.caught && !E.over) {
+  if (E.hint && !E.caught && !E.over && QUIET) k.SUB(E.hint, L.W / 2, L.H - 48, 12, C.white, 'center'); // [12-08 a_text] 위쪽 안내 막대 → 아래 속마음 자막 한 줄 (처음 한 번만: game.js ruleOnce)
+  else if (E.hint && !E.caught && !E.over) {
     const tw = k.TW(E.hint, 12, 800) + 20, y = X.hintY + 34;
     if (CONFIG.hud_style === 'viewfinder') { k.b.globalAlpha = 0.5; R(L.W / 2 - tw / 2, y - 9, tw, 18, '#0a0c0e'); k.b.globalAlpha = 1; T(E.hint, L.W / 2, y, 11, '#f4f1e8', 'center', 700); }
     else { R(L.W / 2 - tw / 2, y - 10, tw, 20, C.white); k.frame(L.W / 2 - tw / 2, y - 10, tw, 20, C.ol, 1); T(E.hint, L.W / 2, y, 12, C.ink, 'center', 800); }

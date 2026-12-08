@@ -28,6 +28,7 @@ window.CONFIG = {
   sus_scale: { value: 1, min: 0.2, max: 3, step: 0.05 },           // 의심도 증가 배율 (시험별 sus에 곱함)
   sus_decay: { value: 0.06, min: 0, max: 1, step: 0.01 },          // 스캔 안 할 때 초당 의심도 감소
   tell_ratio: { value: 0.4, min: 0, max: 1, step: 0.05 },         // 낌새 중 스캔 = 주시 중 스캔의 몇 배
+  tell_min: { value: 0.5, min: 0.2, max: 1.5, step: 0.05 },        // 낌새(돌아보기 전 움직임) 최소 시간(초): 뒤 시험도 이보다 짧아지지 않는다 (12-08 승민 A)
   proctor_speed: { value: 1, min: 0.3, max: 3, step: 0.05 },       // 감독관 걸음 속도 배율
   proctor_pace: { value: 0.8, min: 0.3, max: 3, step: 0.05 },        // 서 있기·걷기 시간 배율 (작을수록 자주 돌아봄)
   look_time: { value: 0.16, min: 0.05, max: 0.6, step: 0.01 },     // 고개를 돌리는 데 걸리는 시간(초)
@@ -52,7 +53,7 @@ window.CONFIG = {
   black_heat: { value: 0.5, min: 0, max: 1, step: 0.05 },          // 협박을 무시해 제보당하면 쌓이는 의심
 
   // ---- 시험마다 다른 장치 ----
-  metal_sus: { value: 0.55, min: 0, max: 0.9, step: 0.05 },        // 수능 입실 금속탐지기: 시작 의심도
+  metal_sus: { value: 0.44, min: 0, max: 0.9, step: 0.01 },        // 수능 입실 금속탐지기: 시작 의심도 (12-08 승민: 55% → 44%로 시작)
   glass_sus: { value: 0.5, min: 0, max: 0.9, step: 0.05 },         // 가오카오 입실 안경 검사: 시작 의심도
   visit_out_min: { value: 8, min: 2, max: 30, step: 0.5 },         // 교수·선생님이 교실 밖에 있는 시간(초)
   visit_out_max: { value: 14, min: 2, max: 40, step: 0.5 },
@@ -183,6 +184,10 @@ window.CONFIG = {
   ghost_stay_min: { value: 2.6, min: 0.5, max: 8, step: 0.1 },     // [저승] 내 자리 위에서 물을 떨어뜨리는 시간 최소(초)
   ghost_stay_max: { value: 3.8, min: 0.5, max: 8, step: 0.1 },     // [저승] 내 자리 위에서 물을 떨어뜨리는 시간 최대(초)
   ghost_drip: { value: 0.55, min: 0.15, max: 2, step: 0.05 },      // [저승] 물방울 사이 간격(초)
+  medusa_gap_min: { value: 7, min: 3, max: 40, step: 0.5 },       // [신들의 수능] 메두사가 다시 내 자리로 오기까지 최소(초) · 12-08 임시값
+  medusa_gap_max: { value: 12, min: 3, max: 40, step: 0.5 },      // [신들의 수능] 메두사가 다시 내 자리로 오기까지 최대(초)
+  medusa_stay_min: { value: 2.4, min: 0.5, max: 8, step: 0.1 },   // [신들의 수능] 메두사가 내 책상 앞에서 시험지를 내려다보는 시간 최소(초)
+  medusa_stay_max: { value: 3.6, min: 0.5, max: 8, step: 0.1 },   // [신들의 수능] 같은 시간 최대(초)
 
   sticker_slow: { value: 1.4, min: 1, max: 3, step: 0.05 },        // 단추 스티커: 단추 카메라(안경 전 단계)면 스캔 시간 배율
   emp_wipe: { value: 1, min: 0, max: 1, step: 0.1 },                // EMP가 터지면 진행 중인 스캔이 날아가는 비율
@@ -411,7 +416,7 @@ window.CONFIG = {
       how: '감독관이 전부 AI · 자동 마킹이 막히고 CCTV가 돈다', beat: '뉴럴링코의 자동 마킹이 꺼지므로 답을 직접 고른다. CCTV가 내 쪽을 볼 때와 AI 판사가 볼 때는 멈춘다' },
     hole: { slot: 23, act: 3, name: '블랙홀 가장자리 시험', subject: '상대론', gen: 'relativity', qn: 10, time: 130, room: 'hole', sec: [], mech: ['warp', 'reshuffle'], staff: [{ type: 'alien', name: '사건의 지평선 감독관' }, { type: 'alien', name: '사건의 지평선 감독관' }], head: ['사건의 지평선 자격시험', '상대론'], lines: ['블랙홀 가장자리 시험', '시간은 사람마다 다르게 흐릅니다'],
       how: '시간이 빨라졌다 느려졌다 한다', beat: '시간이 빠를 때는 감독관도 시계도 빠르다. 느려졌을 때 몰아서 읽는다' },
-    gods: { slot: 23, act: 3, name: '신들의 수능', subject: '신들의 사생활', gen: 'gods', qn: 10, time: 140, room: 'storm', sec: [], mech: ['bolt'], staff: [{ type: 'don', name: '아테나' }, { type: 'don2', name: '헤르메스' }, { type: 'yeomra', name: '제우스', fixed: true }], head: ['올림포스 수학능력시험', '신들의 사생활'], lines: ['올림포스 수학능력시험', '번개가 치면 쇠붙이는 쉽니다'],
+    gods: { slot: 23, act: 3, name: '신들의 수능', subject: '신들의 사생활', gen: 'gods', qn: 10, time: 140, room: 'storm', sec: [], mech: ['bolt'], staff: [{ type: 'don', name: '아테네' }, { type: 'don2', name: '헤르메스' }, { type: 'yeomra', name: '제우스', fixed: true }], head: ['올림포스 수학능력시험', '신들의 사생활'], lines: ['올림포스 수학능력시험', '번개가 치면 쇠붙이는 쉽니다'],
       how: '신들만 아는 문제 · 번개가 칠 때마다 장비가 꺼진다', beat: '천둥이 우르릉 하면 곧 번개. 번개가 치면 2.4초 동안 안경이 먹통이고 읽던 것도 날아간다. 그동안은 경고도 안 뜨니 고개를 들고 기다린다' },
     aiiv: { slot: 10, act: 1, name: '대기업 AI 역량검사', subject: '상황 면접', gen: 'aiiv', qn: 5, time: 170, room: 'home', device: 'laptop', sec: [], mech: ['webcam', 'gaze'], think: 6, staff: [{ type: 'webcam', name: 'AI 면접 시스템', fixed: true }], head: ['AI 역량검사', '상황 면접'], lines: [],
       how: '집에서 노트북으로 보는 AI 면접 · 감정평가사 다음 차례', beat: '시선이 5초 넘게 벗어나면 탈락. 대본을 두세 줄씩 끊어 읽고 카메라를 1초 이상 다시 본다. 생각할 시간이 6초로 줄었다' },

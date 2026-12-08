@@ -1,5 +1,5 @@
 // [새 틀 3단계] 상점 · 가방 · 장비 (12-06, 승민 최종안 '고친 C'의 공통 장비 50개)
-// · AI마켓 '상품': 4개 진열(절반은 지금 구간), 시험 3판마다 새 진열, 새로고침 값 1 → +1 (새 진열 때 다시 1), 해외·외계에 처음 들어가면 무료 초기화권 1장
+// · AI마켓 '상품': 8개 진열(절반은 지금 구간, 12-08 4 → 8), 시험 3판마다 새 진열, 새로고침 값 1 → +1 (새 진열 때 다시 1), 해외·외계에 처음 들어가면 무료 초기화권 1장
 // · AI마켓 '내 장비': 팔기 = 산 값 -1 (최소 1). 칸 장비는 가방 칸 + 2개까지 가질 수 있다
 // · 문고리에 건 가방: 칸 국내 3 · 해외 4 · 외계 5 (+1 안감 주머니). 가방에 담아 간 장비만 시험에서 듣는다 (0칸 장비는 가지고만 있으면 된다)
 // · 시험 중: 액티브 장비(누르는 장비)는 화면 왼쪽 끝 한 줄 버튼 (t108). [t110] 12-08 승민: 가방에 3개까지 · PC 키 Q E R (W 는 정면 보기 키라서). 월가·인류의 마지막 시험은 가방을 걷어 가고, 인간 인증 시험은 장비를 못 쓴다
@@ -86,15 +86,21 @@ const ITEMS = (() => {
     if (S.zmax == null) S.zmax = zoneNow();
     while (used(S) > cap(S)) S.pack.pop();
     actTrim(S);
-    if (!S.shop.length) stock(S);
+    if (!S.shop.length) stock(S); else if (S.shopN !== SHOP_N) topUp(S);
     return S;
   }
-  function stock(S) { // 4개: 둘은 지금 구간 장비에서, 나머지는 지금까지 열린 것 전부에서 (가진 것은 빼고). 진열은 게임 난수를 쓰지 않는다
+  const SHOP_N = 8; // 12-08 승민 a_gearcount C '다 넣기 — 진열을 늘려요': 한 번에 4개 → 8개 (넷은 지금 구간, 넷은 열린 것 전부). 한 장에 둘씩 넘겨 본다
+  function stock(S) { // SHOP_N개: 절반은 지금 구간 장비에서, 나머지는 지금까지 열린 것 전부에서 (가진 것은 빼고). 진열은 게임 난수를 쓰지 않는다
     const z = zoneNow(), pool = DEFS.filter(d => !d.b && d.z <= z && unlocked(d) && !S.own.includes(d.id)), out = [];
     const take = f => { const c = pool.filter(d => f(d) && !out.includes(d)); if (c.length) out.push(c[Math.floor(Math.random() * c.length)]); };
-    take(d => d.z === z); take(d => d.z === z); while (out.length < 4 && out.length < pool.length) take(() => true);
+    for (let i = 0; i < SHOP_N / 2; i++) take(d => d.z === z); while (out.length < SHOP_N && out.length < pool.length) take(() => true);
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
-    S.shop = out.map(d => ({ id: d.id, sold: false }));
+    S.shop = out.map(d => ({ id: d.id, sold: false })); S.shopN = SHOP_N;
+  }
+  function topUp(S) { // 예전 저장(4개 진열)은 산 것·안 산 것 그대로 두고 빈자리만 채운다
+    const z = zoneNow(), pool = DEFS.filter(d => !d.b && d.z <= z && unlocked(d) && !S.own.includes(d.id) && !S.shop.some(o => o.id === d.id));
+    while (S.shop.length < SHOP_N && pool.length) { const i = Math.floor(Math.random() * pool.length); S.shop.push({ id: pool[i].id, sold: false }); pool.splice(i, 1); }
+    S.shopN = SHOP_N;
   }
   function renew(S) { S.np = 0; S.rr = 0; stock(S); S.fresh = true; P.spin = now; }
   function zoneCheck(S) { const z = zoneNow(); if (z > S.zmax) { S.free += z - S.zmax; S.zmax = z; renew(S); addNews('shop', `AI마켓: ${ZN[z]} 장비 입고 · 무료 초기화권 1장`); } } // 해외·외계에 처음 들어가면 무료 초기화권 1장씩

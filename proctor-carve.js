@@ -13,11 +13,13 @@
   const STOP = QS.get('carvestep') === 'stop', STOPFPS = Math.max(2, Math.min(24, +QS.get('stopfps') || 8));
   const MODELS = {}; // 이름 → 모델 (모양·뼈대·텍스처). proctor: 지금 목각 감독관, agent: 목각 요원
   // 바꾸는 감독관: 보통 사람 감독관만. 외계인·저승사자·염라·옥스퍼드 교수(가운)·은행가(보스)·로봇·홀로그램은 그대로 둔다
-  const TYPES = new Set(['dean', 'prof', 'suneung', 'ta', 'agent', 'cnproctor', 'homeroom', 'teacher', 'judge', 'alien', 'banker', 'don', 'don2', 'reaper', 'yeomra', 'ghost', 'police']);
-  const OWN = new Set(['alien', 'banker', 'don', 'don2', 'reaper', 'yeomra', 'ghost', 'police']); // 자기 모델이 있어야만 바꾸는 종류 (없으면 상자 그대로)
+  const TYPES = new Set(['dean', 'prof', 'suneung', 'ta', 'agent', 'cnproctor', 'homeroom', 'teacher', 'judge', 'alien', 'banker', 'don', 'don2', 'reaper', 'yeomra', 'ghost', 'police', 'medusa']);
+  const OWN = new Set(['alien', 'banker', 'don', 'don2', 'reaper', 'yeomra', 'ghost', 'police', 'medusa']); // 자기 모델이 있어야만 바꾸는 종류 (없으면 상자 그대로)
   // 12-06 새로 깎은 다섯 (테스트판 t94): 감독관 종류 → 모델. 옥스퍼드 남교수 don1 (용궁·신들의 수능 'don' 도), 수능 감독관 suneung4 (수능·LEET·도쿄대·화성), 조교 ta2 (편입·바칼로레아)
   //   월가 면접관은 이름으로: 전무 = banker 그대로, 상무 = sangmu1, 인사 담당 = hr3 (world3d 가 m.role 에 이름을 적어 둔다). 새 모델을 못 받으면 원래 모델로
-  const ALIAS = { don: 'don1', suneung: 'suneung4', ta: 'ta2' }, ROLE = { banker: { '상무': 'sangmu1', '인사 담당': 'hr3' } };
+  const ALIAS = { don: 'don1', suneung: 'suneung4', ta: 'ta2', medusa: 'medusa1' }, ROLE = { banker: { '상무': 'sangmu1', '인사 담당': 'hr3' }, don: { '아테네': 'athene1' } };
+  // 12-08 신들의 수능: 총감독 아테네 athene1 (투구 장식만큼 키를 키운다) · 돌아다니는 메두사 medusa1 (exam-venue.js). 모델 키(투구·뱀 머리 포함)를 감독관 기본 1.74 대신
+  const HT = { athene1: 1.98, medusa1: 1.8 };
   // ?carvesoft=1 매끈한 버전: 같은 자리 정점(텍스처 이음매로 갈라진 것 포함)을 하나로 보고 이웃 면 법선을 넓이만큼 평균 → 각진 면 대신 부드러운 면
   const SOFT = QS.get('carvesoft') === '1';
   // ?carveturn=neck|body (12-03 8차): 고개를 돌리면 셔츠 깃·어깨 위까지 머리와 같이 돌던 것(모델의 머리 뼈 영역이 깃 아래까지 들쭉날쭉 내려와 있음).
@@ -79,7 +81,7 @@
   }
   load('proctor'); if (QS.get('carveagent') !== '0') load('agent');
   // ?carvecast=0 이면 끔: 12-04 새로 깎은 사람들 (외계인·월가 면접관·중국 감독관·옥스퍼드 교수(여)·망자·경찰·저승사자·염라대왕). 감독관 종류 이름 = 모델 이름
-  const CAST = QS.get('carvecast') === '0' ? [] : ['alien', 'banker', 'cnproctor', 'don2', 'ghost', 'police', 'reaper', 'yeomra', 'don1', 'sangmu1', 'hr3', 'suneung4', 'ta2']; CAST.forEach(load);
+  const CAST = QS.get('carvecast') === '0' ? [] : ['alien', 'banker', 'cnproctor', 'don2', 'ghost', 'police', 'reaper', 'yeomra', 'don1', 'sangmu1', 'hr3', 'suneung4', 'ta2', 'athene1', 'medusa1']; CAST.forEach(load);
   // 감독관 종류 → 모델. 요원 모델을 아직 받는 중이면 null(그동안 상자 모델), 못 받았으면 지금 목각 감독관으로
   const modelFor = (type, role) => { const A = MODELS.agent; if (type === 'agent' && A && !A.fail) return A.ok ? A : null;
     const nm = (ROLE[type] && ROLE[type][role]) || ALIAS[type], N = nm && MODELS[nm]; if (N && !N.fail) return N.ok ? N : null; // 새 모델 (받는 중이면 상자 모델로 잠깐)
@@ -199,6 +201,28 @@
       if (best != null) turn(u.mesh, bone, 'x', best);
     }
   }
+  // ---- [t112] 탐지봉 쥐기: 목각 팔은 주먹까지 한 조각 → 어깨→주먹 방향으로 봉을 잇고, 넓적한 판이 나(눈)를 향하게 돌린다. 봉은 장면에 두고 매 프레임 주먹 자리로 옮긴다 ----
+  const FRISK_RA = -1.25, WAND_SC = 1.25, _wz = new THREE.Vector3(), _wy = new THREE.Vector3(), _wx = new THREE.Vector3(), _wm = new THREE.Matrix4();
+  const _aq = new THREE.Quaternion(), _ap = new THREE.Quaternion(), _a1 = new THREE.Quaternion();
+  function aimArm(u, g, T, w) { // 오른팔(한 조각)을 어깨에서 돌려 주먹이 T 쪽을 가리키게 (w: 0 내린 팔 ~ 1 다 가리킴)
+    const D = u.D, F = fistOf(D, 'Right'), j = D.J.RightArm; if (!F || j == null || w <= 0) return;
+    g.updateMatrixWorld(true); const bone = u.B[j], sk = u.mesh.skeleton;
+    _fT.multiplyMatrices(bone.matrixWorld, sk.boneInverses[j]); _fa.copy(F.c).applyMatrix4(_fT); _fs.setFromMatrixPosition(bone.matrixWorld);
+    _wz.copy(_fa).sub(_fs).normalize(); _wy.copy(T).sub(_fs).normalize();
+    _aq.setFromUnitVectors(_wz, _wy); if (w < 1) _aq.copy(_a1.identity().slerp(_aq, w)); // 월드에서 돌릴 만큼
+    bone.parent.getWorldQuaternion(_ap); _a1.copy(_ap).invert().multiply(_aq).multiply(_ap); bone.quaternion.premultiply(_a1); // 부모 기준으로 옮겨 뼈에
+  }
+  function holdWand(u, g, W, eye) { // 탐지봉: 손잡이는 주먹 속, 봉은 내(눈) 앞을 가로질러 오른쪽으로(옆에서 보이게, 살짝 아래로), 넓적한 판은 나를 향한다
+    const D = u.D, F = fistOf(D, 'Right'), j = D.J.RightArm; if (!F || j == null || !g.parent) { W.visible = false; return; }
+    g.updateMatrixWorld(true); const bone = u.B[j], sk = u.mesh.skeleton;
+    _fT.multiplyMatrices(bone.matrixWorld, sk.boneInverses[j]); _fa.copy(F.c).applyMatrix4(_fT); // 주먹 가운데 (월드)
+    if (eye) _wy.copy(eye).sub(_fa).normalize(); else _wy.set(0, 0, 1); // 주먹 → 나
+    _wz.set(_wy.z, 0, -_wy.x); if (_wz.lengthSq() < 1e-8) _wz.set(1, 0, 0); _wz.normalize(); _wz.y -= 0.3; _wz.normalize(); // 위 × (주먹→나) = 내가 볼 때 오른쪽, 조금 아래로
+    _wy.addScaledVector(_wz, -_wy.dot(_wz)).normalize(); _wx.crossVectors(_wy, _wz); _wm.makeBasis(_wx, _wy, _wz);
+    if (W.parent !== g.parent) { g.parent.add(W); W.name = 'frisk-wand'; }
+    const sc = WAND_SC * (g.scale.x || 1); W.quaternion.setFromRotationMatrix(_wm); W.scale.setScalar(sc); W.position.copy(_fa).addScaledVector(_wz, 0.2 * sc); // 손잡이 끝을 주먹에 쥔다 (봉은 주먹 앞으로만)
+    W.visible = true; W.children.forEach((c, i) => { c.visible = i !== 3; }); // 소매 막대(4번째)는 네모 감독관 팔에 붙일 때만. 나머지는 켠다(네모 팔에 붙어 있던 첫 프레임에 목각이 숨겼을 수 있다)
+  }
   function sitPose(D, mesh, B, K, w) { setPose(D, mesh, B, K); if (D.knee && w > 0) for (const l in D.knee) B[D.J[l]].position.addScaledVector(D.knee[l], w); if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = w; }
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const FEET = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
@@ -210,7 +234,7 @@
     mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(B));
     const g = new THREE.Group(); g.add(mesh); g.rotation.order = 'YXZ';
     // 크기: 상자 감독관과 같은 키로
-    const bb = D.geo.boundingBox, s = H / (bb.max.y - bb.min.y); mesh.scale.setScalar(s); mesh.position.y = -bb.min.y * s;
+    const bb = D.geo.boundingBox, s = (HT[D.name] || H) / (bb.max.y - bb.min.y); mesh.scale.setScalar(s); mesh.position.y = -bb.min.y * s;
     // 자세마다 발바닥이 바닥에 닿게 내려앉는 높이
     const lowest = () => { g.updateMatrixWorld(true); let m = 9; for (const nm of FEET) m = Math.min(m, _v.setFromMatrixPosition(B[D.J[nm]].matrixWorld).y); return m; };
     reset(D, B); const y0 = lowest(); D.drop = D.drop || [STAND, ...KEYS].map(K => { setPose(D, mesh, B, K); return y0 - lowest(); });
@@ -373,7 +397,7 @@
       const p = o.p;
       const D = TYPES.has(m.type) ? modelFor(m.type, m.role) : null;
       const sit = p.sit != null ? p.sit : p.seated ? 1 : 0; // 1 앉음 · 0 섬 (사이 값이면 일어나는 중)
-      if (!D || (o.s && o.s.phase === 'peek') || m.robot || m.omega || m.holo || o.frisk || o.hold || (p.raise && sit < 0.01)) { restore(m); return false; }
+      if (!D || (o.s && o.s.phase === 'peek') || m.robot || m.omega || m.holo || (o.frisk && !o.wand) || o.hold || (p.raise && sit < 0.01)) { restore(m); return false; } // 탐지봉(o.wand)을 받으면 입실 금속 탐지도 목각이 한다 (t112)
       if (!m.carve) { m.carve = make(D, o.snap); o.scene.add(m.carve); }
       const g = m.carve, u = g.userData, shown = m.root.visible;
       if (g.parent !== o.scene) o.scene.add(g);
@@ -383,6 +407,14 @@
       const dt = Math.min(0.1, Math.max(0, o.now - u.last)); u.last = o.now;
       const rigid = RIGID.has(u.D.name), SP = K => { if (rigid) { K.tilt = (K.pitch || 0) + ((X && X.bend) || 0); K.pitch = 0; } sitPose(u.D, u.mesh, u.B, K, 0); }; // 망자: 고개·허리 대신 몸째
       const X = o.extra, more = () => { if (X) { const J = u.D.J; for (const [k, b] of [['la', 'LeftArm'], ['ra', 'RightArm'], ['lfa', 'LeftForeArm'], ['rfa', 'RightForeArm']]) if (X[k]) turn(u.mesh, u.B[J[b]], 'x', X[k]); if (X.bend && !rigid) { turn(u.mesh, u.B[J.Spine], 'x', X.bend * 0.5); turn(u.mesh, u.B[J.Spine01], 'x', X.bend * 0.5); } } }; // 장면이 덧붙이는 자세 (망자 허리 숙이기·경찰 손전등 팔)
+      if (o.frisk) { // [t112] 수능 입실 금속 탐지 (12-08 승민: 그 장면만 예전 네모 감독관이었다): 오른팔째 앞으로 뻗어 주먹에 쥔 탐지봉을 내 쪽으로. 몸은 world3d 가 좌우로 돌린다
+        const cl = (v, a, b) => Math.max(a, Math.min(b, v)), K = Object.assign({}, STAND);
+        K.head = cl(m.headYaw || 0, -1.1, 1.1); K.pitch = cl(m.headPitch || 0, -0.8, 0.6); K.ra = o.aim ? 0 : FRISK_RA + Math.sin((o.friskT || 0) * 4.2) * 0.05;
+        SP(K); more(); u.cut = null; u.cur = null; u.ph = null;
+        g.position.set(p.x, (p.y || 0) + u.D.drop[0] + 0.004, p.z); g.rotation.set(0, m.yaw || 0, 0); g.scale.setScalar(p.scale || 1);
+        if (o.aim) aimArm(u, g, o.aim, o.aimW == null ? 1 : o.aimW); // 팔째 그 점(내 몸 앞)을 가리킨다
+        holdWand(u, g, o.wand, o.eye); return true;
+      }
       if (sit > 0.01) { // 앉은 자세: 걷지 않으니 매 프레임 그 자리에. 고개만 따라간다
         const cl = (v, a, b) => Math.max(a, Math.min(b, v)), K = lerpK(STAND, SIT, sit); K.head = cl(m.headYaw || 0, -1.1, 1.1); K.pitch = cl(m.headPitch || 0, -0.8, 0.6);
         if (p.raise) { K.ra = -2.7; K.rfa = 0; } // 앉아서 손 들기

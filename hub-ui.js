@@ -306,6 +306,111 @@ const HUBUI = (() => {
     return;
   }
   const TV_IDLE = { tag: '경제', h: 'AI 안경 판매량 석 달 새 4배', s: '"없어서 못 판다" 수험가 품귀', tk: ['전자기기 반입 단속 강화', '내일 전국 흐리고 비', '환율 1,380원대'], icon: 'glass' };
+  // 12-08 승민 a_tv A: 시험 중엔 글씨 없이 그림·소리만 나오니, 고시원 TV가 다음 시험의 사건을 미리 귀띔한다 (날씨 코너 · 뉴스 아래 흐르는 줄)
+  // 시험 사건을 바꾸면 여기 예보도 같이 고친다. 사건이 없는 시험은 예보 없이 평소 뉴스
+  const TV_WX = {
+    suneung: { art: 'metal', tag: '사회', cap: '수능 고사장 · 입실', h: '수능 고사장 입구에 금속 탐지기 첫 도입', s: '"탐지봉이 울리면 감독관 눈길이 쏠린다"', tk: ['수험생 입실 30분 앞당겨', '교육부 "작은 전자기기도 잡아낸다"', '수능 날 아침 영하권 추위'] },
+    tax: { art: 'alert', tag: '사회', cap: '재난문자 시험 발송', h: '세무사 시험 날 재난문자 시험 발송', s: '"고사장 휴대폰이 울리면 감독관이 그쪽으로"', tk: ['행안부 "훈련용 문자, 놀라지 마세요"', '세무사 시험은 예정대로', '내일 맑고 건조'] },
+    appraiser: { art: 'sticker', tag: '사회', cap: '감정평가사 · 입실 검사', h: '감정평가사 시험 "단추 가림 스티커" 도입', s: '입실 때 옷 단추마다 스티커… 초소형 카메라 막는다', tk: ['공단 "숨긴 카메라 원천 차단"', '수험생 "단추 없는 옷 입고 간다"', '내일 구름 많음'] },
+    sat: { art: 'mole', tag: '국제', cap: '미국 SAT · 시험장', h: 'SAT 시험장 "암행 감독" 투입', s: '"수험생 사이에 감독관이 섞여 앉는다"', tk: ['태블릿으로 2모듈', '뉴욕 내일 눈', '응시 확인은 여권으로'] },
+    iit: { art: 'drone', tag: '국제', cap: '인도 IIT-JEE · 시험장', h: 'IIT-JEE 시험장 감시 드론 투입', s: '"드론이 고사장 위를 돌며 내려다본다"', tk: ['응시자 100만 명 넘어', '경찰도 고사장 배치', '뉴델리 내일 무더위'] },
+    gaokao: { art: 'water', tag: '국제', cap: '가오카오 · 입실 검사', h: '가오카오 "안경 물 검사" 시행', s: '입실 때 안경을 물에 담갔다 돌려준다… "방수 아니면 먹통"', tk: ['응시자 1,300만 명 역대 최다', '고사장 감시 드론도', '베이징 내일 황사'] },
+    calbar: { art: 'screen', tag: '국제', cap: '캘리포니아 · 시험장', h: '캘리포니아 변호사시험 "화면 빛 탐지기" 가동', s: '"몇 분마다 시험장 전체를 훑는다"', tk: ['순회 요원 4명 배치', 'LA 내일 맑음', '태블릿 시험'] },
+    nasa: { art: 'spin', tag: '국제', cap: 'NASA · 선발 시험', h: 'NASA 선발 시험 "회전 의자" 병행', s: '"화면이 기울어도 문제는 계속 푼다"', tk: ['선발관 2명 입회', '휴스턴 내일 맑음', '지원자 1만 2천 명'] },
+    galaxy: { art: 'float', tag: '날씨', cap: '은하 시험장 · 내일', h: '은하 시험장 내일 중력 불안정', s: '"시험지가 둥둥 뜰 수 있다"… 시험은 예정대로', tk: ['외계인 감독관 세 번째 눈 주의', '은하 날씨 별똥별 많음', '응시료는 외계 크레딧'] },
+    mars: { art: 'storm', tag: '날씨', cap: '화성 기지 · 내일', h: '화성 기지 내일 모래폭풍 주의보', s: '화성 이주 자격시험은 예정대로… "전자기기 잠깐씩 꺼질 수도"', tk: ['기지 측 "폭풍 땐 전자기기 잠깐씩 먹통"', '오후부터 바람 차차 강해져', '응시자 헬멧 점검 당부'] },
+    sea: { art: 'sea', tag: '날씨', cap: '용궁 앞바다 · 내일', h: '용궁 앞바다 내일 물살 거세', s: '"깊은 물속이라 숨이 짧다… 신호도 자주 끊겨"', tk: ['용궁 과거시험은 예정대로', '물속이라 휴대폰 먹통', '파고 2~3m'] },
+    afterlife: { art: 'ghost', tag: '사회', cap: '저승 · 시험장', h: '저승 입학시험장 망자 출몰 잦아', s: '"시험지에 물이 떨어지면 고개 들지 말 것"', tk: ['저승사자 순간이동 순찰', '염라대왕 직접 감독', '저승 내일 안개'] },
+    dream: { art: 'eye', tag: '사회', cap: '꿈속 시험장', h: '꿈속 시험 "담임 선생님" 출몰 주의', s: '"등 뒤가 서늘하면 이미 옆에 서 있다"', tk: ['또 한 명의 담임도 목격', '꿈 날씨 흐리고 몽롱', '알람은 안 울린다'] },
+    multi: { art: 'emp', tag: '날씨', cap: '평행우주 · 내일', h: '평행우주 시험장 EMP 주의보', s: '"전자기기가 한꺼번에 꺼질 수 있다"', tk: ['다른 우주의 감독관 점점 늘어나', '순찰 드론 투입', '차원 날씨 흐림'] },
+    mirror: { art: 'mirror', tag: '사회', cap: '거울 나라 · 시험장', h: '거울 나라 시험 "거울 속 감독관" 주의', s: '"거울에 얼굴이 비칠 땐 들킨다"', tk: ['시험지는 좌우가 뒤집혀 나온다', '거울 나라 내일 맑음', '감독관 2명 배치'] },
+    telepathy: { art: 'mind', tag: '사회', cap: '텔레파시 학교 · 입시', h: '텔레파시 학교 입시 "생각 읽기" 감독', s: '"감독관이 바라볼 땐 머릿속까지 들린다"', tk: ['독심 감독관 3명 배치', '전파 탐지기도 함께', '내일 맑음'] },
+    aicourt: { art: 'sweep', tag: '사회', cap: 'AI 재판소 · 배심 시험', h: 'AI 재판소 "붉은 스캔" 주기적 가동', s: '"붉은 빛이 법정 전체를 훑고 지나간다"', tk: ['AI 판사 직접 감독', '순찰 드론 투입', '배심 후보 1,000명'] },
+    hole: { art: 'warp', tag: '날씨', cap: '블랙홀 가장자리 · 내일', h: '블랙홀 가장자리 시간 왜곡 주의보', s: '"시간이 빨라졌다 느려졌다… 시계를 잘 볼 것"', tk: ['순찰 드론 투입', '사건의 지평선 감독관 3명 배치', '빛도 못 빠져나오는 날씨'] },
+    gods: { art: 'bolt', tag: '날씨', cap: '올림포스 · 내일', h: '올림포스 내일 낙뢰 주의보', s: '"천둥이 울리면 곧 번개… 전자기기 꺼질 수도"', tk: ['메두사 시험장 배회 목격담', '아테네 총감독 맡아', '제우스 "번개는 내가 던진다"'] } };
+  function tvWx(T) { // 다음 시험 예보 한 건. 전파 탐지기만 있는 시험은 같은 꼴로
+    if (!T) return null; let it = TV_WX[T.id];
+    if (!it && (T.sec || []).includes('pulse') && !T.pulse) { const nm = T.name.replace(/\(.*\)/, '').trim(); it = { art: 'pulse', tag: '사회', cap: `${nm} · 시험장`, h: `${nm} 시험장 전파 탐지기 가동`, s: '"몇 분마다 전파를 훑는다… 켜져 있는 기기는 잡힌다"', tk: ['시험은 예정대로', '감독관 추가 배치', '내일 구름 조금'] }; }
+    return it ? Object.assign({ id: T.id, icon: 'wx' }, it) : null;
+  }
+  function wxArt(g, a, px, py, pw, ph, now) { // 예보 코너 자료 화면: 사건을 그림 한 장으로 (글씨 없이)
+    const cx = px + pw / 2, cy = py + 68;
+    const bg = (c0, c1) => { const gr = g.createLinearGradient(px, py, px + pw, py + ph); gr.addColorStop(0, c0); gr.addColorStop(1, c1); g.fillStyle = gr; g.fillRect(px, py, pw, ph); };
+    const P = (pts, fill) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); };
+    const dot = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    const warnTri = (x, y) => { P([[x, y], [x + 12, y + 22], [x - 12, y + 22]], '#f0c53a'); g.fillStyle = '#2a1a10'; g.fillRect(x - 1.5, y + 6, 3, 9); g.fillRect(x - 1.5, y + 17, 3, 3); };
+    const blink = Math.floor(now * 2.5) % 2 === 0;
+    if (a === 'storm') { // 화성 모래폭풍이 기지로
+      bg('#c0643a', '#7a2e18'); for (const [x, y, r] of [[30, 120, 14], [70, 40, 9], [210, 130, 18], [190, 30, 7], [120, 140, 6], [235, 70, 10]]) dot(px + x, py + y, r, 'rgba(60,20,10,0.35)');
+      const sx = px + 150, sy = py + 78; for (let i = 0; i < 4; i++) { g.strokeStyle = `rgba(245,214,160,${0.75 - i * 0.14})`; g.lineWidth = 9 - i * 1.6; g.beginPath(); for (let t = 0; t < 5.2; t += 0.08) { const r = 6 + t * 9 + i * 5, an = t * 1.15 + i * 1.6 + now * 0.6, x = sx + Math.cos(an) * r, y = sy + Math.sin(an) * r * 0.62; if (t) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); }
+      g.strokeStyle = '#ffffff'; g.setLineDash([7, 6]); g.lineWidth = 3; g.beginPath(); g.moveTo(sx + 30, sy + 4); g.quadraticCurveTo(px + 200, py + 60, px + 64, py + 64); g.stroke(); g.setLineDash([]); P([[px + 58, py + 64], [px + 72, py + 56], [px + 70, py + 72]], '#ffffff');
+      g.fillStyle = '#e9edf2'; g.beginPath(); g.ellipse(px + 44, py + 70, 16, 12, 0, Math.PI, 0); g.fill(); g.fillRect(px + 28, py + 70, 32, 5); warnTri(px + 44, py + 82);
+    } else if (a === 'bolt') { // 올림포스 먹구름과 번개
+      const fl = Math.sin(now * 2.3) > 0.8; bg('#39405a', '#12151f'); for (const [x, y, r] of [[60, 58, 18], [80, 46, 26], [112, 36, 30], [146, 44, 28], [176, 52, 22]]) dot(px + x, py + y, r, '#5a6378');
+      P([[px + 128, py + 62], [px + 108, py + 100], [px + 124, py + 100], [px + 110, py + 136], [px + 150, py + 88], [px + 132, py + 88], [px + 146, py + 62]], fl ? '#fff7c0' : '#f0c53a');
+      P([[px + 190, py + 96], [px + 232, py + 96], [px + 211, py + 82]], '#d9d3c2'); g.fillStyle = '#d9d3c2'; for (let i = 0; i < 4; i++) g.fillRect(px + 193 + i * 10, py + 98, 5, 26); g.fillRect(px + 188, py + 124, 46, 5);
+      if (fl) { g.fillStyle = 'rgba(255,255,230,0.2)'; g.fillRect(px, py, pw, ph); }
+    } else if (a === 'emp') { // 평행우주 EMP: 퍼지는 파동과 꺼진 칩
+      bg('#10224a', '#050a18'); const t = (now * 0.8) % 1; for (let i = 0; i < 4; i++) { const r = ((i / 4 + t) % 1) * 92; g.strokeStyle = `rgba(90,200,255,${Math.max(0, 1 - r / 92)})`; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+      g.fillStyle = '#2a3346'; g.fillRect(cx - 18, cy - 18, 36, 36); g.strokeStyle = '#9fb6d8'; g.lineWidth = 2; g.beginPath(); for (let i = -1; i <= 1; i++) { g.moveTo(cx - 26, cy + i * 10); g.lineTo(cx - 18, cy + i * 10); g.moveTo(cx + 18, cy + i * 10); g.lineTo(cx + 26, cy + i * 10); g.moveTo(cx + i * 10, cy - 26); g.lineTo(cx + i * 10, cy - 18); g.moveTo(cx + i * 10, cy + 18); g.lineTo(cx + i * 10, cy + 26); } g.stroke();
+      g.strokeStyle = '#ff4a4a'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx - 30, cy - 30); g.lineTo(cx + 30, cy + 30); g.stroke();
+    } else if (a === 'alert') { // 재난문자: 울리는 휴대폰
+      bg('#3a4a5c', '#1c2430'); g.fillStyle = '#111317'; g.fillRect(cx - 26, cy - 46, 52, 94); g.fillStyle = '#e9edf2'; g.fillRect(cx - 21, cy - 38, 42, 74); g.fillStyle = '#d6202a'; g.fillRect(cx - 21, cy - 32, 42, 18); warnTri(cx, cy - 6);
+      g.strokeStyle = blink ? '#ff5a5a' : 'rgba(255,90,90,0.35)'; g.lineWidth = 3; for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(cx, cy, 34 + i * 12, -0.5, 0.5); g.stroke(); g.beginPath(); g.arc(cx, cy, 34 + i * 12, Math.PI - 0.5, Math.PI + 0.5); g.stroke(); }
+    } else if (a === 'float') { // 은하 시험장: 책상 위로 뜨는 시험지
+      bg('#2a1a5a', '#0a0620'); for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + (i * 37 % 10) / 14})`; g.fillRect(px + (i * 53) % pw, py + (i * 29) % ph, 2, 2); }
+      dot(px + 205, py + 36, 18, '#c98ae0'); g.strokeStyle = '#f0d0ff'; g.lineWidth = 3; g.beginPath(); g.ellipse(px + 205, py + 36, 30, 8, -0.3, 0, 7); g.stroke();
+      g.fillStyle = '#8a6a4a'; g.fillRect(cx - 64, py + 122, 128, 8); for (let i = 0; i < 3; i++) { const yy = py + 92 - i * 24 + Math.sin(now * 1.4 + i) * 6, xx = cx - 42 + i * 38; g.save(); g.translate(xx, yy); g.rotate(Math.sin(now + i) * 0.3); g.fillStyle = '#f1efe6'; g.fillRect(-14, -18, 28, 36); g.fillStyle = '#8a8a9a'; for (let j = 0; j < 4; j++) g.fillRect(-10, -12 + j * 7, 20, 2); g.restore(); }
+    } else if (a === 'warp') { // 블랙홀: 강착원반과 미친 듯이 도는 시계
+      bg('#140a10', '#000000'); for (let i = 0; i < 3; i++) { g.strokeStyle = `rgba(255,${150 - i * 30},60,${0.85 - i * 0.2})`; g.lineWidth = 6 - i * 1.5; g.beginPath(); g.ellipse(cx + 20, cy, 74 - i * 10, 22 - i * 3, -0.2, 0, 7); g.stroke(); }
+      dot(cx + 20, cy, 26, '#000000'); g.strokeStyle = 'rgba(255,200,120,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(cx + 20, cy, 27, 0, 7); g.stroke();
+      const kx = px + 46, ky = py + 108; g.fillStyle = '#e9edf2'; g.beginPath(); g.ellipse(kx, ky, 20, 16, 0, 0, 7); g.fill(); g.strokeStyle = '#1a1d26'; g.lineWidth = 2; const a1 = now * 4, a2 = now * 0.3; g.beginPath(); g.moveTo(kx, ky); g.lineTo(kx + Math.cos(a1) * 13, ky + Math.sin(a1) * 10); g.moveTo(kx, ky); g.lineTo(kx + Math.cos(a2) * 8, ky + Math.sin(a2) * 6); g.stroke();
+    } else if (a === 'mirror') { // 거울 속에서 뜨는 눈
+      bg('#3a3550', '#1a1828'); g.fillStyle = '#c9a24a'; g.beginPath(); g.ellipse(cx, cy, 44, 56, 0, 0, 7); g.fill(); g.fillStyle = '#9fb8c8'; g.beginPath(); g.ellipse(cx, cy, 36, 48, 0, 0, 7); g.fill();
+      P([[cx - 24, cy - 30], [cx - 10, cy - 40], [cx + 14, cy + 30], [cx, cy + 38]], 'rgba(255,255,255,0.3)'); const op = Math.abs(Math.sin(now * 0.9)); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(cx, cy, 18, 9 * op + 1, 0, 0, 7); g.fill(); if (op > 0.3) dot(cx, cy, 6 * Math.min(1, op * 1.4), '#1a1d26');
+    } else if (a === 'eye') { // 꿈: 내 등 뒤에 서는 담임 그림자
+      bg('#2b2140', '#0d0a18'); for (const [x, y, r] of [[40, 30, 20], [70, 24, 26], [200, 120, 24], [230, 110, 18]]) dot(px + x, py + y, r, 'rgba(200,180,255,0.16)');
+      g.fillStyle = '#6a5a8a'; g.fillRect(cx - 34, py + 112, 68, 8); dot(cx, py + 88, 12, '#c8b8e8'); g.fillRect(cx - 14, py + 96, 28, 16);
+      const al = 0.45 + 0.4 * Math.sin(now * 0.8); dot(cx + 44, py + 48, 13, `rgba(10,8,20,${al})`); g.fillStyle = `rgba(10,8,20,${al})`; g.fillRect(cx + 32, py + 60, 24, 54); g.fillStyle = `rgba(255,60,60,${al})`; g.fillRect(cx + 38, py + 46, 3, 3); g.fillRect(cx + 46, py + 46, 3, 3);
+    } else if (a === 'mind') { // 텔레파시: 머리에서 새어 나가는 붉은 파동
+      bg('#3a1a4a', '#140818'); dot(cx - 14, cy, 30, '#e0c8f0'); P([[cx + 12, cy - 6], [cx + 26, cy + 8], [cx + 12, cy + 12]], '#e0c8f0'); g.fillStyle = '#e0c8f0'; g.fillRect(cx - 26, cy + 22, 24, 24);
+      for (let i = 0; i < 3; i++) { const r = 36 + ((now * 20 + i * 18) % 54); g.strokeStyle = `rgba(255,80,80,${Math.max(0, 1 - (r - 36) / 54)})`; g.lineWidth = 3; g.beginPath(); g.arc(cx - 14, cy, r, -1.3, 0.3); g.stroke(); }
+    } else if (a === 'sweep') { // AI 재판소: 책상 줄을 훑는 붉은 띠
+      bg('#20262e', '#0c1014'); g.fillStyle = '#4a5560'; for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) g.fillRect(px + 20 + c * 46, py + 34 + r * 36, 32, 12);
+      const y = py + 18 + ((now * 40) % (ph - 36)), gr = g.createLinearGradient(0, y - 18, 0, y + 18); gr.addColorStop(0, 'rgba(255,40,40,0)'); gr.addColorStop(0.5, 'rgba(255,40,40,0.75)'); gr.addColorStop(1, 'rgba(255,40,40,0)'); g.fillStyle = gr; g.fillRect(px, y - 18, pw, 36);
+    } else if (a === 'ghost') { // 저승: 시험지에 물을 떨어뜨리는 망자
+      bg('#14282a', '#060e10'); const by = Math.sin(now * 1.2) * 4, gx = cx - 30, gy = cy - 6 + by; g.fillStyle = 'rgba(210,235,240,0.85)'; g.beginPath(); g.arc(gx, gy - 14, 26, Math.PI, 0); g.lineTo(gx + 26, gy + 26); for (let i = 0; i < 4; i++) { g.lineTo(gx + 26 - (i * 2 + 1) * 6.5, gy + 18); g.lineTo(gx + 26 - (i * 2 + 2) * 6.5, gy + 26); } g.closePath(); g.fill();
+      g.fillStyle = '#0a1214'; g.beginPath(); g.ellipse(gx - 9, gy - 14, 4, 6, 0, 0, 7); g.ellipse(gx + 9, gy - 14, 4, 6, 0, 0, 7); g.fill();
+      g.fillStyle = '#f1efe6'; g.fillRect(cx + 26, py + 100, 56, 40); g.fillStyle = '#8a8a9a'; for (let j = 0; j < 4; j++) g.fillRect(cx + 32, py + 108 + j * 7, 44, 2); const d = (now * 0.8) % 1; dot(cx + 54, py + 56 + d * 44, 4, '#6ab0ff');
+    } else if (a === 'sea') { // 용궁: 오르는 물방울과 궁궐 지붕
+      bg('#0e4a7a', '#04203a'); P([[px + 60, py], [px + 90, py], [px + 50, py + ph], [px + 10, py + ph]], 'rgba(255,255,255,0.08)');
+      P([[cx - 64, py + 122], [cx + 64, py + 122], [cx + 46, py + 104], [cx - 46, py + 104]], '#7a2a2a'); g.fillStyle = '#c84a3a'; g.fillRect(cx - 42, py + 122, 84, 18);
+      g.lineWidth = 2; g.strokeStyle = 'rgba(220,240,255,0.85)'; for (let i = 0; i < 9; i++) { const t = (now * 0.35 + i * 0.13) % 1, x = px + 26 + (i * 27) % (pw - 40) + Math.sin(now * 2 + i) * 4, y = py + ph - t * ph; g.beginPath(); g.arc(x, y, 3 + (i % 3) * 2, 0, 7); g.stroke(); }
+    } else if (a === 'metal') { // 수능: 울리는 금속 탐지봉
+      bg('#2e3a4a', '#141a22'); g.save(); g.translate(cx - 6, cy + 14); g.rotate(-0.5); g.fillStyle = '#1a1a1a'; g.fillRect(-6, 0, 12, 52); g.fillStyle = '#f0c53a'; g.fillRect(-17, -46, 34, 48); g.fillStyle = '#1a1a1a'; g.fillRect(-12, -41, 24, 38); dot(0, 10, 4, blink ? '#ff3030' : '#5a1a1a'); g.restore();
+      g.strokeStyle = blink ? '#ff5a5a' : 'rgba(255,90,90,0.3)'; g.lineWidth = 3; for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(cx + 30, cy - 18, 8 + i * 10, -1.1, 0.4); g.stroke(); }
+      g.strokeStyle = '#e9edf2'; g.lineWidth = 3; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + 72 + s * 14, cy + 34, 11, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(cx + 69, cy + 34); g.lineTo(cx + 75, cy + 34); g.stroke();
+    } else if (a === 'sticker') { // 감정평가사: 단추마다 붙는 스티커
+      bg('#3a3a44', '#1c1c22'); P([[cx - 50, py + 8], [cx + 50, py + 8], [cx + 62, py + ph], [cx - 62, py + ph]], '#e8ecf2'); g.strokeStyle = '#b8c0cc'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, py + 8); g.lineTo(cx, py + ph); g.stroke();
+      for (let i = 0; i < 3; i++) { const y = py + 34 + i * 36; dot(cx, y, 7, '#c4c9d0'); g.save(); g.translate(cx, y); g.rotate(-0.3 + i * 0.25); g.fillStyle = 'rgba(240,197,58,0.95)'; g.fillRect(-13, -9, 26, 18); g.restore(); }
+    } else if (a === 'water') { // 가오카오: 물에 담그는 안경
+      bg('#4a3a30', '#1e1612'); g.fillStyle = '#d8e8f0'; g.beginPath(); g.moveTo(cx - 62, py + 100); g.quadraticCurveTo(cx, py + 152, cx + 62, py + 100); g.fill(); g.beginPath(); g.ellipse(cx, py + 100, 62, 16, 0, 0, 7); g.fill(); g.fillStyle = '#4a9ad8'; g.beginPath(); g.ellipse(cx, py + 100, 54, 12, 0, 0, 7); g.fill();
+      const dy = (Math.sin(now * 1.2) * 0.5 + 0.5) * 22; g.strokeStyle = '#1a1d26'; g.lineWidth = 4; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * 18, py + 62 + dy, 13, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(cx - 5, py + 62 + dy); g.lineTo(cx + 5, py + 62 + dy); g.stroke();
+    } else if (a === 'pulse' || a === 'screen') { // 전파 탐지기(파랑) · 화면 빛 탐지기(노랑): 탑에서 퍼지는 파동
+      const col = a === 'screen' ? '255,226,140' : '120,200,255'; bg('#1c2a3a', '#0a121c'); g.strokeStyle = '#c8d0dc'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 16, py + 132); g.lineTo(cx, py + 52); g.lineTo(cx + 16, py + 132); g.moveTo(cx - 10, py + 106); g.lineTo(cx + 10, py + 106); g.moveTo(cx - 6, py + 82); g.lineTo(cx + 6, py + 82); g.stroke(); dot(cx, py + 50, 5, blink ? '#ff4a4a' : '#7a2020');
+      for (let i = 0; i < 3; i++) { const r = 14 + ((now * 26 + i * 22) % 66); g.strokeStyle = `rgba(${col},${Math.max(0, 1 - (r - 14) / 66)})`; g.lineWidth = 3; g.beginPath(); g.arc(cx, py + 50, r, -2.6, -0.54); g.stroke(); }
+    } else if (a === 'mole') { // SAT: 수험생 사이에 섞인 감독관
+      bg('#3a4a3a', '#1a221a'); for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) { const x = px + 30 + c * 48, y = py + 56 + r * 50, m = r === 1 && c === 2; dot(x, y - 14, 9, m ? '#2a2a2a' : '#7a8a7a'); g.fillStyle = m ? '#2a2a2a' : '#7a8a7a'; g.fillRect(x - 11, y - 5, 22, 18); }
+      const s = 0.5 + 0.5 * Math.sin(now * 3); g.strokeStyle = `rgba(255,80,80,${0.4 + s * 0.6})`; g.lineWidth = 3; g.beginPath(); g.arc(px + 126, py + 100, 22, 0, 7); g.stroke();
+    } else if (a === 'spin') { // NASA: 도는 회전 의자 팔
+      bg('#1a2a4a', '#0a1020'); g.fillStyle = '#3a4a6a'; g.fillRect(cx - 6, cy, 12, 50); g.fillRect(cx - 30, cy + 48, 60, 8); const an = now * 1.6, ex = Math.cos(an) * 64, ey = Math.sin(an) * 22;
+      g.strokeStyle = '#c8d0dc'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx - ex, cy - ey); g.lineTo(cx + ex, cy + ey); g.stroke(); dot(cx + ex, cy + ey, 13, '#e9edf2'); dot(cx - ex, cy - ey, 6, '#9fb6d8'); dot(cx, cy, 8, '#5a6a8a');
+    } else if (a === 'drone') { // IIT: 고사장 위를 도는 드론
+      bg('#3a4a5a', '#1a222a'); const dx = cx + Math.sin(now * 0.7) * 54, dy = py + 46 + Math.sin(now * 1.9) * 4; P([[dx - 6, dy + 8], [dx + 6, dy + 8], [dx + 36, py + 130], [dx - 36, py + 130]], 'rgba(255,240,160,0.2)');
+      g.fillStyle = '#5a6a7a'; for (let c = 0; c < 5; c++) g.fillRect(px + 18 + c * 46, py + 126, 34, 10); g.fillStyle = '#1a1d26'; g.fillRect(dx - 14, dy - 3, 28, 9); g.strokeStyle = '#1a1d26'; g.lineWidth = 2; g.beginPath(); g.moveTo(dx - 26, dy - 6); g.lineTo(dx + 26, dy - 6); g.stroke();
+      for (const s of [-1, 1]) { g.fillStyle = 'rgba(200,210,220,0.75)'; g.beginPath(); g.ellipse(dx + s * 26, dy - 8, 12, 2.5, 0, 0, 7); g.fill(); } dot(dx, dy + 7, 2.5, '#ff3030');
+    } else bg('#2c4f86', '#0d1c38');
+  }
   function tv(g, item, now, lit) { // 선반 위 TV 화면 (640x360). 꺼져 있으면 까만 유리, 켜지면 진짜 방송처럼
     const W = 640, H = 360, F = FONT_BODY; g.setTransform(1, 0, 0, 1, 0, 0); g.textBaseline = 'alphabetic';
     if (!lit) { let gr = g.createRadialGradient(200, 80, 10, 320, 180, 420); gr.addColorStop(0, '#24262e'); gr.addColorStop(1, '#07070a'); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.moveTo(40, 0); g.lineTo(190, 0); g.lineTo(90, H); g.lineTo(-60, H); g.fill(); return; }
@@ -322,12 +427,13 @@ const HUBUI = (() => {
     // 자료 화면
     const px = 350, py = 44, pw = 250, ph = 158; g.fillStyle = '#e9edf2'; g.fillRect(px - 3, py - 3, pw + 6, ph + 6); g.fillStyle = '#20242c'; g.fillRect(px, py, pw, ph);
     g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip();
-    if (it.icon === 'paper') { g.fillStyle = '#6b5a48'; g.fillRect(px, py, pw, ph); g.save(); g.translate(px + 125, py + 84); g.rotate(-0.08); g.fillStyle = '#f1efe6'; g.fillRect(-62, -70, 124, 150); g.fillStyle = '#3a3948'; for (let i = 0; i < 5; i++) g.fillRect(-48, -50 + i * 22, 96 - (i % 2) * 24, 5); g.strokeStyle = '#c8242a'; g.lineWidth = 6; g.beginPath(); g.arc(20, 30, 30, 0, 7); g.stroke(); g.fillStyle = '#c8242a'; g.font = `900 26px ${F}`; g.textAlign = 'center'; g.fillText('100', 20, 40); g.restore(); }
+    if (it.icon === 'wx') wxArt(g, it.art, px, py, pw, ph, now);
+    else if (it.icon === 'paper') { g.fillStyle = '#6b5a48'; g.fillRect(px, py, pw, ph); g.save(); g.translate(px + 125, py + 84); g.rotate(-0.08); g.fillStyle = '#f1efe6'; g.fillRect(-62, -70, 124, 150); g.fillStyle = '#3a3948'; for (let i = 0; i < 5; i++) g.fillRect(-48, -50 + i * 22, 96 - (i % 2) * 24, 5); g.strokeStyle = '#c8242a'; g.lineWidth = 6; g.beginPath(); g.arc(20, 30, 30, 0, 7); g.stroke(); g.fillStyle = '#c8242a'; g.font = `900 26px ${F}`; g.textAlign = 'center'; g.fillText('100', 20, 40); g.restore(); }
     else if (it.icon === 'tip') { g.fillStyle = '#2a2e36'; g.fillRect(px, py, pw, ph); for (let j = 0; j < 40; j++) { g.fillStyle = ['#4a5560', '#6b5a48', '#3a4046', '#8a7a64', '#2a2e36'][(j * 7) % 5]; g.fillRect(px + (j % 8) * 32, py + Math.floor(j / 8) * 32, 32, 32); } g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(px, py + ph - 30, pw, 30); }
     else if (it.icon === 'cuffs') { g.fillStyle = '#1c2230'; g.fillRect(px, py, pw, ph); g.fillStyle = 'rgba(255,60,60,0.5)'; g.fillRect(px, py, pw / 2, ph); g.fillStyle = 'rgba(60,100,255,0.5)'; g.fillRect(px + pw / 2, py, pw / 2, ph); g.strokeStyle = '#d9dee6'; g.lineWidth = 9; g.beginPath(); g.arc(px + 96, py + 82, 30, 0, 7); g.stroke(); g.beginPath(); g.arc(px + 160, py + 82, 30, 0, 7); g.stroke(); }
     else if (it.icon === 'stamp') { g.fillStyle = '#6b5a48'; g.fillRect(px, py, pw, ph); g.fillStyle = '#f1efe6'; g.fillRect(px + 50, py + 16, 150, 130); g.save(); g.translate(px + 125, py + 84); g.rotate(-0.14); g.strokeStyle = '#1c5a9a'; g.lineWidth = 5; g.strokeRect(-58, -22, 116, 44); g.fillStyle = '#1c5a9a'; g.font = `900 26px ${F}`; g.textAlign = 'center'; g.fillText('이상 없음', 0, 10); g.restore(); }
     else { g.fillStyle = '#d8d2c6'; g.fillRect(px, py, pw, ph); g.fillStyle = '#b08a5e'; for (let j = 0; j < 8; j++) g.fillRect(px + 14 + (j % 4) * 60, py + 56 + Math.floor(j / 4) * 52, 44, 26); g.fillStyle = '#3f5f4a'; g.fillRect(px + 40, py + 10, 170, 30); g.strokeStyle = '#15161a'; g.lineWidth = 7; g.strokeRect(px + 78, py + 70, 40, 26); g.strokeRect(px + 132, py + 70, 40, 26); g.beginPath(); g.moveTo(px + 118, py + 80); g.lineTo(px + 132, py + 80); g.stroke(); }
-    g.restore(); g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(px, py + ph - 22, 96, 22); g.fillStyle = '#ffffff'; g.font = `500 12px ${F}`; g.textAlign = 'left'; g.fillText(it.cap || '자료 화면', px + 8, py + ph - 7);
+    g.restore(); const capT = it.cap || '자료 화면'; g.font = `500 12px ${F}`; g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(px, py + ph - 22, Math.min(pw, Math.max(96, g.measureText(capT).width + 16)), 22); g.fillStyle = '#ffffff'; g.textAlign = 'left'; g.fillText(capT, px + 8, py + ph - 7);
     // 방송사 표지와 시계
     g.fillStyle = '#e9edf2'; g.fillRect(18, 14, 52, 24); g.fillStyle = '#10234a'; g.font = `900 18px ${F}`; g.textAlign = 'center'; g.fillText('GSN', 44, 33); g.fillStyle = '#ffffff'; g.font = `700 14px ${F}`; g.textAlign = 'left'; g.fillText('뉴스 9', 78, 32);
     const mm = 4 + Math.floor(now / 60) % 50, ss = Math.floor(now) % 60; g.textAlign = 'right'; g.font = `700 14px ${F}`; g.fillText(`21:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`, W - 18, 32);
@@ -342,9 +448,70 @@ const HUBUI = (() => {
     g.fillStyle = 'rgba(0,0,0,0.13)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
     gr = g.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 420); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.5)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   }
+  // ---- 감독관 노트 (12-08 승민 a_note A '책상 위 노트, 쪽마다 감독관 정보 · 일종의 도감'): 쪽마다 시험 하나 — 만난 감독관의 그림·이름·지금 아는 것
+  //   시험을 한 번 보면(만나면) 그 쪽이 채워진다. 안 본 시험은 빈 쪽(???). 감독관 버릇은 승민이 고른 뒤 여기 줄을 더한다
+  const NW = 400, NH = 250, PORT = {};
+  function port(n) { if (!n) return null; if (!(n in PORT)) { PORT[n] = null; const im = new Image(); im.onload = () => { PORT[n] = im; }; im.src = 'assets/note/' + n + '.jpg?v=n1'; } return PORT[n]; }
+  function noteCast(T) { // 그 시험의 감독관들 (이름·모델이 같으면 한 칸에 ×n) + 감독관처럼 다가오는 것
+    const M = T.mech || [], out = [], tell = Math.max(T.tell || 0, typeof tune !== 'undefined' ? tune.tell_min : 0.5), QS = new URLSearchParams(location.search);
+    for (const s of T.staff || []) {
+      const D = window.PROCTOR_GEN && PROCTOR_GEN.canCarve(s.type) ? PROCTOR_GEN.modelFor(s.type, s.name) : null, key = D ? D.name : null;
+      const same = out.find(o => o.name === s.name && o.key === key && o.type === s.type); if (same) { same.n++; continue; }
+      const L = [];
+      if (s.type === 'webcam') L.push('화면 너머로 내 눈을 본다');
+      else if (T.layout === 'table' || s.type === 'holo') L.push('마주 앉아 나를 본다');
+      else if (s.fixed && M.includes('bolt')) L.push('지켜보지 않는다 · 번개만 던진다');
+      else if (s.fixed) L.push('제자리에서 움직이지 않는다');
+      else L.push(`걸어 다닌다 · 돌아보기 전 낌새 ${tell.toFixed(1)}초`);
+      if (s.type === 'alien' && M.includes('threeeyes')) L.push('등을 돌려도 세 번째 눈으로 본다');
+      if (s.type === 'reaper') L.push('이름을 세 번 부른다 · 돌아봐야 끝난다');
+      if (s.type === 'omega') L.push('스캔 박자를 읽는다');
+      out.push({ name: s.name, key, type: s.type, n: 1, lines: L });
+    }
+    if (T.id === 'afterlife') out.push({ name: '망자', key: 'ghost', type: 'ghost', n: 1, lines: ['시험지를 볼 때 다가와 물을 떨군다', '그때 올려다보면 들킨다'] });
+    if (T.id === 'gods' && QS.get('medusa') !== 'old' && QS.get('venue') !== 'old') out.push({ name: '메두사', key: 'medusa1', type: 'medusa', n: 1, lines: ['돌아다니다 내 책상 앞에 와서 시험지를 본다', '그때 눈이 마주치면 3초 굳는다'] });
+    if (M.includes('mole')) out.push({ name: '숨은 감독관', key: null, type: 'mole', n: 1, lines: ['수험생 사이에 섞여 앉아 있다'] });
+    return out.slice(0, 4);
+  }
+  function noteFace(k, e, x, y, w, h) { // 사진처럼 붙인 그림 (모델이 없는 감독관은 연필 그림)
+    const b = k.b; b.save(); b.translate(x + w / 2, y + h / 2); b.rotate(((e.name.length * 7) % 5 - 2) * 0.012); b.translate(-w / 2, -h / 2);
+    b.fillStyle = 'rgba(0,0,0,0.12)'; b.fillRect(1.5, 2, w, h); b.fillStyle = '#ffffff'; b.fillRect(0, 0, w, h);
+    const im = port(e.key); if (im) b.drawImage(im, 2, 2, w - 4, h - 4);
+    else { b.fillStyle = '#efe8d6'; b.fillRect(2, 2, w - 4, h - 4); b.strokeStyle = '#4a4d5a'; b.lineWidth = 1.2; const cx = w / 2;
+      if (e.type === 'robot' || e.type === 'holo') { b.strokeRect(cx - 9, 10, 18, 15); b.strokeRect(cx - 13, 28, 26, 14); b.beginPath(); b.moveTo(cx, 10); b.lineTo(cx, 5); b.stroke(); b.fillStyle = '#4a4d5a'; b.fillRect(cx - 5, 15, 3, 3); b.fillRect(cx + 2, 15, 3, 3); }
+      else if (e.type === 'webcam') { b.strokeRect(cx - 13, 12, 26, 18); b.beginPath(); b.arc(cx, 21, 5, 0, 7); b.stroke(); b.beginPath(); b.moveTo(cx - 6, 30); b.lineTo(cx - 9, 38); b.lineTo(cx + 9, 38); b.lineTo(cx + 6, 30); b.stroke(); }
+      else if (e.type === 'omega') { b.font = `700 22px ${FONT_BODY}`; b.fillStyle = '#4a4d5a'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('Ω', cx, h / 2); }
+      else { b.beginPath(); b.arc(cx, 17, 7, 0, 7); b.stroke(); b.beginPath(); b.moveTo(cx - 12, 40); b.quadraticCurveTo(cx, 22, cx + 12, 40); b.stroke(); b.font = `700 12px ${FONT_BODY}`; b.fillStyle = '#c0392b'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('?', cx + 10, 10); } }
+    b.fillStyle = 'rgba(240,225,170,0.75)'; b.fillRect(w / 2 - 9, -3, 18, 6); b.restore(); // 테이프
+  }
+  function notePage(k, t, i, x0, y0, pw, ph, met) {
+    const { T } = k, ink = '#262a36', soft = '#6a6f7c', zc = ['#7d8798', '#2a8f9a', '#7b5cc4'][Math.max(0, Math.min(2, t.act - 1))];
+    T(`No.${String(i + 1).padStart(2, '0')}`, x0 + 22, y0 + 15, 10, zc, 'left', 800);
+    if (!met) { T('???', x0 + 62, y0 + 15, 13, '#b0a890', 'left', 800); T('아직 본 적 없는 시험', x0 + pw / 2, y0 + ph / 2 - 6, 11, '#b0a890', 'center', 700); return; }
+    let fs = 13; while (k.TW(t.name, fs, 800) > pw - 70 && fs > 9) fs--; T(t.name, x0 + 62, y0 + 15, fs, ink, 'left', 800);
+    const cast = noteCast(t), rows = Math.max(1, cast.length), rh = Math.min(52, (ph - 58) / rows), fh = Math.min(44, rh - 6), fw = Math.round(fh * 0.8);
+    cast.forEach((e, j) => { const y = y0 + 30 + j * rh;
+      noteFace(k, e, x0 + 22, y + 2, fw, fh);
+      const tx = x0 + 22 + fw + 8, mw = pw - (tx - x0) - 6; T(e.n > 1 ? `${e.name} ×${e.n}` : e.name, tx, y + 9, 11, ink, 'left', 800);
+      let yy = y + 22; for (const ln of e.lines.slice(0, 2)) { let s = 9; while (k.TW(ln, s, 700) > mw && s > 7) s -= 0.5; T(ln, tx, yy, s, soft, 'left', 700); yy += 11; } });
+  }
+  function drawNotebook(k, hv, now) {
+    const { R } = k, b = k.b, W = NW, H = NH, met = G.met || {}, n = TIERS.length, spreads = Math.ceil(n / 2);
+    if (!PORT.__all) { PORT.__all = 1; ['agent', 'alien', 'athene1', 'banker', 'cnproctor', 'don1', 'don2', 'ghost', 'hr3', 'medusa1', 'proctor', 'reaper', 'sangmu1', 'suneung4', 'ta2', 'yeomra'].forEach(port); } // 처음 펼칠 때 그림을 다 받아 둔다
+    if (hv.kpage == null) { let last = 0; TIERS.forEach((t, i) => { if (met[t.id]) last = i; }); hv.kpage = Math.floor(last / 2); }
+    hv.kpage = Math.max(0, Math.min(spreads - 1, hv.kpage));
+    R(0, 0, W, H, '#2f4a3a');
+    for (const side of [0, 1]) { const x0 = side ? W / 2 + 2 : 5, pw = W / 2 - 7, y0 = 5, ph = H - 10;
+      R(x0, y0, pw, ph, '#f7f1e1'); b.fillStyle = '#d3dcec'; for (let y = y0 + 27; y < y0 + ph - 4; y += 11) b.fillRect(x0 + 4, y, pw - 8, 0.6); b.fillStyle = 'rgba(214,92,92,0.5)'; b.fillRect(x0 + 16, y0, 0.8, ph); // 줄 · 여백 선
+      const i = hv.kpage * 2 + side; if (i < n) notePage(k, TIERS[i], i, x0, y0, pw, ph - 18, !!met[TIERS[i].id]); }
+    b.fillStyle = 'rgba(0,0,0,0.16)'; b.fillRect(W / 2 - 6, 5, 10, H - 10); // 가운데 접힌 그늘
+    for (let y = 12; y < H - 8; y += 10) { b.fillStyle = '#a7adb8'; b.beginPath(); b.ellipse(W / 2 - 1, y, 4.5, 2, 0, 0, 7); b.fill(); } // 스프링
+    const dk = { bg: '#2f4a3a', col: '#2f4a3a', fg: '#ffffff', ink: '#2f4a3a' };
+    pager(k, W - 70, H - 30, hv.kpage, spreads, 'kpage', dk); // 오른쪽 쪽 아래에서 넘긴다
+  }
   function surface(view, k, hv, now, hoverXY) { // 3D 표면에 그리는 화면: 노트북 · 일정표 · 폰
     if (view === 'laptop') return laptop(k, hv, now, hoverXY);
-    btns = []; hover = hoverXY; (view === 'board' ? drawBoard : drawPhone)(k, hv, now); return btns;
+    btns = []; hover = hoverXY; (view === 'board' ? drawBoard : view === 'notebook' ? drawNotebook : drawPhone)(k, hv, now); return btns;
   }
 
   function screenFx(k, r, now) { // 모니터 느낌: 주사선, 화소 격자, 비스듬한 반사, 가장자리 어둠, 깜빡임
@@ -380,5 +547,5 @@ const HUBUI = (() => {
     else rect = WORLD.hubRect(hv.view);
     return { btns, rect };
   }
-  return { draw, laptop, surface, tv, LW, LH, BW, BH, PW, PH };
+  return { draw, laptop, surface, tv, wx: tvWx, LW, LH, BW, BH, PW, PH, NW, NH };
 })();

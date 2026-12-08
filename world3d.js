@@ -495,6 +495,11 @@ const WORLD = (() => {
       m.dust.geometry.attributes.position.needsUpdate = true; }
   }
   function makeStaff(type, role) { const m = type === 'holo' && !IV2_ROBOT ? makeHolo() : type === 'robot' || type === 'holo' ? makeRobot() : type === 'omega' ? makeOmega() : type === 'webcam' ? null : makeHuman(STAFF_LOOK[type] || STAFF_LOOK.dean); if (m) { m.type = type; m.role = role; } return m; } // role: 이름 (목각 모델을 사람마다 고를 때: 월가 상무·인사 담당)
+  // [t112] 목각 감독관의 입실 금속 탐지: 탐지봉 끝이 가리킬 내 몸 앞의 점. 왼쪽 어깨 → 오른쪽 주머니로 훑고(0.4~1.5초), 주머니에서 삑(~2.4초), 팔을 내린다(2.6~3.3초)
+  const _fk = new THREE.Vector3();
+  function friskAim(t) { const k = ease(clamp((t - 0.4) / 1.1, 0, 1)), j = t > 1.5 && t < 2.4 ? Math.sin(t * 23) * 0.015 : 0;
+    return _fk.set(EX.eye.x + lerp(-0.45, 0.12, k) + j, EX.eye.y + lerp(-0.12, -0.42, k), EX.eye.z - 0.5); }
+  function friskW(t) { return Math.min(ease(clamp((t - 0.1) / 0.35, 0, 1)), 1 - ease(clamp((t - 2.6) / 0.7, 0, 1))); }
   function poseModel(m, o) { // o: {x, y, z, yaw, moving, walk, phase, now, headYaw, headPitch, coneLen, predict, away, hidden, seated}
     if (m.holo) { m.last = o.now; return poseHolo(m, o); }
     const dt = clamp(o.now - m.last, 0, 0.1); m.last = o.now;
@@ -1271,9 +1276,10 @@ const WORLD = (() => {
       poseModel(m, { talk: !!(E.iv && E.iv.t < E.iv.ask && !E.fb), caught: !!E.caught, hold, sit: p.sit, raise: p.raise, x: p.x, y: p.y, z: p.z, scale: p.scale, yaw: p.yaw, moving: p.moving, walk: p.walk != null ? p.walk : s.walk, phase: s.phase === 'check' && s.check && s.check.stage === 'at' ? 'watch' : frisk ? 'watch' : s.phase, now, headYaw: frisk ? -(p.yaw - Math.atan2(EX.eye.x - p.x, EX.eye.z - p.z)) : headYaw, headPitch: p.headPitch,
         predict: predict && !s.asleep && !hold && !(E.evict && E.evict.plan && E.evict.t < E.evict.plan.endAll), asleep: s.asleep, away: s.away, hidden: s.out || s.blink > 0 || p.hiddenNow, seated: p.seated, coneLen: s.phase === 'watch' ? Math.max(0.6, dist - 0.55) : 3.5 });
       if (m.robot) empArm(m, s, E, now, p); // [변호사시험 3교시] AI 감독관의 EMP 총
-      if (frisk) { const W2 = EX.gadget.wand, mt = E.intro.t; if (W2.parent !== m.arms[1]) { m.arms[1].add(W2); W2.position.set(0, -1.02, 0.1); W2.rotation.set(Math.PI / 2, 0, 0); W2.scale.setScalar(0.9); }
+      const carved = !!(window.PROCTOR_GEN && window.PROCTOR_GEN.pose(m, { p, s, now, scene: EX.scene, snap: REAL ? null : SNAP, frisk, hold, real: REAL, wand: frisk ? EX.gadget.wand : null, friskT: frisk ? E.intro.t : 0, eye: EX.eye, aim: frisk ? friskAim(E.intro.t) : null, aimW: frisk ? friskW(E.intro.t) : 1 })); // [t112] 탐지봉도 넘겨 입실 검사도 목각 감독관이 한다
+      if (frisk && !carved) { const W2 = EX.gadget.wand, mt = E.intro.t; if (W2.parent !== m.arms[1]) { m.arms[1].add(W2); W2.position.set(0, -1.02, 0.1); W2.rotation.set(Math.PI / 2, 0, 0); W2.scale.setScalar(0.9); if (W2.children[3]) W2.children[3].visible = true; }
         m.arms[1].rotation.set(-1.17 + Math.sin(mt * 4.2) * 0.05, 0, 0); m.arms[0].rotation.set(0, 0, 0); W2.visible = true; }
-      if (window.PROCTOR_GEN && window.PROCTOR_GEN.pose(m, { p, s, now, scene: EX.scene, snap: REAL ? null : SNAP, frisk, hold, real: REAL })) { /* 시험판(?proctor=gen): proctor-gen.js가 생성 모델을 세웠다 */ } else
+      if (carved) { /* 목각(proctor-carve.js) 또는 시험판 생성 모델(?proctor=gen)이 세웠다 */ } else
       if (GEN_ROOM && !m.robot && m.type !== 'omega') { // 상자 몸 대신 걷는 동작이 들어간 생성 모델
         if (!m.gen) { m.gen = animMesh('proctorWalk'); if (m.gen) { m.gen.scale.setScalar(1.76); EX.scene.add(m.gen); } }
         if (m.gen) { const shown = m.root.visible; m.root.visible = false; m.gen.visible = shown;
@@ -1387,7 +1393,7 @@ const WORLD = (() => {
     draw(EX.scene, cam, now, E.stkCut ? 0 : 1); // [t107] 단추 스티커 컷(감독관 시점)은 렌즈 가장자리 그늘도 뺀다 (exam-gimmick.js STK3D)
   }
   let BAPI = null;
-  function bossApi() { return BAPI || (BAPI = { THREE, EX, bx, pivot, plane, glowMat, mat, ownMat, makeHuman, makeStaff, poseModel, canvasTex, batch, psx, RW, RH, clamp, lerp, ease, angTo, renderer: () => renderer }); } // 보스 연출이 쓰는 3D 도구
+  function bossApi() { return BAPI || (BAPI = { THREE, EX, bx, pivot, plane, glowMat, mat, ownMat, makeHuman, makeStaff, poseModel, canvasTex, batch, psx, RW, RH, clamp, lerp, ease, angTo, renderer: () => renderer, snap: REAL ? null : SNAP }); } // 보스 연출이 쓰는 3D 도구
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function pickChoice(x, y) { // 화면(640x360 좌표)에서 톡 친 자리 → 시험지 보기 번호
     if (!W.ok || !EX.scene || !EX.paper) return -1;
@@ -1505,6 +1511,8 @@ const WORLD = (() => {
     const phoneT = HUB_KEEP.phoneT || (HUB_KEEP.phoneT = canvasTex(64, 120, false)), phoneFace = plane(phone, 0.07, 0.135, new THREE.MeshBasicMaterial({ map: phoneT.t, fog: false }), 0, 0, 0.0065); hot.log.push(phoneFace.material);
     const held = pivot(sc, 0, -5, 0); held.visible = false; bx(held, 0.1, 0.16, 0.01, 0, 0, 0, 0, ownMat(0x0c0c10)); // 집어 든 폰: 카메라 앞에 든다
     const heldMail = pivot(sc, 0, -5, 0); heldMail.visible = false; // 집어 든 성적 통지표
+    const heldBook = pivot(sc, 0, -5, 0); heldBook.visible = false; // 12-08 승민 a_note A: 집어 펼친 감독관 노트 (두 쪽, 쪽마다 시험 하나의 감독관들)
+    const bookT = HUB_KEEP.bookT || (HUB_KEEP.bookT = canvasTex(800, 500, true)), bookFace = plane(heldBook, 0.24, 0.15, new THREE.MeshBasicMaterial({ map: bookT.t, fog: false }), 0, 0, 0.0035); bx(heldBook, 0.25, 0.158, 0.006, 0x2f4a3a, 0, 0, 0);
     const mailT = HUB_KEEP.mailT || (HUB_KEEP.mailT = canvasTex(PAPER_W, PAPER_H, true)), mailFace = plane(heldMail, 0.118, 0.164, new THREE.MeshBasicMaterial({ map: mailT.t, fog: false, color: 0xe6e0d2 }), 0, 0, 0); bx(heldMail, 0.118, 0.164, 0.0006, 0x2a2620, 0.003, -0.004, -0.004);
     const heldT = HUB_KEEP.heldT || (HUB_KEEP.heldT = canvasTex(504, 810, true)), heldFace = plane(held, 0.092, 0.148, new THREE.MeshBasicMaterial({ map: heldT.t, fog: false }), 0, 0, 0.0056);
     const door = pivot(sc, 0.84, 1.03, Z0 + 0.03);
@@ -1619,9 +1627,14 @@ const WORLD = (() => {
     // 책상 위 초콜릿: 누르면 집었다가 내려놓는다 (단맛은 참는 거라고 했다)
     const choco = pivot(sc, -0.76, 0.762, -0.3); choco.rotation.y = 0.45; choco.userData.action = 'choco';
     bx(choco, 0.13, 0.018, 0.055, 0x5a2c16, 0, 0.009, 0); bx(choco, 0.075, 0.02, 0.057, 0xc8302e, -0.03, 0.009, 0); bx(choco, 0.05, 0.021, 0.02, 0xf0d9a0, -0.03, 0.009, 0); for (let i = 0; i < 2; i++) bx(choco, 0.004, 0.019, 0.055, 0x3e1c0c, 0.025 + i * 0.03, 0.0095, 0);
+    // 책상 위 감독관 노트 (덮인 채): 누르면 집어서 펼친다 (12-08 승민 a_note A)
+    const book = pivot(sc, -0.17, 0.762, -0.08); book.rotation.y = 0.2; book.userData.action = 'notebook';
+    bx(book, 0.15, 0.012, 0.2, 0, 0, 0.006, 0, (hot.notebook = [ownMat(0x2f4a3a)])[0]); bx(book, 0.144, 0.009, 0.194, 0xf2ede0, 0.004, 0.0055, 0); // 표지 · 종이
+    for (let i = 0; i < 8; i++) bx(book, 0.01, 0.016, 0.007, 0x9aa0aa, -0.073, 0.008, -0.084 + i * 0.024); // 스프링
+    bx(book, 0.075, 0.0015, 0.04, 0xf4efe2, 0.012, 0.0125, -0.045); bx(book, 0.05, 0.0018, 0.004, 0x3a3f4a, 0.012, 0.0128, -0.05); bx(book, 0.036, 0.0018, 0.004, 0x3a3f4a, 0.005, 0.0128, -0.038); // 이름표
     const cam = new THREE.PerspectiveCamera(60, RW / RH, 0.02, 30); cam.rotation.order = 'YXZ';
     HUB.mail = mail; Object.assign(HUB, { tv, tvT, tvFace, tvLamps, choco });
-    Object.assign(HUB, { screenT, boardT, boardFace, heldMail, mailT, mailFace, held, heldT, heldFace, scene: sc, cam, hot, cork, corkFace, shop, shopFace, camLed, phoneT, phone, sign, gear, bots, lensM, parcel, lidA, lidB, wallM, winMat, act: 1, sigs: {}, anchors: [
+    Object.assign(HUB, { screenT, boardT, boardFace, heldMail, mailT, mailFace, held, heldT, heldFace, heldBook, bookT, bookFace, book, scene: sc, cam, hot, cork, corkFace, shop, shopFace, camLed, phoneT, phone, sign, gear, bots, lensM, parcel, lidA, lidB, wallM, winMat, act: 1, sigs: {}, anchors: [
       ['exams', new THREE.Vector3(-0.74, 1.4, Z0 + 0.05)],
       ['gear', new THREE.Vector3(-0.42, 1.02, -0.38)],
       ['log', new THREE.Vector3(0.06, 0.84, -0.2)],
@@ -1629,14 +1642,15 @@ const WORLD = (() => {
       ['parcel', new THREE.Vector3(0.22, 1.2, -0.5)],
       ['mail', new THREE.Vector3(-0.62, 0.84, -0.02)],
       ['tv', new THREE.Vector3(0.16, 1.44, -0.5)],
+      ['notebook', new THREE.Vector3(-0.17, 0.82, -0.08)],
     ], pickables: [board, laptop, phone, door, glasses, parcel].map((o, i) => { o.userData.action = ['exams', 'gear', 'log', 'go', 'gear', 'parcel'][i]; return o; }) });
     // 카메라가 다가가는 자리: 방 전체 · 노트북 화면 · 일정표 · 폰
     const c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion();
     const poseAt = (obj, dist, lift = 0) => { obj.updateMatrixWorld(true); obj.getWorldPosition(c); obj.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); const p = c.clone().addScaledVector(n, dist); p.y += lift; return { pos: p, look: c.clone() }; };
     sc.updateMatrixWorld(true);
-    HUB.pickables.push(mail, tv, choco);
+    HUB.pickables.push(mail, tv, choco, book);
     if (HUB.bagHang) { HUB.anchors.push(['bag', new THREE.Vector3(0.56, 0.9, Z0 + 0.3)]); HUB.pickables.push(HUB.bagHang); }
-    HUB.poses = { bag: { pos: new THREE.Vector3(0.556, 0.97, -0.09), look: new THREE.Vector3(0.556, 0.38, -0.345) }, tv: (() => { const p = poseAt(tvFace, 0.36, 0); p.pos.y -= 0.075; p.look.y -= 0.022; return p; })(), mail: { pos: new THREE.Vector3(-0.56, 1.1, 0.26), look: new THREE.Vector3(-0.62, 0.76, -0.02) }, laptop: poseAt(shopFace, 0.24, 0.0), board: (() => { const p = poseAt(corkFace, 0.5, 0.0); return { pos: new THREE.Vector3(p.look.x + 0.07, p.look.y + 0.015, p.look.z + 0.52), look: p.look }; })(), phone: { pos: new THREE.Vector3(0.0, 1.12, 0.22), look: new THREE.Vector3(0.05, 0.77, -0.2) } };
+    HUB.poses = { bag: { pos: new THREE.Vector3(0.556, 0.97, -0.09), look: new THREE.Vector3(0.556, 0.38, -0.345) }, tv: (() => { const p = poseAt(tvFace, 0.36, 0); p.pos.y -= 0.075; p.look.y -= 0.022; return p; })(), mail: { pos: new THREE.Vector3(-0.56, 1.1, 0.26), look: new THREE.Vector3(-0.62, 0.76, -0.02) }, laptop: poseAt(shopFace, 0.24, 0.0), board: (() => { const p = poseAt(corkFace, 0.5, 0.0); return { pos: new THREE.Vector3(p.look.x + 0.07, p.look.y + 0.015, p.look.z + 0.52), look: p.look }; })(), phone: { pos: new THREE.Vector3(0.0, 1.12, 0.22), look: new THREE.Vector3(0.05, 0.77, -0.2) }, notebook: { pos: new THREE.Vector3(-0.15, 1.12, 0.24), look: new THREE.Vector3(-0.17, 0.77, -0.08) } };
     if (window.HUB_CARVE) window.HUB_CARVE.build(HUB, sc, { X0, X1, Z0, Z1, HY, ROOM_POSE, poseAt }); // 시안 ?hubcarve=1: 고시원 방 물건을 목각 모델로 (hub-carve.js)
     if (HUB.carve && HUB.bagKnob) HUB.bagKnob(0.687, 1.0, Z0 + 0.16); // 목각 문의 둥근 손잡이 (door.json 손잡이: x 0.62~0.76 · y 0.95~1.10 · z 벽+0.14~0.23)
   }
@@ -1731,6 +1745,8 @@ const WORLD = (() => {
     c.updateMatrixWorld();
     const ph = !!(hv && hv.view === 'phone'); HUB.held.visible = ph; HUB.phone.visible = !ph; // 폰: 책상의 폰을 집어 눈앞에 든다
     if (ph) { HUB.heldT.t.needsUpdate = true; _qb.setFromEuler(_e.set(-0.08, 0.07, 0.015, 'YXZ')); HUB.held.quaternion.copy(c.quaternion).multiply(_qb); _p.set(0.003, 0.004 - (1 - z) * 0.22, -0.167).applyQuaternion(c.quaternion); HUB.held.position.copy(c.position).add(_p); HUB.held.updateMatrixWorld(true); }
+    const nb = !!(hv && hv.view === 'notebook'); HUB.heldBook.visible = nb; HUB.book.visible = !nb; // 노트: 책상의 노트를 집어 펼쳐 든다
+    if (nb) { HUB.bookT.t.needsUpdate = true; _qb.setFromEuler(_e.set(-0.05, 0, 0, 'YXZ')); HUB.heldBook.quaternion.copy(c.quaternion).multiply(_qb); _p.set(0, 0.002 - (1 - z) * 0.24, -0.2).applyQuaternion(c.quaternion); HUB.heldBook.position.copy(c.position).add(_p); HUB.heldBook.updateMatrixWorld(true); }
     const ml = !!(hv && hv.view === 'mail'); HUB.heldMail.visible = ml; if (ml) { HUB.mail.visible = false; _qb.setFromEuler(_e.set(-0.1, -0.06, -0.035, 'YXZ')); HUB.heldMail.quaternion.copy(c.quaternion).multiply(_qb); _p.set(0, 0.002 - (1 - z) * 0.24, -0.19).applyQuaternion(c.quaternion); HUB.heldMail.position.copy(c.position).add(_p); HUB.heldMail.updateMatrixWorld(true); }
     draw(HUB.scene, c, now);
   }
@@ -1749,7 +1765,7 @@ const WORLD = (() => {
   }
   function hubRect(view) { // 다가간 노트북 화면·일정표가 화면에서 차지하는 사각형 (640x360 좌표)
     if (!W.ok || !HUB.scene) return null;
-    const face = view === 'laptop' ? HUB.shopFace : view === 'board' ? HUB.boardFace : view === 'phone' ? HUB.heldFace : view === 'mail' ? HUB.mailFace : view === 'tv' ? HUB.tvFace : null; if (!face) return null;
+    const face = view === 'laptop' ? HUB.shopFace : view === 'board' ? HUB.boardFace : view === 'phone' ? HUB.heldFace : view === 'notebook' ? HUB.bookFace : view === 'mail' ? HUB.mailFace : view === 'tv' ? HUB.tvFace : null; if (!face) return null;
     const w = face.geometry.parameters.width / 2, h = face.geometry.parameters.height / 2;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const [px, py] of [[-w, -h], [w, -h], [w, h], [-w, h]]) { _p.set(px, py, 0); face.localToWorld(_p); _p.project(HUB.cam); const sx = (_p.x + 1) / 2 * RW, sy = (1 - _p.y) / 2 * RH; x0 = Math.min(x0, sx); y0 = Math.min(y0, sy); x1 = Math.max(x1, sx); y1 = Math.max(y1, sy); }
@@ -1781,11 +1797,11 @@ const WORLD = (() => {
   function mailTex() { buildHub(); return HUB.mailT; }
   function tvTex() { buildHub(); return HUB.tvT; }
   function laptopCanvas() { buildHub(); return HUB.screenT.c; }
-  function surfaceCanvas(view) { buildHub(); return (view === 'board' ? HUB.boardT : view === 'phone' ? HUB.heldT : HUB.screenT).c; }
+  function surfaceCanvas(view) { buildHub(); return (view === 'board' ? HUB.boardT : view === 'phone' ? HUB.heldT : view === 'notebook' ? HUB.bookT : HUB.screenT).c; }
   function hubUV(x, y, view) { // 화면에서 누른 자리 → 노트북 화면 위의 위치(0~1), 화면 밖이면 null
     if (!W.ok || !HUB.scene) return null;
     ndc.set(x / RW * 2 - 1, -(y / RH * 2 - 1)); ray.setFromCamera(ndc, HUB.cam);
-    const hit = ray.intersectObject(view === 'board' ? HUB.boardFace : view === 'phone' ? HUB.heldFace : HUB.shopFace)[0]; return hit && hit.uv ? [hit.uv.x, 1 - hit.uv.y] : null;
+    const hit = ray.intersectObject(view === 'board' ? HUB.boardFace : view === 'phone' ? HUB.heldFace : view === 'notebook' ? HUB.bookFace : HUB.shopFace)[0]; return hit && hit.uv ? [hit.uv.x, 1 - hit.uv.y] : null;
   }
   function pickHub(x, y) {
     if (!W.ok || !HUB.scene) return null;

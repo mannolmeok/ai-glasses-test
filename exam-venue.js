@@ -1,6 +1,8 @@
 // [새 틀 5단계 ③ → t104] 시험장 장치 — 12-06 17:17 승민 최종안 '고친 C' 의 공통 10곳 중, 12-07 10:11 승민 피드백 뒤 남은 셋
 //   캘리포니아 탐지견: 시험 시작 전에 개가 가방 냄새를 맡고, 가방 속 장비 하나를 무작위로 물어 간다 (압수 · 조사실처럼 아주 가져감)
 //   신들의 수능 메두사: 레이더·안경 화면에 안 잡힌다 (고개를 들어 봐야 안다)
+//   12-08 승민: 총감독은 아테네(새 목각, 말도 아테네가 한다). 메두사(새 목각)는 저승 망자처럼 돌아다니는 장치 — 통로를 떠돌다가 내가 시험지를 내려다보면
+//     쉭쉭 다가와 내 책상 앞에서 시험지를 내려다본다(시험지에 뱀 그림자). 그때 고개를 들면 눈이 마주쳐 3초 굳는다. ?medusa=old 면 예전(아테나 자리에 선 메두사)
 //   12-07 뺀 것: 편입 복도 감독관 · 7급 화장실 동행 · 감정평가사 투명 칸막이 · LEET 교시마다 감독관 교대 · SAT 매수된 시험장 · GRE 멀리서 보는 관찰자 · USMLE 쉬는 시간 재검사
 //   12-07 10:44 승민: 저승 심장 저울도 뺌 (저승엔 장치가 이미 많다. '평균 의심도 구간 지키기'는 다른 시험 후보로 기록만)
 //   12-07 승민 규칙: 게임 속 사건을 글씨(라벨)로 알리지 않는다 → 모습·움직임·소리로. 감독관이 하는 말(자막)만 남긴다
@@ -10,6 +12,7 @@ const VEN = (() => {
   const Q = new URLSearchParams(location.search), ON = typeof GLASS !== 'undefined' && GLASS.ON && Q.get('venue') !== 'old';
   const KIND = { calbar: 'dog', gods: 'medusa' };
   const STONE = 3; // 임시값: 메두사와 눈이 마주치면 3초 굳음
+  const MED_OLD = Q.get('medusa') === 'old'; // 예전 메두사: 감독관 한 명이 메두사가 되어 지켜보는 동안 고개를 들면 굳음
   const D_IN = 0.8, D_BARK = 2.0, D_DIG = 2.25, D_UP = 2.75, D_OUT = 3.2, D_GONE = 4.3, D_END = 5.2, D_NONE = 3.2; // 탐지견 장면 시각 (물어 갈 때 / 빈 가방이면 D_NONE 에 끝)
   const kind = () => ON && typeof E !== 'undefined' && E && E.ven ? E.ven.kind : null;
   const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? a : b; };
@@ -30,7 +33,9 @@ const VEN = (() => {
   function start(E0, T, N) {
     E0.ven = null; if (!ON || STATE.titleBuild || !KIND[T.id]) return;
     const k = KIND[T.id], V = E0.ven = { kind: k, pt: 0 };
-    if (k === 'medusa') { const s = E0.staff.find(x => x.name === '아테나') || E0.staff.find(x => !x.fixed); if (s) { s.name = '메두사'; s.medusa = true; V.med = s; } V.stone = 0; V.meet = 0; V.n = 0; }
+    if (k === 'medusa') { V.stone = 0; V.meet = 0; V.n = 0;
+      if (MED_OLD) { const s = E0.staff.find(x => x.name === '아테나' || x.name === '아테네') || E0.staff.find(x => !x.fixed); if (s) { s.name = '메두사'; s.medusa = true; V.med = s; } }
+      else V.mz = { phase: 'roam', t: between(tune.medusa_gap_min, tune.medusa_gap_max) * 0.7, side: rng() < 0.5 ? 'L' : 'R', u: 0.86, du: -1, k: 0, stay: 0, hiss: 0, wait: 0 }; }
     else if (k === 'dog') { const P = PICK || { id: null }; PICK = null; V.took = P.id ? { id: P.id, name: P.name } : null;
       if (typeof BOON !== 'undefined' && BOON.bagGeo) BOON.bagGeo({ THREE }); // 가방 모델을 미리 읽어 둔다
       if (!E0.intro) E0.intro = { kind: 'dog', t: 0, dur: V.took ? D_END : D_NONE, took: V.took }; }
@@ -41,12 +46,32 @@ const VEN = (() => {
     const V = ON && E && E.ven; if (!V) return; V.pt += dt;
     if (V.kind === 'medusa') medStep(V, dt);
   }
-  function medStep(V, dt) { // 메두사가 나를 보는 동안 고개를 들면(시험지가 아닌 곳을 보면) 0.2초 만에 3초 굳는다
-    if (V.stone > 0) { V.stone -= dt; E.holding = false; if (V.stone <= 0) { V.stone = 0; toneAt(420, 0.08, 'triangle', 0.06); } return; }
+  const hiss = (dur, vol, delay = 0) => noiseAt(dur, vol, delay, 6200, 0.9); // 뱀 쉭쉭 (높은 잡음)
+  const stoneSfx = () => { toneAt(90, 0.45, 'sawtooth', 0.12); toneAt(60, 0.6, 'square', 0.08, 0.12); noiseAt(0.5, 0.06, 0.05, 500, 0.8); }; // 돌로 굳는 소리
+  function medStep(V, dt) { // 예전: 메두사가 나를 보는 동안 고개를 들면(시험지가 아닌 곳을 보면) 0.2초 만에 3초 굳는다 · 새: 아래 mzStep
+    if (V.stone > 0) { V.stone -= dt; E.holding = false; if (V.stone <= 0) { V.stone = 0; toneAt(420, 0.08, 'triangle', 0.06); if (E.view === 'medlook') { E.view = 'front'; E.viewT = 0; } } return; }
+    if (V.mz) return mzStep(V, V.mz, dt);
     const M = V.med, look = !!M && !M.out && !(M.blink > 0) && M.phase === 'watch', up = E.view !== 'paper';
-    if (look && up) { V.meet += dt; if (V.meet >= 0.2) { V.stone = STONE; V.meet = 0; V.n++; E.holding = false; toneAt(90, 0.45, 'sawtooth', 0.12); toneAt(60, 0.6, 'square', 0.08, 0.12); noiseAt(0.5, 0.06, 0.05, 500, 0.8); } }
+    if (look && up) { V.meet += dt; if (V.meet >= 0.2) { V.stone = STONE; V.meet = 0; V.n++; E.holding = false; stoneSfx(); } }
     else V.meet = 0;
   }
+  function mzStep(V, g, dt) { // 새 메두사 (망자와 같은 틀): 떠돌기 → (시험지를 내려다볼 때) 쉭쉭 다가오기 → 내 책상 앞에서 시험지 내려다보기 → 물러나기
+    if (E.over || E.caught || E.start > 0 || E.breakT > 0 || E.finalQ || E.intro) return;
+    if (g.phase === 'roam') {
+      g.u += g.du * dt * 0.05; if (g.u < 0.08) { g.u = 0.08; g.du = 1; } else if (g.u > 0.92) { g.u = 0.92; g.du = -1; }
+      g.t -= dt;
+      if (g.t <= 0) { if (E.view === 'paper' && E.viewT >= 1) { Object.assign(g, { phase: 'come', k: 0, from: { side: g.side, u: g.u } }); hiss(0.6, 0.05); hiss(0.4, 0.04, 0.5); } else g.t = 0.8; } // 시험지를 내려다볼 때만 다가온다
+    } else if (g.phase === 'come') { g.k += dt / 1.3;
+      if (g.k >= 1) { if (E.view !== 'paper') mzGo(g, 0); else Object.assign(g, { phase: 'over', k: 0, stay: between(tune.medusa_stay_min, tune.medusa_stay_max), hiss: 0.2 }); } // 쳐다보고 있으면 그냥 물러난다
+    } else if (g.phase === 'over') { g.k += dt; g.hiss -= dt;
+      if (g.hiss <= 0) { g.hiss = 0.6 + rng() * 0.5; hiss(0.35, 0.035); } // 머리 위에서 계속 쉭쉭
+      if (E.view === 'front' && E.viewT >= 0.35) { // 올려다봤다: 내려다보던 메두사와 눈이 마주쳐 굳는다 (그녀 얼굴을 올려다본 채로)
+        V.stone = STONE; V.n++; E.holding = false; stoneSfx(); if (WORLD.hasView && WORLD.hasView('medlook')) { E.view = 'medlook'; E.viewT = 0; } mzGo(g, 0.3); return; }
+      if (g.k >= g.stay) mzGo(g, 0);
+    } else if (g.phase === 'go') { if (g.wait > 0) { g.wait -= dt; return; } g.k += dt / 1.2;
+      if (g.k >= 1) Object.assign(g, { phase: 'roam', side: g.to.side, u: g.to.u, du: rng() < 0.5 ? 1 : -1, t: between(tune.medusa_gap_min, tune.medusa_gap_max) }); }
+  }
+  function mzGo(g, wait) { Object.assign(g, { phase: 'go', k: 0, wait, to: { side: rng() < 0.5 ? 'L' : 'R', u: 0.2 + rng() * 0.6 } }); }
 
   // ---- 메두사는 레이더·안경 화면에 안 잡힌다: 렌즈를 그리는 동안만 '그냥 서 있는' 것처럼 (3D 메두사는 그대로 돌아보고, 눈이 초록으로 빛난다) ----
   const MASK = { watch: 1, tell: 1, peek: 1, check: 1 };
@@ -65,7 +90,7 @@ const VEN = (() => {
     const V = ON && E0 && E0.ven; if (!V || E0.caught || E0.over || E0.intro) return;
     const b = k.b, W = L.W, HH = L.H;
     if (V.kind === 'medusa' && V.stone > 0) { // 돌처럼 굳는다: 시야가 잿빛 돌이 되고 금이 간다 (글씨 없음)
-      const f = Math.min(1, (STONE - V.stone) / 0.25) * Math.min(1, V.stone / 0.35);
+      const f = Math.min(1, Math.max(0, STONE - V.stone - (V.mz ? 0.35 : 0)) / 0.25) * Math.min(1, V.stone / 0.35); // 새 메두사: 눈이 마주친 뒤 0.35초는 그녀 얼굴이 보이고 그다음 잿빛으로
       b.save(); b.globalAlpha = 0.5 * f; b.fillStyle = '#8c8c86'; b.fillRect(0, 0, W, HH); b.globalAlpha = 0.6 * f; b.strokeStyle = '#3a3a36'; b.lineWidth = 2.5; b.beginPath();
       [[0.2, 0], [0.32, 0.3], [0.26, 0.55], [0.4, 1]].forEach(([u, v], i) => i ? b.lineTo(u * W, v * HH) : b.moveTo(u * W, v * HH)); [[0.82, 0], [0.7, 0.35], [0.78, 0.7], [0.66, 1]].forEach(([u, v], i) => i ? b.lineTo(u * W, v * HH) : b.moveTo(u * W, v * HH)); [[0.32, 0.3], [0.45, 0.38]].forEach(([u, v], i) => i ? b.lineTo(u * W, v * HH) : b.moveTo(u * W, v * HH)); [[0.7, 0.35], [0.58, 0.47]].forEach(([u, v], i) => i ? b.lineTo(u * W, v * HH) : b.moveTo(u * W, v * HH)); b.stroke(); b.restore();
     }
@@ -89,9 +114,42 @@ const VEN = (() => {
   function world(E0, now, A) {
     const V = ON && E0 && E0.ven, EX = A.EX; if (!EX || !EX.scene) return;
     if (DOG && DOG.sc !== EX.scene) DOG = null;
+    if (MZ3 && (!V || !V.mz || MZ3.sc !== EX.scene)) { MZ3.m.root.visible = false; if (MZ3.m.carve) MZ3.m.carve.visible = false; MZ3.shadow.visible = false; if (MZ3.sc !== EX.scene) MZ3 = null; }
     if (!V) { if (DOG) DOG.root.visible = false; return; }
-    if (V.kind === 'medusa') medusa3d(V, now, A);
+    if (V.kind === 'medusa') { if (V.mz) medusaWalk3d(E0, V, now, A); else medusa3d(V, now, A); }
     if (V.kind === 'dog') dog3d(E0, now, A);
+  }
+  let MZ3 = null;
+  function snakeShade(g, now) { // 머리 위에 선 메두사가 시험지에 드리우는 그림자: 둥근 머리 + 꿈틀대는 뱀 여덟 가닥 (글씨 없음)
+    g.clearRect(0, 0, 128, 128); const gr = g.createRadialGradient(64, 64, 6, 64, 64, 34); gr.addColorStop(0, 'rgba(0,0,0,0.66)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.fillStyle = 'rgba(0,0,0,0.5)'; g.lineCap = 'round'; g.lineWidth = 5;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + 0.2; let hx = 64, hy = 64; g.beginPath();
+      for (let k = 0; k <= 10; k++) { const r = 18 + k * 4, w = Math.sin(k * 0.9 + now * 6 + i * 1.7) * 4.5 * (k / 10); hx = 64 + Math.cos(a) * r - Math.sin(a) * w; hy = 64 + Math.sin(a) * r + Math.cos(a) * w; if (k) g.lineTo(hx, hy); else g.moveTo(hx, hy); }
+      g.stroke(); g.beginPath(); g.ellipse(hx, hy, 6, 4, a, 0, 7); g.fill(); }
+  }
+  function medusaWalk3d(E0, V, now, A) { // 새 메두사: 목각 메두사가 통로를 걷다가 내 책상 앞으로 와서 시험지를 내려다본다. 레이더·시야 부채꼴 없음
+    const EX = A.EX, g = V.mz; if (!EX.my || EX.AL == null || !EX.eye) return;
+    if (!MZ3) { const m = A.makeStaff('medusa', '메두사'); if (!m) return; if (m.cone) m.cone.visible = false; EX.scene.add(m.root);
+      const tx = A.canvasTex(128, 128, true), sh = A.plane(EX.scene, 0.46, 0.46, new A.THREE.MeshBasicMaterial({ map: tx.t, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 }), EX.my.x, 0.7468, EX.my.z - 0.1, -Math.PI / 2); sh.visible = false;
+      MZ3 = { m, sc: EX.scene, shadow: sh, tx }; }
+    if (EX.views && !EX.views.medlook) EX.views.medlook = { yaw: 0, pitch: 0.3, fov: 60 }; // 눈이 마주친 순간: 내려다보는 메두사의 얼굴
+    const m = MZ3.m, L = A.lerp, K = A.clamp, over = { x: EX.my.x, z: EX.my.z - 0.62 }, aisle = (side, u) => ({ x: (side === 'L' ? EX.AL : EX.AR) + (side === 'L' ? 0.22 : -0.22), z: L(EX.zBack, EX.zFront, u) });
+    let p, yaw, lean = 0, hp = 0.15, moving = true, pres = 0;
+    if (g.phase === 'roam') { p = aisle(g.side, g.u); yaw = g.du > 0 ? Math.PI : 0; }
+    else if (g.phase === 'come') { const a = aisle(g.from.side, g.from.u), k = A.ease(K(g.k, 0, 1)); p = { x: L(a.x, over.x, k), z: L(a.z, over.z, k) }; yaw = Math.atan2(over.x - a.x, over.z - a.z); lean = 0.12 * k; pres = k; moving = k < 0.98; }
+    else if (g.phase === 'over' || (g.phase === 'go' && g.wait > 0)) { p = V.stone > 0 ? { x: over.x, z: over.z - 0.3 } : over; yaw = Math.atan2(EX.eye.x - over.x, EX.eye.z - over.z); lean = V.stone > 0 ? 0 : 0.2; hp = V.stone > 0 ? 0.25 : 0.75; moving = false; pres = 1; } // 내 책상 너머로 몸을 숙여 시험지를 내려다본다 (시험지를 보는 동안은 화면 밖)
+    else { const b = aisle(g.to.side, g.to.u), k = A.ease(K(g.k, 0, 1)); p = { x: L(over.x, b.x, k), z: L(over.z, b.z, k) }; yaw = Math.atan2(b.x - over.x, b.z - over.z); lean = 0.2 * (1 - k); pres = 1 - k; }
+    m.root.visible = true; A.poseModel(m, { x: p.x, y: 0, z: p.z, yaw, moving, walk: now * 1.6, phase: 'stand', now, headPitch: hp, hidden: false });
+    if (m.cone) m.cone.visible = false; m.body.rotation.x = lean;
+    if (window.PROCTOR_GEN) PROCTOR_GEN.pose(m, { p: { x: p.x, y: 0, z: p.z, moving }, now, scene: EX.scene, snap: A.snap, extra: { bend: lean * 2 } });
+    const q = m.carve && m.carve.visible ? m.carve.userData : null; // 눈이 마주칠 때 노란 두 눈이 빛난다 (모델 텍스처의 눈 자리, 머리 뼈에 붙임)
+    if (q && q.B && q.D && q.D.name === 'medusa1' && MZ3.eyeHost !== m.carve) { const j = q.D.J.Head, sk = q.mesh && q.mesh.skeleton;
+      if (j != null && sk && sk.boneInverses[j]) { const em = new A.THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0, fog: false }), eg = new A.THREE.SphereGeometry(0.017, 8, 6);
+        for (const e of [[-0.048, 1.056, 0.172], [0.062, 1.058, 0.17]]) { const me = new A.THREE.Mesh(eg, em); me.position.set(e[0], e[1], e[2]).applyMatrix4(sk.boneInverses[j]); q.B[j].add(me); }
+        MZ3.eyes = em; MZ3.eyeHost = m.carve; } }
+    if (MZ3.eyes) MZ3.eyes.opacity += ((V.stone > 0 ? 1 : 0) - MZ3.eyes.opacity) * 0.35;
+    const sh = MZ3.shadow, P = EX.paper ? EX.paper.position : { x: EX.my.x, z: EX.my.z - 0.02 }; sh.visible = pres > 0.01; sh.material.opacity = 0.55 * pres;
+    if (sh.visible) { sh.position.set(P.x, 0.7468, P.z - 0.08); snakeShade(MZ3.tx.g, now); MZ3.tx.t.needsUpdate = true; }
   }
   let MED = null;
   function medusa3d(V, now, A) { // 메두사: 목각 머리 뼈에 뱀 머리카락을 붙이고, 나를 볼 때 눈이 초록으로 빛난다. 시선 뿔은 늘 끈다 (레이더에 안 잡힘)
@@ -161,5 +219,6 @@ const VEN = (() => {
     const i0 = drawIntro; drawIntro = function (k, L, E0, now) { if (E0 && E0.intro && E0.intro.kind === 'dog') return drawDogIntro(k, L, E0, now); return i0(k, L, E0, now); };
   }
 
-  return { ON, KIND, dogPick, start, step, hidden, frozen, introStep, world };
+  function medusaOn() { return kind() === 'medusa' && !!(E.ven && E.ven.mz); } // 새 메두사(돌아다니는 장치)가 있는 시험인가
+  return { ON, KIND, dogPick, start, step, hidden, frozen, introStep, world, medusaOn };
 })();
