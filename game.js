@@ -573,6 +573,7 @@ function newStaff(d, i, T, extra) {
   if (s.visit === 'drop') { s.out = true; s.outT = between(tune.visit_out_min, tune.visit_out_max) * 0.6; } // 밖에 있다가 불쑥 들어온다
   if (s.visit === 'coffee') s.inT = between(tune.visit_in_min, tune.visit_in_max);                          // 있다가 커피 가지러 나간다
   if (s.type === 'webcam') s.dur = between(tune.webcam_off_min, tune.webcam_off_max);
+  PATROL.init(s, d, T); // [t113 시안 ?patrol=1] 감독관 버릇 하나씩 (같은 얼굴은 같은 버릇)
   return s;
 }
 function makeStaff(T, ti) { const a = T.staff.map((d, i) => newStaff(d, i, T)); if (ti === 0) a[0].dur += 1.5;
@@ -743,7 +744,7 @@ function WORLD_LAYOUT(T) { return T.room === 'home' ? 'home' : T.layout === 'tab
 const BREATH_BTN = { x: 20, y: 286, w: 92, h: 26 }; // [용궁] 숨쉬기 버튼 (렌즈 화면 좌표)
 const OMEN_T = 0.6;
 function omenOf(s) { return s.pre === true && (s.phase === 'stand' || s.phase === 'walk') && !s.out && !(s.blink > 0) ? clamp(1 - (s.dur - s.t) / OMEN_T, 0, 1) : 0; } // 0~1: 곧 돌아본다는 예감의 세기
-function setPhase(s, ph, dur) { s.phase = ph; s.t = 0; s.dur = dur; s.pre = null; ITEMS.onPhase(s, ph); GLASS.onPhase(s, ph); }
+function setPhase(s, ph, dur) { s.phase = ph; s.t = 0; s.dur = dur; s.pre = null; ITEMS.onPhase(s, ph); GLASS.onPhase(s, ph); PATROL.onPhase(s, ph); }
 function tellTime(s, T) { return Math.max(T.tell, tune.tell_min) + G.gear.predict * tune.predict_bonus + (s.type === 'reaper' ? G.gear.candle * tune.candle_bonus : 0) + ITEMS.tellAdd(); }
 function footstep(s, near1) {
   if (s.type === 'reaper' || s.type === 'omega' || s.type === 'webcam') return; // 저승사자는 발소리가 없다
@@ -780,7 +781,7 @@ function stepStaff(s, T, dt) {
   if (s.phase === 'call') { s.t += dt; return; } // [저승] 내 이름을 부르는 동안은 그 자리에 서서 나를 본다(주시로 치지 않는다)
   if (s.phase === 'emp') { s.t += dt; return; } // [변호사시험 3교시] EMP 총을 겨누고 쏘는 동안은 그 자리에 서 있다 (stepEmp가 끝낸다)
   if (s.visit) { // 교수님은 불쑥 들어오고, 선생님은 커피 가지러 나간다
-    if (s.out) { s.outT -= dt; if (s.outT <= 0) { s.out = false; s.inT = between(tune.visit_in_min, tune.visit_in_max); s.u = 0.94; s.dir = -1; setPhase(s, 'walk', procDur(T.walk)); sfx.door(); flash(`${s.name} 들어옴`, PAL.bad); if (T.id === 'bac') s.sheetIn = 1.0; } return; }
+    if (s.out) { s.outT -= dt; if (s.outT <= 0) { s.out = false; s.inT = between(tune.visit_in_min, tune.visit_in_max); s.u = 0.94; s.dir = -1; setPhase(s, 'walk', procDur(T.walk)); PATROL.enter(s); sfx.door(); flash(`${s.name} 들어옴`, PAL.bad); if (T.id === 'bac') s.sheetIn = 1.0; } return; }
     s.inT -= dt;
     if (s.inT <= 0 && (s.phase === 'stand' || s.phase === 'walk')) { s.out = true; s.outT = between(tune.visit_out_min, tune.visit_out_max); sfx.door(); flash(`${s.name} 나감`, PAL.good); return; }
   }
@@ -820,6 +821,7 @@ function stepStaff(s, T, dt) {
   }
   if (s.fixed && T.mech.includes('eyeline')) return; // [AI 대면 면접] 홀로그램 면접관의 눈은 표정 분석(E.ivEv)이 정한다
   if (s.fixed) return stepFixed(s, T, dt);
+  PATROL.tick(s, T); // [t113 시안] 버릇: 걷기 첫 프레임에 걸음 길이 맞추기
   if (s.phase === 'walk' || s.phase === 'cross') { // 걸을 때만 발소리가 난다
     s.walk += dt; s.stepT += dt;
     if (s.phase === 'walk') {
@@ -829,13 +831,14 @@ function stepStaff(s, T, dt) {
     }
     if (s.stepT >= tune.footstep_gap) { s.stepT = 0; footstep(s); }
   }
-  if ((s.phase === 'stand' || s.phase === 'walk') && s.pre == null && s.dur - s.t <= OMEN_T) s.pre = s.fc && s.fc.length ? s.fc[0] === 'look' : rng() < (s.phase === 'stand' ? 0.38 : 0.5); // 돌아볼지를 0.6초 먼저 정해 둔다: 뉴럴링코의 '예감'이 이걸 느낀다
+  if ((s.phase === 'stand' || s.phase === 'walk') && s.pre == null && s.dur - s.t <= OMEN_T) { const pp = PATROL.pre(s, T); s.pre = pp != null ? pp : s.fc && s.fc.length ? s.fc[0] === 'look' : rng() < (s.phase === 'stand' ? 0.38 : 0.5); } // 돌아볼지를 0.6초 먼저 정해 둔다: 뉴럴링코의 '예감'이 이걸 느낀다
   if (s.t < s.dur) return;
   if (ITEMS.follow(s, T)) return;
   const pre = s.pre, r0 = rng(), r = s.phase === 'stand' && pre === false ? 0.38 + r0 * 0.62 : r0, tell = tellTime(s, T), warp = T.mech.includes('teleport') && s.type === 'reaper';
   if (s.phase === 'stand') {
     if (pre != null ? pre : r < 0.38) setPhase(s, 'tell', tell);
     else if (warp) teleport(s, T);
+    else if (PATROL.move(s, T, r)) { } // [t113 시안] 버릇이 정한 걸음 (담임: 세 번 움직이면 옆 줄로)
     else if (r < 0.38 + 0.62 * T.cross && !(WIDE_PATHS && aisleBusy(s, s.side === 'L' ? 'R' : 'L'))) { // 가까운 끝(앞·뒤)까지 걸어가서 반대편 통로로 건너간다
       s.from = s.side; s.crossEnd = s.u > 0.42 ? 'front' : 'back';
       const along = Math.abs((s.crossEnd === 'front' ? 0.94 : 0.06) - s.u), across = 0.22;
@@ -849,11 +852,12 @@ function stepStaff(s, T, dt) {
     if (s.fk != null ? s.fk : r < T.feint) { setPhase(s, 'stand', procDur(T.stand) * 0.6); s.away = rng() < 0.5; }
     else { setPhase(s, 'watch', T.watch); if (E && E.tier === 0) G.hints.tell = true; }
   } else if (s.phase === 'watch') {
-    if (r < 0.5 || warp) { setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; }
+    if (PATROL.afterWatch(s, T)) { } // [t113 시안] 버릇: 한 번 더 보기 · 본 뒤 건너가기
+    else if (r < 0.5 || warp) { setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; }
     else { setPhase(s, 'walk', procDur(T.walk)); s.dir = rng() < 0.5 ? -1 : 1; }
   } else if (s.phase === 'cross') {
     s.side = s.side === 'L' ? 'R' : 'L'; s.u = s.crossEnd === 'back' ? 0.06 : 0.94; s.dir = s.u > 0.5 ? -1 : 1; s.from = null;
-    setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5;
+    if (!PATROL.afterCross(s, T)) { setPhase(s, 'stand', procDur(T.stand)); s.away = rng() < 0.5; } // [t113 시안] 버릇: 건너가면 돌아보기
   }
 }
 // [블랙홀] 시공간 요동: 가끔 아직 답하지 않은 문제의 보기 순서가 섞인다 (정답 번호도 같이 바뀐다)

@@ -433,6 +433,7 @@ const ITEMS = (() => {
   const ROUTE_SEE = 1.2; // 서 있다가 움직이기 몇 초 전부터 갈 방향이 뜬다 (임시값)
   function planNext(s, ph) {
     if (s.fixed || s.bossCtl || s.type === 'webcam' || (s.fc && s.fc.length) || !E || E.layout !== 'room') return;
+    if (typeof PATROL !== 'undefined' && PATROL.noPlan(s)) return; // [t113 시안 ?patrol=1] 버릇이 있는 감독관은 미리 정하지 않는다
     const T = E.T, warp = T.mech.includes('teleport') && s.type === 'reaper';
     if (ph === 'stand') { const look = rng() < 0.38; s.pre = look;
       s.plan = look ? { act: 'look' } : warp ? { act: 'warp' } : rng() < T.cross ? { act: 'cross' } : { act: 'walk', dir: s.dir * (rng() < 0.5 ? -1 : 1) }; }

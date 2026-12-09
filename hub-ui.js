@@ -177,10 +177,11 @@ const HUBUI = (() => {
   // ---- 벽: 시험 일정표 ----
   // ---- 벽의 시험 일정표: 벽에 걸린 판 위에 직접 그린다 (400x267, 한 장에 시험 3개) ----
   const BW = 400, BH = 267;
-  function pager(k, cx, y, page, pages, key, o) { // < 1 / 3 >
-    btn(k, cx - 52, y, 28, 20, '<', page > 0 ? key + ':-1' : null, Object.assign({ off: page <= 0, size: 13 }, o));
+  function pager(k, cx, y, page, pages, key, o) { // < 1 / 3 >  (o.gap: 두 자리 쪽수면 단추 사이를 넓힌다)
+    const g = o.gap || 0;
+    btn(k, cx - 52 - g, y, 28, 20, '<', page > 0 ? key + ':-1' : null, Object.assign({ off: page <= 0, size: 13 }, o));
     k.T(`${page + 1} / ${pages}`, cx, y + 10, 12, o.ink, 'center', 800);
-    btn(k, cx + 24, y, 28, 20, '>', page < pages - 1 ? key + ':1' : null, Object.assign({ off: page >= pages - 1, size: 13 }, o));
+    btn(k, cx + 24 + g, y, 28, 20, '>', page < pages - 1 ? key + ':1' : null, Object.assign({ off: page >= pages - 1, size: 13 }, o));
   }
   function drawBoard(k, hv, now) {
     const { R, T } = k, C = PAL, w = BW, h = BH;
@@ -509,9 +510,68 @@ const HUBUI = (() => {
     const dk = { bg: '#2f4a3a', col: '#2f4a3a', fg: '#ffffff', ink: '#2f4a3a' };
     pager(k, W - 70, H - 30, hv.kpage, spreads, 'kpage', dk); // 오른쪽 쪽 아래에서 넘긴다
   }
+  // ---- t113 시안 (?patrol=1) — 12-09 승민 '망자·메두사 같은 것도 · 숫자 대신 손그림과 함께': 한 시험 한 펼침
+  //   왼쪽 쪽: 그 시험에서 나를 지켜보는 것 전부(감독관 + 감시 장치·망자·메두사…) — 번호 · 사진(없으면 연필 그림) · 이름 · 문장(patrol.js cast)
+  //   오른쪽 쪽: 같은 번호 줄에 연필 손그림 2~3칸(위에서 본 교실 지도 · 장면). 연필 선은 시험마다 한 장으로 그려 두고(SKC) 다시 쓴다
+  const SKC = {};
+  function noteWrap(k, s, maxW, size) { const out = []; let cur = ''; for (const w of s.split(' ')) { const t = cur ? cur + ' ' + w : w; if (!cur || k.TW(t, size, 700) <= maxW) cur = t; else { out.push(cur); cur = w; } } if (cur) out.push(cur); return out; }
+  function noteRows(t, W, H) { // 줄 배치: 줄마다 같은 높이 (왼쪽 글 · 오른쪽 그림이 같은 줄). 그림 칸 크기는 그 펼침에서 모두 같게
+    const rows = PATROL.cast(t), top = 33, bot = H - 37, n = Math.max(1, rows.length), rh = (bot - top) / n, bw = W / 2 - 7 - 22 - 6, bh = rh - 8, G2 = 10, GV = 8;
+    const fit = c => { let s = 0; for (const cols of [c, Math.ceil(c / 2)]) { const lines = Math.ceil(c / cols), cw = (bw - (cols - 1) * G2) / cols, ch = (bh - (lines - 1) * GV) / lines, w = Math.min(cw, ch / 1.1); if (cols === c ? w > s : w > s * 1.25) s = w; } return s; };
+    const ps = Math.min(...rows.map(e => fit(PATROL.panels(e.sb))));
+    return rows.map((e, j) => { const y = top + j * rh, c = PATROL.panels(e.sb), one = c * ps + (c - 1) * G2 <= bw + 0.01, cols = one ? c : Math.ceil(c / 2), lines = Math.ceil(c / cols), ph = Math.min(ps * 1.1, (bh - (lines - 1) * GV) / lines);
+      const big = rh >= 70, mid = rh >= 44, fh = big ? Math.min(64, rh - 18) : mid ? Math.min(44, rh - 8) : Math.max(20, rh - 8), fw = Math.round(fh * 0.8);
+      return { e, y, rh, fx: 27, fy: big ? y + 2 : y + (rh - fh) / 2 - 1, fw, fh, tilt: ((Object.keys(e.names)[0].length * 7) % 5 - 2) * 0.012, c, cols, lines, pw: ps, ph, py: y + 4 + Math.max(0, (bh - lines * ph - (lines - 1) * GV) / 2), big, mid }; }); }
+  function noteSketch(k, t, L, W, H) { // 연필 선만 그린 투명한 한 장 (번호 · 얼굴 칸 연필 그림 · 오른쪽 손그림)
+    const S = k.S || 2, key = t.id + '|' + S, hit = SKC[key]; if (hit) return hit;
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * S); cv.height = Math.round(H * S); const b = cv.getContext('2d'); b.setTransform(S, 0, 0, S, 0, 0);
+    const RX = W / 2 + 2, seed = t.id.length * 17 + (t.slot || 0), ink = '#3a3e4a';
+    const arrow = (pts) => { b.save(); b.strokeStyle = ink; b.globalAlpha = 0.7; b.lineWidth = 0.7; b.lineJoin = 'round'; b.beginPath(); pts.forEach(([x, y], i) => i ? b.lineTo(x, y) : b.moveTo(x, y)); const [x1, y1] = pts[pts.length - 1], [x0, y0] = pts[pts.length - 2], a = Math.atan2(y1 - y0, x1 - x0);
+      b.moveTo(x1 - Math.cos(a - 0.6) * 2.6, y1 - Math.sin(a - 0.6) * 2.6); b.lineTo(x1, y1); b.lineTo(x1 - Math.cos(a + 0.6) * 2.6, y1 - Math.sin(a + 0.6) * 2.6); b.stroke(); b.restore(); };
+    PATROL.legend(b, RX + 24, 11, 9, 7); // 오른쪽 쪽 위 범례: 빗금 = 내 자리
+    L.forEach((r, j) => {
+      for (const x0 of [5, RX]) { b.save(); b.strokeStyle = ink; b.globalAlpha = 0.75; b.lineWidth = 0.8; b.beginPath(); b.arc(x0 + 9, r.y + 9, 5.4, 0, 7); b.stroke(); b.restore(); } // 번호 동그라미 (글자는 매번 그린다)
+      if (!r.e.key && r.e.ic) { b.save(); b.translate(r.fx + r.fw / 2, r.fy + r.fh / 2); b.rotate(r.tilt); PATROL.icon(b, r.e.ic, -r.fw / 2 + 3, -r.fh / 2 + 3, r.fw - 6, r.fh - 6); b.restore(); }
+      const at = i => [RX + 22 + (i % r.cols) * (r.pw + 10), r.py + Math.floor(i / r.cols) * (r.ph + 8)];
+      for (let i = 0; i < r.c; i++) { const [x, y] = at(i); PATROL.sketch(b, r.e.sb, i, x, y, r.pw, r.ph, seed + j * 7 + i);
+        if (i + 1 < r.c) { const [x2, y2] = at(i + 1); if (y2 === y) arrow([[x + r.pw + 2, y + r.ph / 2], [x2 - 2, y + r.ph / 2]]); else arrow([[x + r.pw / 2, y + r.ph + 1], [x + r.pw / 2, y2 + r.ph / 2], [x2 + r.pw + 2, y2 + r.ph / 2]]); } } // 칸 사이 화살표 (두 줄이면 ㄱ자로 아래 줄로)
+      if (j + 1 < L.length) for (const x0 of [5, RX]) { b.save(); b.strokeStyle = '#8a8f9c'; b.globalAlpha = 0.45; b.lineWidth = 0.5; b.setLineDash([2, 2]); b.beginPath(); b.moveTo(x0 + 18, r.y + r.rh - 1.5); b.lineTo(x0 + W / 2 - 13, r.y + r.rh - 1.5); b.stroke(); b.restore(); }
+    });
+    return (SKC[key] = cv);
+  }
+  function drawNotebook2(k, hv) {
+    const { R, T } = k, b = k.b, W = NW, H = NH, met = G.met || {}, n = TIERS.length;
+    if (!PORT.__all) { PORT.__all = 1; ['agent', 'alien', 'athene1', 'banker', 'cnproctor', 'don1', 'don2', 'ghost', 'hr3', 'medusa1', 'proctor', 'reaper', 'sangmu1', 'suneung4', 'ta2', 'yeomra'].forEach(port); }
+    if (hv.kpage == null) { let last = 0; TIERS.forEach((t, i) => { if (met[t.id]) last = i; }); hv.kpage = last; } // 펼치면 마지막으로 본 시험
+    hv.kpage = Math.max(0, Math.min(n - 1, hv.kpage));
+    const t = TIERS[hv.kpage], ok = !!met[t.id], ink = '#262a36', soft = '#4f5462', zc = ['#7d8798', '#2a8f9a', '#7b5cc4'][Math.max(0, Math.min(2, t.act - 1))], RX = W / 2 + 2;
+    R(0, 0, W, H, '#2f4a3a');
+    for (const x0 of [5, RX]) { const pw = W / 2 - 7, y0 = 5, ph = H - 10; R(x0, y0, pw, ph, '#f7f1e1'); b.fillStyle = '#d3dcec'; for (let y = y0 + 27; y < y0 + ph - 4; y += 11) b.fillRect(x0 + 4, y, pw - 8, 0.6); b.fillStyle = 'rgba(214,92,92,0.5)'; b.fillRect(x0 + 16, y0, 0.8, ph); }
+    T(`No.${String(hv.kpage + 1).padStart(2, '0')}`, 27, 20, 10, zc, 'left', 800);
+    if (!ok) { T('???', 67, 20, 13, '#b0a890', 'left', 800); T('아직 본 적 없는 시험', W / 4 + 2, H / 2 - 6, 11, '#b0a890', 'center', 700); }
+    else {
+      let fs = 13; while (k.TW(t.name, fs, 800) > W / 2 - 80 && fs > 7) fs -= 0.5; T(t.name, 67, 20, fs, ink, 'left', 800);
+      T('내 자리', RX + 36, 15, 8, soft, 'left', 700);
+      const L = noteRows(t, W, H);
+      for (const r of L) { b.save(); b.translate(r.fx + r.fw / 2, r.fy + r.fh / 2); b.rotate(r.tilt); b.fillStyle = 'rgba(0,0,0,0.12)'; b.fillRect(-r.fw / 2 + 1.5, -r.fh / 2 + 2, r.fw, r.fh); b.fillStyle = '#ffffff'; b.fillRect(-r.fw / 2, -r.fh / 2, r.fw, r.fh); if (!r.e.key) { b.fillStyle = '#efe8d6'; b.fillRect(-r.fw / 2 + 2, -r.fh / 2 + 2, r.fw - 4, r.fh - 4); } b.restore(); } // 사진 칸 (종이)
+      b.drawImage(noteSketch(k, t, L, W, H), 0, 0, W, H);
+      L.forEach((r, j) => { const e = r.e;
+        for (const x0 of [5, RX]) T(String(j + 1), x0 + 9, r.y + 9.2, 7.5, ink, 'center', 800);
+        b.save(); b.translate(r.fx + r.fw / 2, r.fy + r.fh / 2); b.rotate(r.tilt); const im = e.key && port(e.key); if (im) b.drawImage(im, -r.fw / 2 + 2, -r.fh / 2 + 2, r.fw - 4, r.fh - 4); b.fillStyle = 'rgba(240,225,170,0.75)'; b.fillRect(-9, -r.fh / 2 - 3, 18, 6); b.restore(); // 사진 + 테이프
+        const tx = r.fx + r.fw + 7, mw = W / 2 - 7 + 5 - tx - 5, Z = r.big ? { ns: 12, ny: 10, ls: 9, ly: 24, lg: 11.5 } : r.mid ? { ns: 10.5, ny: 9, ls: 8, ly: 21, lg: 10 } : { ns: 9.5, ny: 7, ls: 7.5, ly: 16, lg: 8.2 };
+        let ns = Z.ns; const nm = e.n > 1 ? `${e.name} ×${e.n}` : e.name; while (k.TW(nm, ns, 800) > mw && ns > 7) ns -= 0.5; T(nm, tx, r.y + Z.ny, ns, ink, 'left', 800);
+        const maxL = Math.max(2, Math.min(6, Math.floor((r.rh - Z.ly + Z.lg - 3) / Z.lg))); let ls = Z.ls, lines;
+        for (;;) { lines = e.lines.flatMap(s => noteWrap(k, s, mw, ls)); if (lines.length <= maxL || ls <= 6) break; ls -= 0.5; }
+        lines.slice(0, maxL).forEach((s, i) => T(i === maxL - 1 && lines.length > maxL ? s + '…' : s, tx, r.y + Z.ly + i * Z.lg * ls / Z.ls, ls, soft, 'left', 700));
+      });
+    }
+    b.fillStyle = 'rgba(0,0,0,0.16)'; b.fillRect(W / 2 - 6, 5, 10, H - 10);
+    for (let y = 12; y < H - 8; y += 10) { b.fillStyle = '#a7adb8'; b.beginPath(); b.ellipse(W / 2 - 1, y, 4.5, 2, 0, 0, 7); b.fill(); }
+    pager(k, W - 78, H - 30, hv.kpage, n, 'kpage', { bg: '#2f4a3a', col: '#2f4a3a', fg: '#ffffff', ink: '#2f4a3a', gap: 7 });
+  }
   function surface(view, k, hv, now, hoverXY) { // 3D 표면에 그리는 화면: 노트북 · 일정표 · 폰
     if (view === 'laptop') return laptop(k, hv, now, hoverXY);
-    btns = []; hover = hoverXY; (view === 'board' ? drawBoard : view === 'notebook' ? drawNotebook : drawPhone)(k, hv, now); return btns;
+    btns = []; hover = hoverXY; (view === 'board' ? drawBoard : view === 'notebook' ? (typeof PATROL !== 'undefined' && PATROL.on ? drawNotebook2 : drawNotebook) : drawPhone)(k, hv, now); return btns; // [t113 시안 ?patrol=1] 한 시험 한 펼침 + 손그림
   }
 
   function screenFx(k, r, now) { // 모니터 느낌: 주사선, 화소 격자, 비스듬한 반사, 가장자리 어둠, 깜빡임
