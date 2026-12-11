@@ -300,7 +300,7 @@ const ITEMS = (() => {
   function watcher() { return E.staff.find(s => s.phase === 'watch' && !s.out && !(s.blink > 0) && !s.bribed); }
   function think(R, s, text) { if (R.has.thought) R.th = { text: `${s.name}: ${text}`, t: 0 }; }
   function examStart(ti, T, title) {
-    const R = { on: false, timeAdd: 0, list: [], has: {}, key: {}, uses: {}, pu: {}, part: 0, cd: {}, act: {}, aft: {}, tog: {}, togT: {}, rects: [], fs: [], q: [], fl: {}, tq: [], dn: {} };
+    const R = { on: false, timeAdd: 0, list: [], has: {}, key: {}, uses: {}, pu: {}, part: 0, cd: {}, act: {}, aft: {}, tog: {}, togT: {}, rects: [], fs: [], q: [], fl: {}, tq: [], dn: {}, pp: {}, ppS: {} };
     if (title) return R; // 타이틀 뒤에 깔리는 시험장
     const S = st(), packed = S.pack.filter(id => S.own.includes(id));
     if (T.mech.includes('human')) { R.lock = packed.filter(id => DEF[id] && DEF[id].s > 0); return R; } // 12-06 승민: 인간 인증 시험엔 장치·장비 없음 · [t110] 글씨 대신 왼쪽 장비 칸이 잠긴 채 잠깐 보인다 (drawLock)
@@ -392,6 +392,7 @@ const ITEMS = (() => {
       if (q && E.qi === c.qi && !E.ai && !E.fb && !q.final) { q.aiPick = q.answer; q.elim = [0, 1, 2, 3].filter(i => i !== q.answer).slice(0, 2); q.conf = 99; q.broker = true; completeScan(); }
       else R.camMiss = 1; } } // [t110] 이미 지나간 문제: 카메라 버튼이 빨갛게 깜빡인다
     if (R.buzz > 0) R.buzz -= dt;
+    if (R.pp) for (const id in R.pp) if (R.pp[id] > 0) R.pp[id] -= dt; // [t114] 늘 켜진 장비가 잠깐 보이는 남은 시간
     for (const z of ['matteT', 'strapT', 'candyT']) if (R[z] > 0) R[z] -= dt; // [t108] 무광 코팅·안경줄·목캔디가 일하는 중 표시
     if (R.th && (R.th.t += dt) > 2.4) R.th = null;
     for (const z of ['shot', 'camMiss', 'warpT', 'injT', 'ghostT']) if (R[z] > 0) R[z] -= dt; // [t110] 글씨 대신 보여 주는 연출의 남은 시간
@@ -554,7 +555,7 @@ const ITEMS = (() => {
     if (s.bribed) return ['매수', '#8a6a10'];
     return null;
   }
-  function leftW(E0) { const R = E0 && E0.it; return R && R.on && R.list && R.list.length && !E0.intro && !E0.caught && !E0.over ? 46 : 0; } // 왼쪽 장비 칸이 차지하는 너비 (exam-art.js 가 왼쪽 HUD 를 그만큼 민다)
+  function leftW(E0) { if (ITEMUI !== 'old') return 0; const R = E0 && E0.it; return R && R.on && R.list && R.list.length && !E0.intro && !E0.caught && !E0.over ? 46 : 0; } // 왼쪽 장비 칸이 차지하는 너비 (exam-art.js 가 왼쪽 HUD 를 그만큼 민다)
   // 도트 그림: 문자열 한 줄이 한 줄, '#' 이 한 칸. 1칸 = c 픽셀, 오른쪽 아래로 검은 그림자 한 칸
   function dots(k, pat, x, y, c, col, a = 1, flip = false, sh = 0.55) { const b = k.b, w = pat[0].length; b.save(); b.globalAlpha = a * sh; b.fillStyle = '#05060a';
     for (let pass = 0; pass < 2; pass++) { for (let r = 0; r < pat.length; r++) for (let q = 0; q < w; q++) if (pat[r][flip ? w - 1 - q : q] === '#') b.fillRect(Math.round(x + q * c + (pass ? 0 : 1)), Math.round(y + r * c + (pass ? 0 : 1)), c, c); if (!pass) { b.globalAlpha = a; b.fillStyle = col; } }
@@ -655,6 +656,76 @@ const ITEMS = (() => {
     if (R.lock0 == null) R.lock0 = t; const e = t - R.lock0; if (!(E0.start > 0) && e > 6) return; const a = E0.start > 0 ? 1 : Math.max(0, Math.min(1, (6 - e) / 1.5)), b = k.b; let yb = L.H - 14;
     for (const id of R.lock) { const d = DEF[id]; if (!d) continue; const sz = 22, y = yb - sz, x = 10; b.globalAlpha = 0.6 * a; k.R(x - 2, y - 2, sz + 4, sz + 4, '#0a0a0e'); b.globalAlpha = 0.3 * a; icon(b, d, x, y, sz); b.globalAlpha = a; k.line(x, y + sz, x + sz, y, '#e8453e', 2); yb = y - 5; } b.globalAlpha = 1;
   }
+
+  // ---- [t114] 12-11 승민: 왼쪽 가운데 아이템 칸 = 도구마다 따로 둥근 방울(어두운 반투명 받침) 위에 도구 그림(방울 한가운데) + 옆 막대(칸 수 = 쓸 수 있는 횟수, 남은 수 색)
+  //      늘 켜진 장비는 칸에 두지 않고 일이 생길 때만 방울 밑에 잠깐. 키 글씨는 컴퓨터에서만. ?itemui=old 면 예전 왼쪽 아래 네모 버튼
+  const ITEMUI = new URLSearchParams(location.search).get('itemui') === 'old' ? 'old' : 'bubble';
+  const BUB = { x: 8, cy: 200, fs: 34, fg: 6, ic: 26, bw: 3.5, bh: 10, bg: 2 }, BGRN = '#74ff8e', BARE = {};
+  const rrect = (b, x, y, w, h, r) => { b.beginPath(); b.moveTo(x + r, y); b.arcTo(x + w, y, x + w, y + h, r); b.arcTo(x + w, y + h, x, y + h, r); b.arcTo(x, y + h, x, y, r); b.arcTo(x, y, x + w, y, r); b.closePath(); };
+  function iconBare(d, px) { // 밝은 바탕 칸·위 색 띠 없이 그린 장비 그림 + 그림이 실제로 차지한 자리의 가운데 (방울 한가운데에 맞추려고)
+    const key = d.id + '@' + px + (d.m && THUMB[d.m] ? 'm' : ''); if (BARE[key]) return BARE[key];
+    const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'), BG = ['#eef1f6', '#e9ecf2'];
+    const P = new Proxy(g, { get(t0, k0) { if (k0 === 'fillRect') return (x, y, w, h) => { const fs = String(t0.fillStyle).toLowerCase(); if (BG.includes(fs) && w >= px - 0.01 && h >= px - 0.01) return; if (y <= 0.01 && w >= px - 0.01 && Math.abs(h - px * 3 / 40) < 0.05) return; t0.fillRect(x, y, w, h); }; const v = t0[k0]; return typeof v === 'function' ? v.bind(t0) : v; }, set(t0, k0, v) { t0[k0] = v; return true; } });
+    icon(P, d, 0, 0, px);
+    let x0 = px, y0 = px, x1 = -1, y1 = -1;
+    try { const a = g.getImageData(0, 0, px, px).data; for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) if (a[(y * px + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } } catch (_) { }
+    const ox = x1 >= x0 ? (x0 + x1 + 1) / 2 / px - 0.5 : 0, oy = y1 >= y0 ? (y0 + y1 + 1) / 2 / px - 0.5 : 0;
+    return (BARE[key] = { c, ox, oy });
+  }
+  function bubBar(b, x, cy, max, left) { // 남은 칸만 색 (다 있으면 초록 · 2칸 노랑 · 마지막 1칸 빨강), 쓴 칸은 빈 테
+    const w = max * (BUB.bw + BUB.bg) - BUB.bg, y = cy - BUB.bh / 2, col = left >= max ? BGRN : left === 1 ? '#ff6a5a' : '#ffd23f';
+    b.save(); rrect(b, x - 2.5, y - 2.5, w + 5, BUB.bh + 5, 3); b.fillStyle = 'rgba(6,10,8,0.5)'; b.fill(); b.restore();
+    for (let i = 0; i < max; i++) { const bx = x + i * (BUB.bw + BUB.bg); b.save();
+      if (i < left) { b.fillStyle = col; b.shadowColor = col; b.shadowBlur = 3; b.fillRect(bx, y, BUB.bw, BUB.bh); }
+      else { b.strokeStyle = 'rgba(244,247,246,0.42)'; b.lineWidth = 0.8; b.strokeRect(bx + 0.4, y + 0.4, BUB.bw - 0.8, BUB.bh - 0.8); }
+      b.restore(); }
+  }
+  function bubPic(b, d, cx, cy, s, a, sh) { const sc = (b.getTransform && b.getTransform().a) || 2, B0 = iconBare(d, Math.max(8, Math.round(s * sc)));
+    b.save(); b.globalAlpha = a; b.shadowColor = 'rgba(0,0,0,0.62)'; b.shadowBlur = sh; b.shadowOffsetY = sh * 0.66; b.drawImage(B0.c, cx - s / 2 - B0.ox * s, cy - s / 2 - B0.oy * s, s, s); b.restore(); }
+  function drawBubbles(k, L, E0, t, R, act, pas, touch, INK) {
+    const b = k.b, n = act.length, fs = BUB.fs, r = fs / 2, h = n * fs + Math.max(0, n - 1) * BUB.fg, y0 = Math.round(BUB.cy - h / 2), x = BUB.x;
+    R.rects = []; let tip = null;
+    act.forEach((d, i) => {
+      const y = y0 + i * (fs + BUB.fg), dn = R.dn[d.id] != null ? t - R.dn[d.id] : 9, wob = dn >= 0 && dn < 0.35 ? Math.round(Math.sin(dn * 55) * 3 * (1 - dn / 0.35)) : 0; // 못 쓸 때 누르면 방울이 흔들림
+      const trem = d.id === 'energy' && R.aft.energy > 0, shk = trem ? Math.round(Math.sin(t * 70)) : 0, bx = x + wob, cx = bx + r, cy = y + r;
+      const exLeft = EXAM_MAX[d.id] ? EXAM_MAX[d.id] - (R.uses[d.id] || 0) : null, ptLeft = PART_MAX[d.id] ? PART_MAX[d.id] - (R.pu[d.id] || 0) : null, left = Math.max(0, exLeft != null ? exLeft : ptLeft != null ? ptLeft : 1), max = EXAM_MAX[d.id] || PART_MAX[d.id] || 0;
+      const cd = R.cd[d.id] > 0 ? R.cd[d.id] : 0, used = max > 0 && left === 0, off = used || cd > 0 || trem;
+      const on = (d.k === 'toggle' && (d.id === 'persona' ? true : R.tog[d.id])) || R.act[d.id] > 0 || (d.k === 'hold' && holding(d.id)) || (d.id === 'beads' && R.beadsOn) || (d.id === 'elim' && R.er) || (d.id === 'flick' && typeof FLK !== 'undefined' && FLK.wait());
+      const warn = d.id === 'cam' && R.camMiss > 0 && Math.floor(t * 8) % 2 ? '#e8453e' : R.togT[d.id] > 0 && Math.floor(t * 8) % 2 ? '#f5cc4a' : null;
+      b.save(); b.beginPath(); b.arc(cx, cy, r, 0, 7); b.fillStyle = 'rgba(8,12,10,0.42)'; b.fill(); // 받침 방울 (반사 줄·덮개 없음)
+      const gr = b.createRadialGradient(cx, cy - r * 0.5, 1, cx, cy, r); gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(0.65, 'rgba(255,255,255,0.02)'); gr.addColorStop(1, 'rgba(0,0,0,0.20)'); b.fillStyle = gr; b.fill();
+      b.strokeStyle = warn || (on ? BGRN : 'rgba(255,255,255,0.42)'); b.lineWidth = warn || on ? 1.1 : 0.8; if (on && !warn) { b.shadowColor = 'rgba(116,255,142,0.9)'; b.shadowBlur = 4; } b.stroke(); b.restore();
+      const inside = f => { b.save(); b.beginPath(); b.arc(cx, cy, r - 0.6, 0, 7); b.clip(); f(); b.restore(); };
+      if (cd > 0) inside(() => { const f = Math.min(1, cd / (d.id === 'parry' ? 15 : 20)); b.fillStyle = 'rgba(0,0,0,0.55)'; b.beginPath(); b.moveTo(cx, cy); b.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); b.closePath(); b.fill(); }); // 기다리는 중: 방울 면(도구 밑)에 시계 바늘
+      if (d.id === 'cam' && R.camQ) inside(() => { const f = Math.max(0, Math.min(1, 1 - R.camQ.t / 8)); b.globalAlpha = 0.45; b.fillStyle = INK; b.fillRect(bx, y + fs * (1 - f), fs, fs * f); }); // 카메라: 브로커 풀이가 올 때까지 방울이 차오른다
+      if (trem) inside(() => { b.globalAlpha = 0.5; b.fillStyle = '#000000'; b.fillRect(bx, y, fs, fs * Math.min(1, R.aft.energy / 3)); }); // 에너지 드링크 뒤 손 떨림 3초
+      bubPic(b, d, cx + shk, cy, BUB.ic, used && !(cd > 0) ? 0.36 : off ? 0.5 : 1, 3); // 도구는 방울 위 한가운데 (잘리지 않고 밑에 그림자)
+      if (cd > 0) k.M(String(Math.ceil(cd)), cx, cy, 12, '#f4f7f6', 'center', 700);
+      if (R.fl[d.id] > 0) { b.save(); b.globalAlpha = Math.min(1, R.fl[d.id] / 0.3) * 0.6; b.beginPath(); b.arc(cx, cy, r, 0, 7); b.fillStyle = '#ffffff'; b.fill(); b.restore(); } // 쓰는 순간 반짝
+      if (d.id === 'energy' && R.act.energy > 0) { const f = Math.min(1, R.act.energy / 4); b.save(); b.strokeStyle = '#ffe14a'; b.lineWidth = 2; b.beginPath(); b.arc(cx, cy, r + 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); b.stroke(); b.restore(); } // 에너지 드링크: 남은 4초
+      if (d.id === 'cam' && R.camQ && Math.floor(t * 2) % 2) k.disc(cx + r * 0.68, cy - r * 0.68, 2, '#e8453e');
+      if (d.id === 'parry' && R.pfx && R.pfx.ok) { const f = R.pfx.t / 0.9; b.globalAlpha = 1 - f; k.ring(cx, cy, r + 3 + f * 16, INK); k.ring(cx, cy, r + 4 + f * 16, INK); b.globalAlpha = 1; } // 받아쳤다: 방울 둘레로 고리
+      const tx = bx + fs + 5;
+      if (max) bubBar(b, tx, cy, max, left);
+      else if (d.id === 'persona' || (d.k === 'toggle' && R.tog[d.id])) { const lab = d.id === 'persona' ? (R.tog.persona === 'b' ? '대담' : '신중') : 'ON', w = k.TW(lab, 8, 700) + 5;
+        b.save(); rrect(b, tx - 2.5, cy - 6.5, w, 13, 3); b.fillStyle = 'rgba(6,10,8,0.55)'; b.fill(); b.restore(); k.M(lab, tx, cy, 8, lab === 'ON' ? BGRN : '#f4f7f6', 'left', 700); }
+      if (!touch && R.key[d.id]) { b.save(); rrect(b, bx - 3, y + fs - 11, 11, 11, 3); b.fillStyle = '#1d2433'; b.fill(); b.restore(); k.T(R.key[d.id], bx + 2.5, y + fs - 5.5, 8, '#ffffff', 'center', 800); } // 키 글씨는 컴퓨터에서만
+      R.rects.push({ id: d.id, x: x - 4, y: y - 3, w: fs + 8, h: fs + 6 });
+      if (inR(STATE.hover, x - 4, y - 3, fs + 8, fs + 6)) tip = [d, cy];
+    });
+    // 늘 켜진 장비: 칸에 두지 않고, 일이 생길 때만 방울 밑에 잠깐 (진동 반지가 떨 때 · 숨은 문장이 들켰을 때 · 못 쓰게 됐을 때)
+    const gone = id => (id === 'ghost' && R.ghostUsed) || (id === 'hat' && R.hatOff) || (id === 'bribe' && R.bribeFail);
+    for (const d of pas) if (gone(d.id) && !R.ppS[d.id]) { R.ppS[d.id] = 1; R.pp[d.id] = 2.6; }
+    if (R.has.ring && R.buzz > 0) R.pp.ring = Math.max(R.pp.ring || 0, 0.7);
+    if (R.has.inject && R.injT > 0) R.pp.inject = Math.max(R.pp.inject || 0, 0.3);
+    let py = n ? y0 + h + 10 : BUB.cy - 12;
+    for (const d of pas) { if (!(R.pp[d.id] > 0)) continue; const s = 24, pr = s / 2, a = Math.min(1, R.pp[d.id] / 0.35), pcx = x + r + (d.id === 'ring' && R.buzz > 0 ? Math.sin(t * 90) * 1.5 : 0), pcy = py + pr;
+      const red = gone(d.id) || (d.id === 'inject' && R.injT > 0 && Math.floor(t * 8) % 2);
+      b.save(); b.globalAlpha = a; b.beginPath(); b.arc(pcx, pcy, pr, 0, 7); b.fillStyle = d.id === 'inject' && red ? 'rgba(232,69,62,0.55)' : 'rgba(8,12,10,0.42)'; b.fill(); b.strokeStyle = red ? '#e8453e' : 'rgba(255,255,255,0.42)'; b.lineWidth = red ? 1.1 : 0.8; b.stroke(); b.restore();
+      bubPic(b, d, pcx, pcy, 18, a * (gone(d.id) ? 0.45 : 1), 2);
+      py += s + 6; }
+    return tip;
+  }
   function drawHud(k, L, E, t) {
     const R = E && E.it; if (R && !R.on && R.lock && R.lock.length && !E.intro && !E.stairs && !E.caught && !E.over) { drawLock(k, L, E, t, R); return; }
     if (!R || !R.on || E.intro || E.stairs || E.caught || E.over) return;
@@ -698,6 +769,9 @@ const ITEMS = (() => {
     if (R.th) { const a = Math.min(1, R.th.t / 0.15, (2.4 - R.th.t) / 0.3); if (a > 0) { b.globalAlpha = a; k.TO(R.th.text, L.W / 2, L.H - 120, 11, '#e6dcff'); b.globalAlpha = 1; } }
     // 4) 왼쪽 끝 장비 버튼 (누르는 장비는 크게 아래에서부터, 늘 켜진 장비는 작게 그 위에). 휴대폰은 왼손 엄지 자리
     const list = R.list.map(id => DEF[id]).filter(Boolean), act = list.filter(isBtn), pas = list.filter(d => !isBtn(d)), x0 = 8;
+    if (ITEMUI !== 'old') { const tip = drawBubbles(k, L, E, t, R, act, pas, touch, INK); if (typeof FLK !== 'undefined') FLK.draw(k, L, INK); // [t114] 방울 칸
+      if (tip) { const [d, ty] = tip, w = Math.max(k.TW(d.n, 11, 800), k.TW(d.d, 9, 700)) + 16, x = BUB.x + BUB.fs + 26; b.globalAlpha = 0.85; k.R(x, ty - 16, w, 32, '#0a0a0e'); b.globalAlpha = 1; k.T(d.n, x + 8, ty - 7, 11, '#ffffff', 'left', 800); k.T(d.d, x + 8, ty + 8, 9, '#c9c4d8', 'left', 700); }
+      return; }
     R.rects = []; let yb = L.H - 14, tip = null;
     for (const d of act) { const sz = 30, y = yb - sz, dn = R.dn[d.id] != null ? t - R.dn[d.id] : 9, x = x0 + (dn >= 0 && dn < 0.35 ? Math.round(Math.sin(dn * 55) * 3 * (1 - dn / 0.35)) : 0), shk = d.id === 'energy' && R.aft.energy > 0 ? Math.round(Math.sin(t * 70)) : 0; // [t110] 못 쓰면 흔들림 · 손 떨림
       const exLeft = EXAM_MAX[d.id] ? EXAM_MAX[d.id] - (R.uses[d.id] || 0) : null, ptLeft = PART_MAX[d.id] ? PART_MAX[d.id] - (R.pu[d.id] || 0) : null, left = exLeft != null ? exLeft : ptLeft;
