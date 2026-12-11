@@ -1794,6 +1794,15 @@ const WORLD = (() => {
       out.push({ i, x: x - h * 0.19, y: y0, w: h * 0.38, h }); });
     return out;
   }
+  function staffHead(i) { // [t115] 말풍선: 그 감독관 머리가 화면(640x360)에서 어디인가. 목각이면 머리뼈, 아니면 몸 높이로 어림. 안 보이면 null
+    if (!W.ok || !EX.staff || !EX.cam) return null; const m = EX.staff[i]; if (!m || !m.root || !m.root.visible) return null;
+    const pj = (x, y, z) => { _p.set(x, y, z).project(EX.cam); return _p.z > 1 ? null : [(_p.x + 1) * 320, (1 - _p.y) * 180]; };
+    let g = null; m.root.traverse(o => { if (!g && o.visible && o.userData && o.userData.D && o.userData.B && o.userData.D.J && o.userData.D.J.Head != null) g = o; });
+    if (g) { const v = new THREE.Vector3().setFromMatrixPosition(g.userData.B[g.userData.D.J.Head].matrixWorld), c = pj(v.x, v.y + 0.06, v.z), ch = pj(v.x, v.y - 0.16, v.z), tp = pj(v.x, v.y + 0.30, v.z);
+      return c && ch && tp ? { x: c[0], y: c[1], chin: ch[1], top: tp[1], hw: Math.max(6, (ch[1] - tp[1]) * 0.5) } : null; }
+    _p.setFromMatrixPosition(m.root.matrixWorld); const fy = _p.y, f = pj(_p.x, fy, _p.z); _p.setFromMatrixPosition(m.root.matrixWorld); const t = pj(_p.x, fy + 1.72, _p.z); if (!f || !t) return null;
+    const h = f[1] - t[1]; if (h <= 0) return null; return { x: f[0], y: t[1] + h * 0.06, chin: t[1] + h * 0.17, top: t[1], hw: Math.max(6, h * 0.38 * 0.22) };
+  }
   function mailTex() { buildHub(); return HUB.mailT; }
   function tvTex() { buildHub(); return HUB.tvT; }
   function laptopCanvas() { buildHub(); return HUB.screenT.c; }
@@ -2080,5 +2089,5 @@ const WORLD = (() => {
   }
 
   function hasView(v) { return !!(EX && EX.views && EX.views[v]); }
-  return Object.assign(W, { projEx, exEye, hasView, init, renderExam, renderHub, renderTitle, renderFigures, renderEnding, renderTableau, pickChoice, seat, moleRect, moleSeatRect, pickHub, hubLabels, figureLabels, hubRect, hubUV, laptopCanvas, surfaceCanvas, staffRects, mailTex, tvTex, renderProbe, probeTex, probePick, probeSpot, renderStairs, layout: () => EX.layout });
+  return Object.assign(W, { projEx, exEye, hasView, init, renderExam, renderHub, renderTitle, renderFigures, renderEnding, renderTableau, pickChoice, seat, moleRect, moleSeatRect, pickHub, hubLabels, figureLabels, hubRect, hubUV, laptopCanvas, surfaceCanvas, staffRects, mailTex, tvTex, renderProbe, probeTex, probePick, probeSpot, renderStairs, staffHead, layout: () => EX.layout });
 })();

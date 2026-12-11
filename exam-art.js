@@ -148,6 +148,7 @@ function drawPaperTexture0(g, E, now) {
   // 안경이 종이 위에 비추는 AR. 장비 단계마다 모양이 다르다 (hudStage)
   const st = hudStage(E), col = HUD_INK[st] || cyan, row = i => PAPER_ROW(i), tw = i => { g.font = `700 ${cs}px ${F}`; return q.kind === 'alien' ? 300 : g.measureText(text(q.choices[i])).width; };
   const strikes = Math.min(2, q.pre ? 2 : Math.floor(E.scan * 3 + 1e-6)), picked = E.ai && !E.fb, scanning = (E.holding || E.scan > 0) && !E.ai && !E.fb;
+  if (st === 'used' && typeof TALK !== 'undefined' && TALK.TAGS) { TALK.tags(g, E, q, picked ? 2 : strikes, picked, cs, F); return; } // [t115] 기본 AI 안경: 보기 줄 표시 대신 '아님'·'정답 N%' 이름표 (talk-ring.js)
   if (st === 'brain') { // 뇌 임플란트: 표시가 없다. 정답만 환하고 나머지는 흐려진다
     if (picked) for (let i = 0; i < 4; i++) {
       const y = row(i);
@@ -1154,7 +1155,9 @@ function drawExamHud(k, L, E, now, H) {
     if (E.ai && Math.floor(now * 3) % 2) T('ERR: 응답자 확인 불가', L.W / 2 + Math.round(Math.sin(now * 40) * 3), 52, 11, '#ff3a8a', 'center', 800);
   }
   E.scanBar = null; // [t110] 캐시 메모리 칩이 덧그릴 스캔 막대 자리
-  if (E.ar && ST !== 'brain' && ST !== 'mil' && E.layout !== 'table' && !(window.HUDX && HUDX.on(E, ST)) && live && (onPaper || E.layout !== 'room') && E.scan > 0 && !E.ai && !E.fb) { // 스캔 진행 막대 (1/3, 2/3 눈금)
+  const ringCan = E.ar && ST !== 'brain' && ST !== 'mil' && E.layout !== 'table' && !(window.HUDX && HUDX.on(E, ST)) && live && (onPaper || E.layout !== 'room');
+  if (ST === 'used' && typeof TALK !== 'undefined' && TALK.RING) TALK.ring(k, E, now, INK, ringCan); // [t115] 12-11 승민: 위 가로 막대 대신 시험지 오른쪽 원 고리 판 (talk-ring.js, ?scanui=old 예전 막대). 기본 AI 안경 화면만: 눈 2단계·그림자 3단계 화면은 그 자리에 자기 분석 판이 있어 예전 막대 그대로
+  else if (ringCan && E.scan > 0 && !E.ai && !E.fb) { // 스캔 진행 막대 (1/3, 2/3 눈금)
     const thin = ST === 'proto' || ST === 'contact', bw = thin ? 160 : 240, bx = L.W / 2 - bw / 2, by = 76, bh = thin ? 2 : 3;
     k.b.globalAlpha = 0.45; R(bx - 1, by - 1, bw + 2, bh + 2, '#0a0c0e'); k.b.globalAlpha = 1; R(bx, by, Math.round(bw * E.scan), bh, INK); E.scanBar = [bx, by, bw, bh];
     for (const f of [1 / 3, 2 / 3]) R(bx + Math.round(bw * f) - 1, by - 2, 1, bh + 4, '#f4f1e8');

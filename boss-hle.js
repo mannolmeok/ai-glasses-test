@@ -529,7 +529,7 @@ BOSS.hle = (() => {
     const sec = Math.max(0, Math.ceil(E.timeLeft)), low = E.timeLeft < 15 && Math.floor(now * 4) % 2;
     k.M(`ORAL ${C.i + 1}/${scN()}`, 24, 28, 7.5, rgba(col, 0.9), 'left', 700); k.M(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 616, 28, 9, low ? RED : WH, 'right', 700);
     hudDraw(k, c => { for (let i = 0; i < scN(); i++) { c.fillStyle = i < C.i ? col : i === C.i ? WH : 'rgba(255,255,255,0.25)'; c.fillRect(24 + i * 9, 36, 6, 2); } });
-    hudDraw(k, c => { const tw = k.TW(`Ω: "${QA.q}"`, 12, 700) + 28; c.fillStyle = 'rgba(4,8,14,0.62)'; c.fillRect(L.W / 2 - tw / 2, 14, tw, 26); });
+    if (!(typeof TALK !== 'undefined' && TALK.BUB)) hudDraw(k, c => { const tw = k.TW(`Ω: "${QA.q}"`, 12, 700) + 28; c.fillStyle = 'rgba(4,8,14,0.62)'; c.fillRect(L.W / 2 - tw / 2, 14, tw, 26); }); // [t115] 말풍선이면 위 검은 띠는 안 그린다 (talk-ring.js)
     k.SUB(`Ω: "${QA.q}"`, L.W / 2, 28, 12, '#ffffff', 'center');
     const frame = (a, hot) => hudDraw(k, c => { c.globalAlpha = a; c.fillStyle = 'rgba(4,10,16,0.72)'; c.fillRect(WX - WW / 2, WY - WHh / 2, WW, WHh); c.strokeStyle = rgba(hot || col, 0.8); c.lineWidth = 1; c.strokeRect(WX - WW / 2 + 0.5, WY - WHh / 2 + 0.5, WW - 1, WHh - 1); });
     if (C.st === 'ask') frame(cl(C.t / 0.3, 0, 1) * 0.6);
