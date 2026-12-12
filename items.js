@@ -326,7 +326,7 @@ const ITEMS = (() => {
   function deny(d, why) { sfx.no(); const R = run(); if (R) R.dn[d.id] = now; return false; } // [t110] 12-08 승민 '글씨 대신 안경 화면·연출': 못 쓰면 그 장비 버튼이 흔들린다 (why 는 읽는 사람용)
   const EFFECT = {
     cam(R, d) { if (typeof gmkCamBlocked === 'function' && gmkCamBlocked()) return false; /* [5단계 ①] 감정평가사 스티커: 꾹 눌러 들춰야 찍힌다 (exam-gimmick.js) */ const q = cur(); if (!scanQ(q) || E.ai || E.fb || R.camQ) return deny(d, '지금은 찍을 문제가 없다'); R.camQ = { qi: E.qi, t: 8 }; R.shot = 0.3; sfx.flip(); return true; }, // [t110] 찰칵: 렌즈 둘레가 하얗게 번쩍 · 기다리는 8초는 버튼에 차오름 // [새 틀 4단계] 초소형 단추 카메라: 기다리는 동안 고개를 들어도 된다
-    flick(R, d) { if (typeof FLK !== 'undefined' && FLK.on()) { if (FLK.wait()) return FLK.fire(); if (!FLK.busy()) FLK.start(); return false; } // [t111 시안 ?flick=aim] 첫 누름은 조준(flick-aim.js), 두 번째 누름에 튕긴다 — 그때 한 번 쓴 것으로 센다
+    flick(R, d) { if (typeof FLK !== 'undefined' && FLK.on()) { if (FLK.wait()) return FLK.fire(); if (!FLK.busy()) FLK.start(); return false; } // [t111 시안 → t116 기본, ?flick=old 면 아래 예전 바로 유인] 첫 누름은 조준(flick-aim.js), 두 번째 누름에 튕긴다 — 그때 한 번 쓴 것으로 센다
       const w = watcher(); if (w) { E.sus = 1; E.source = { how: 'watch', by: w }; getCaught(); return true; } // 12-05 승민: 나를 볼 때 튕기면 적발
       const my = myU(), c = E.staff.filter(s => !s.fixed && !s.out && !s.bossCtl && !(s.blink > 0) && s.type !== 'webcam' && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'tell'));
       if (!c.length) return deny(d, '지우개를 맞힐 데가 없다');
@@ -398,7 +398,7 @@ const ITEMS = (() => {
     for (const z of ['shot', 'camMiss', 'warpT', 'injT', 'ghostT']) if (R[z] > 0) R[z] -= dt; // [t110] 글씨 대신 보여 주는 연출의 남은 시간
     if (R.pfx && (R.pfx.t += dt) > 0.9) R.pfx = null;
     for (const id in R.key) if (DEF[id].k !== 'hold' && pressed('Key' + R.key[id])) use(id);
-    if (typeof FLK !== 'undefined') FLK.step(dt); // [t111 시안 ?flick=aim] 튕기는 지우개 조준·비행·감독관 반응
+    if (typeof FLK !== 'undefined') FLK.step(dt); // [t111 시안 → t116 기본] 튕기는 지우개 조준·비행·감독관 반응
     if (R.has.beads) { const h = live && holding('beads') && !(R.cd.beads > 0) && !(R.act.freeze > 0); if (h) { if (!R.beadsOn) events.push({ type: 'item', act: 'use', id: 'beads' }); R.beadsOn = true; R.beadsT = (R.beadsT || 0) + dt; if (R.beadsT >= 5) endBeads(R); } else if (R.beadsOn) endBeads(R); }
     if (R.er && (R.er.t += dt) > 1.6) R.er = null; // 오답 지우개: 문지르는 1.6초
     if (R.has.route) for (const s of E.staff) if (!s.planOk && (s.phase === 'stand' || s.phase === 'walk' || s.phase === 'watch')) { s.planOk = true; planNext(s, s.phase); } // [t108] 동선 예측 칩: 시험 처음 자리의 감독관도

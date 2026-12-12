@@ -1,4 +1,4 @@
-// flick-aim.js — [t111 시안 · 주소 ?flick=aim] 튕기는 지우개를 직접 조준해서 튕긴다
+// flick-aim.js — [t111 시안 → t116 테스트판 기본] 튕기는 지우개를 직접 조준해서 튕긴다 (?flick=old 면 예전처럼 누르면 바로 3초 유인)
 // 12-08 승민 (다시 보기 보드 r_flick '다 — 그대로, 그사이 감독관이 돌아볼 수 있어요'):
 //   ① 장비 키(Q E R 중 지우개 자리)나 버튼을 누르면 고개가 0.3초에 내 책상 위로 내려가 손과 지우개가 보인다
 //   ② 세기 막대가 1.2초 주기로 오르내린다 → 한 번 더 누른 순간(휴대폰은 화면 아무 데나 톡)의 세기로 튕긴다
@@ -9,15 +9,16 @@
 // 조준하는 동안에도 시간은 흐르고 감독관은 움직인다. 튕기는 순간 누가 나를 보고 있으면 적발 (12-05 승민 규칙 그대로).
 // 지우개는 시험 내내 내 책상 오른쪽에 놓여 있다가, 날아간 자리에 남는다 (주우러 온 감독관이 집으면 사라짐).
 // 교실형 시험장(책상 줄이 있는 방)에서만 켜진다. 면접·집·보스는 예전처럼 누르면 바로 유인. 숫자는 다 임시값.
+// t116: 기본으로 켬. 상점에서 사서 가방에 넣은 지우개(E.it.has.flick)를 시험에서 쓸 때만 조준한다 — 기본 지급은 없다.
 // 게임 규칙은 items.js(EFFECT.flick·ptrDown·noScan·update·drawHud), 손은 me-carve.js(window.flickHand),
 // 감독관이 바라보는 자리는 world3d.js(staffPlace 의 s.lookP), 입력 막기는 game.js 가 FLK.busy() 로 본다.
 const FLK = (() => {
-  const ON = new URLSearchParams(location.search).get('flick') === 'aim';
+  const ON = new URLSearchParams(location.search).get('flick') !== 'old'; // t116 기본 켬 (?flick=aim 도 그대로 켬)
   const T = { dip: 0.3, per: 1.2, weak: 0.25, see: 0.9, back: 0.45, look: [1.5, 4], g: 9, pick: 0.7 };
   const lerp = (a, b, k) => a + (b - a) * k, ease = x => x * x * (3 - 2 * x), out = x => 1 - (1 - x) * (1 - x), cl = (v, a, b) => Math.max(a, Math.min(b, v));
   let S = null;
   function X() { const x = typeof WORLD !== 'undefined' && WORLD.flk ? WORLD.flk() : null; return x && E && x.tier === E.tier ? x : null; }
-  function on() { return ON && !!E && !!E.it && !!X(); }
+  function on() { return ON && !!E && !!E.it && !!E.it.on && !!(E.it.has && E.it.has.flick) && !!X(); } // 가방에 넣은 지우개가 있을 때만
   function st() { if (!S || S.E !== E) S = { E, st: null, t: 0, p: 0, used: false, gone: false, pick: null, path: null, si: 0, rest: null, lk: null, last: 0 }; return S; }
   function busy() { return ON && !!S && S.E === E && !!S.st; }
   function wait() { return busy() && S.st === 'aim'; }
