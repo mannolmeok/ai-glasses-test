@@ -149,7 +149,7 @@ function drawPaperTexture0(g, E, now) {
   const st = hudStage(E), col = HUD_INK[st] || cyan, row = i => PAPER_ROW(i), tw = i => { g.font = `700 ${cs}px ${F}`; return q.kind === 'alien' ? 300 : g.measureText(text(q.choices[i])).width; };
   const strikes = Math.min(2, q.pre ? 2 : Math.floor(E.scan * 3 + 1e-6)), picked = E.ai && !E.fb, scanning = (E.holding || E.scan > 0) && !E.ai && !E.fb;
   if (st === 'used' && typeof TALK !== 'undefined' && TALK.TAGS) { TALK.tags(g, E, q, picked ? 2 : strikes, picked, cs, F); return; } // [t115] 기본 AI 안경: 보기 줄 표시 대신 '아님'·'정답 N%' 이름표 (talk-ring.js)
-  if (st === 'brain') { // 뇌 임플란트: 표시가 없다. 정답만 환하고 나머지는 흐려진다
+  if (st === 'chrono') { /* [12-15 스캔 갈래 3단계부터] 시험지 위 표시(꼬리표·빛줄)는 안경 화면이 그린다 (scan-branch.js) */ } else if (st === 'brain') { // 뇌 임플란트: 표시가 없다. 정답만 환하고 나머지는 흐려진다
     if (picked) for (let i = 0; i < 4; i++) {
       const y = row(i);
       if (i !== q.aiPick) { g.globalAlpha = 0.72; g.fillStyle = bg; g.fillRect(40, y - 72, PAPER_W - 80, 98); g.globalAlpha = 1; }
@@ -497,8 +497,8 @@ function lensGlow(side, hex) {
 
 // ---- 장비 단계별 HUD: 장비가 바뀌면 화면이 바뀐다 ----
 // case(필통 속 폰) · eraser(지우개 액정): 맨눈이라 HUD가 없다. used(중고 안경)부터 안경 HUD.
-function hudStage(E) { if (E.stageForce) return E.stageForce; const lv = E.gear.lens; if (!E.ar) return lv >= 1 ? 'eraser' : 'case'; if (GLASS.ON && E.gear.lstage) return E.gear.lstage; /* [새 틀 4단계] 가장 많이 올린 안경 갈래의 화면 */ return lv >= 7 ? 'brain' : lv >= 6 ? 'contact' : lv >= 5 ? 'mil' : lv >= 4 ? 'proto' : 'used'; }
-const HUD_INK = { used: '#74ff8e', proto: '#7fe9ff', mil: '#ffb23a', contact: '#7fe9ff', brain: '#ffd678' };
+function hudStage(E) { if (E.stageForce) return E.stageForce; const lv = E.gear.lens; if (!E.ar) return lv >= 1 ? 'eraser' : 'case'; if (GLASS.ON && E.gear.lstage) return E.gear.lstage === 'chrono' && E.boss ? 'mil' : E.gear.lstage; /* [새 틀 4단계] 가장 많이 올린 안경 갈래의 화면 · [12-15] 스캔 갈래 크로노 화면은 보스전에선 예전 정찰 렌즈 화면(보스는 자기 화면을 그린다) */ return lv >= 7 ? 'brain' : lv >= 6 ? 'contact' : lv >= 5 ? 'mil' : lv >= 4 ? 'proto' : 'used'; }
+const HUD_INK = { used: '#74ff8e', proto: '#7fe9ff', mil: '#ffb23a', contact: '#7fe9ff', brain: '#ffd678', chrono: '#80e8ff' }; // chrono: [12-15] 스캔 갈래 3단계부터 (scan-branch.js)
 function choiceConf(q) { // 보기 네 개의 확신도 (고른 보기는 q.conf, 나머지는 남은 몫을 나눈다)
   const rest = 100 - q.conf, w = [0, 1, 2, 3].map(i => i === q.aiPick ? 0 : (q.elim.includes(i) ? 1 : 3) + ((i * 7 + q.aiPick * 3) % 3)), sum = w.reduce((a, b) => a + b, 0) || 1;
   const out = w.map(v => Math.floor(rest * v / sum)); out[q.aiPick] = q.conf; return out;
@@ -900,7 +900,7 @@ function drawLabFx(k, L, E, now, live) {
   if (Mm.includes('dream')) { const t = E.dreamT == null ? 9 : E.dreamT, near = t < 1.4; b.globalAlpha = 0.14 + (near ? 0.16 : 0); R(0, 0, W, HH, '#b48aff'); b.globalAlpha = 1;
     if (near) for (let y = 0; y < HH; y += 6) { b.globalAlpha = 0.25; R(Math.round(Math.sin(now * 9 + y * 0.12) * 10), y, W, 2, '#ffffff'); } b.globalAlpha = 1;
     if (live && near && !QUIET) k.SUB('(화면이 일렁인다…)', W / 2, HH - 70, 12, '#ffffff', 'center'); } // QUIET: 일렁이는 화면만
-  if (Mm.includes('loop') && live) { const x = 120, w = W - 240, y = 66, T0 = E.timeTotal || 60, t = E.partT || 0; b.globalAlpha = 0.45; R(x, y, w, 5, '#0a0c0e'); b.globalAlpha = 1;
+  if (Mm.includes('loop') && live) { const CHR = hudStage(E) === 'chrono', x = CHR ? 222 : 120, w = CHR ? 196 : W - 240, y = 66, /* [12-15] 크로노 화면: 의심 게이지와 시계 사이로 */ T0 = E.timeTotal || 60, t = E.partT || 0; b.globalAlpha = 0.45; R(x, y, w, 5, '#0a0c0e'); b.globalAlpha = 1;
     for (const a of E.loopLog || []) for (const v of a) { const px = x + Math.round(w * Math.min(1, v / T0)), ww = Math.max(3, Math.round(w * 2.4 / T0)); b.globalAlpha = 0.8; R(px - ww / 2, y - 3, ww, 11, '#ff5a5a'); b.globalAlpha = 1; }
     R(x + Math.round(w * Math.min(1, t / T0)) - 1, y - 6, 2, 17, '#ffffff'); if (!QUIET) M(`${E.part + 1}회차 · 빨간 때는 감독관이 기억한다`, x, y - 12, 7.5, '#ffffff', 'left', 500); else for (let i = 0; i < 3; i++) { const on = i <= E.part; b.globalAlpha = on ? 0.95 : 0.4; if (on) k.disc(x + 4 + i * 11, y - 12, 3.5, '#ffffff'); else k.ring(x + 4 + i * 11, y - 12, 3.5, '#ffffff'); b.globalAlpha = 1; } // QUIET: 회차는 점 셋
     const pv = E.loopPrev && E.loopPrev[E.qi]; if (pv != null && !E.fb) M(`지난번에 고른 답: ${pv + 1}번`, x + w, y - 12, 7.5, '#ffe08a', 'right', 700); }
@@ -1041,7 +1041,7 @@ function drawAnswerPanel(k, L, E, now, q) {
 }
 // ---- 서술형: 모범 답안 한 줄 읽고(위험), 그 줄을 옮겨 쓴다(안전) ----
 function drawEssayPanel(k, L, E, now, q) {
-  const es = E.es && E.es.q === q ? E.es : { done: 0, r: 0, w: 0, mem: 0 }, C1 = '#7fe9ff', x = 16, y = 66, w = 178, n = q.lines.length, h = 30 + n * 15 + 16;
+  const es = E.es && E.es.q === q ? E.es : { done: 0, r: 0, w: 0, mem: 0 }, C1 = '#7fe9ff', CHR = hudStage(E) === 'chrono', x = 16, y = CHR ? 105 : 66, w = 178, n = q.lines.length, h = 30 + n * 15 + 16; // [12-15 스캔 갈래 3단계부터] 크로노 화면은 왼쪽 위에 의심 게이지가 있어 그 밑으로 비킨다
   panelBox(k, x, y, w, h, C1, `${hudStage(E) === 'case' ? '필통 폰' : hudStage(E) === 'eraser' ? '지우개 액정' : 'AI'} 모범 답안 · ${Math.min(n, es.done + 1)} / ${n}줄`);
   q.lines.forEach((ln, i) => { const yy = y + 28 + i * 15;
     if (i < es.done) k.T('✓ ' + ln, x + 10, yy, 9, '#8fd8a8', 'left', 700);
@@ -1049,7 +1049,7 @@ function drawEssayPanel(k, L, E, now, q) {
     else { redact(k, x + 10, yy, Math.min(w - 24, k.TW(ln, 9, 700) + 10), i === es.done ? 0.55 : 0.28); if (i === es.done && es.r > 0) k.R(x + 10, yy + 6, Math.round((w - 24) * es.r), 1.5, C1); } });
   const my = y + h - 10; k.M('기억', x + 10, my, 7, '#ffffff', 'left', 500); k.b.globalAlpha = 0.3; k.R(x + 34, my - 1.5, w - 46, 3, '#ffffff'); k.b.globalAlpha = 1; k.R(x + 34, my - 1.5, Math.round((w - 46) * Math.max(0, es.mem) / tune.essay_mem), 3, es.mem < 1.5 ? '#ff6a6a' : '#ffcf5a');
   if (E.holding) k.SUB(es.mem > 0 ? '옮겨 쓰는 중' : '읽는 중…', L.W / 2, L.H - 26, 10, es.mem > 0 ? '#8dffa8' : '#ffcf7a', 'center'); else if (es.erase > 0) k.SUB('급히 지우는 중…', L.W / 2, L.H - 26, 10, '#ff9a9a', 'center');
-  { const tot = Math.round(clamp((es.done + es.w) / n, 0, 1) * 100), bx = L.W / 2 - 80; k.b.globalAlpha = 0.35; k.R(bx, 62, 160, 3, '#ffffff'); k.b.globalAlpha = 1; k.R(bx, 62, Math.round(160 * tot / 100), 3, tot >= 60 ? '#8dffa8' : '#ffcf5a'); k.M(`분량 ${tot}%`, bx + 164, 63.5, 7, '#ffffff', 'left', 500); } // 채운 분량이 곧 점수
+  { const tot = Math.round(clamp((es.done + es.w) / n, 0, 1) * 100), bw = CHR ? 130 : 160, bx = L.W / 2 - (CHR ? 80 : bw / 2); k.b.globalAlpha = 0.35; k.R(bx, 62, bw, 3, '#ffffff'); k.b.globalAlpha = 1; k.R(bx, 62, Math.round(bw * tot / 100), 3, tot >= 60 ? '#8dffa8' : '#ffcf5a'); k.M(`분량 ${tot}%`, bx + bw + 4, 63.5, 7, '#ffffff', 'left', 500); } // 채운 분량이 곧 점수
 }
 // ---- LEET 쉬는 시간: 계단 질주 ----
 function drawStairsHud(k, L, E, now) {
@@ -1098,8 +1098,9 @@ function drawExamHud(k, L, E, now, H) {
   const X = EXAM_LAYOUT, C = PAL, { R, T, TO } = k, tier = E.T;
   const live = E.start <= 0 && !E.over && !E.caught && !(E.breakT > 0), onPaper = E.view === 'paper' && E.viewT >= 1, VF = CONFIG.hud_style === 'viewfinder';
   const q = E.qs[Math.min(E.qi, E.qs.length - 1)];
-  const ST0 = hudStage(E), away = E.intro && E.intro.kind === 'water' && E.intro.t > 1.0 && E.intro.t < 3.9, deadHud = !!E.dead && ['used', 'proto', 'mil', 'contact', 'brain'].includes(ST0); // 안경을 뺏긴 동안은 맨눈
+  const ST0 = hudStage(E), away = E.intro && E.intro.kind === 'water' && E.intro.t > 1.0 && E.intro.t < 3.9, deadHud = !!E.dead && ['used', 'proto', 'mil', 'contact', 'brain', 'chrono'].includes(ST0); // 안경을 뺏긴 동안은 맨눈
   const ST = away ? 'none' : ST0, INK = HUD_INK[ST] || H.c;
+  if (ST === 'chrono' && !deadHud) SCAN.under(k, E, now); // [12-15 스캔 갈래 3단계부터] 맨 밑: 피버 감독관 잔상 · 사이드미러 창 속 그림
   if ((ST === 'used' || ST === 'mil' || ST === 'proto') && !(window.HUDTONE && HUDTONE.on)) { k.b.globalAlpha = ST === 'used' ? 0.1 : ST === 'mil' ? 0.07 : 0.03; for (let y = 1; y < L.H; y += 3) R(0, y, L.W, 1, INK); k.b.globalAlpha = 1; } // 렌즈 스캔라인: 싼 안경일수록 짙다
   if (E.pulse && (E.pulse.warn > 0 || E.pulse.active > 0) && E.pulseCut > 0) { // 탐지 전파·드론: 렌즈에 잡음
     const strong = E.pulse.active > 0, n = strong ? 26 : 9, SH = typeof ITEMS !== 'undefined' && ITEMS.shieldIns ? ITEMS.shieldIns(E) : 0; // [t108] 전파 차단 안경줄: 잡음이 렌즈 둘레의 막에서 멈춘다
@@ -1155,7 +1156,7 @@ function drawExamHud(k, L, E, now, H) {
     if (E.ai && Math.floor(now * 3) % 2) T('ERR: 응답자 확인 불가', L.W / 2 + Math.round(Math.sin(now * 40) * 3), 52, 11, '#ff3a8a', 'center', 800);
   }
   E.scanBar = null; // [t110] 캐시 메모리 칩이 덧그릴 스캔 막대 자리
-  const ringCan = E.ar && ST !== 'brain' && ST !== 'mil' && E.layout !== 'table' && !(window.HUDX && HUDX.on(E, ST)) && live && (onPaper || E.layout !== 'room');
+  const ringCan = E.ar && ST !== 'brain' && ST !== 'mil' && ST !== 'chrono' && E.layout !== 'table' && !(window.HUDX && HUDX.on(E, ST)) && live && (onPaper || E.layout !== 'room');
   if (ST === 'used' && typeof TALK !== 'undefined' && TALK.RING) TALK.ring(k, E, now, INK, ringCan); // [t115] 12-11 승민: 위 가로 막대 대신 시험지 오른쪽 원 고리 판 (talk-ring.js, ?scanui=old 예전 막대). 기본 AI 안경 화면만: 눈 2단계·그림자 3단계 화면은 그 자리에 자기 분석 판이 있어 예전 막대 그대로
   else if (ringCan && E.scan > 0 && !E.ai && !E.fb) { // 스캔 진행 막대 (1/3, 2/3 눈금)
     const thin = ST === 'proto' || ST === 'contact', bw = thin ? 160 : 240, bx = L.W / 2 - bw / 2, by = 76, bh = thin ? 2 : 3;
@@ -1211,10 +1212,11 @@ function drawExamHud(k, L, E, now, H) {
   if (E.say && !E.caught && !E.over) { const a = E.say.t < 2.4 ? 1 : Math.max(0, (3 - E.say.t) / 0.6); k.b.globalAlpha = a; const tw = k.TW(E.say.text, 11, 800) + 24; k.b.globalAlpha = a * 0.78; k.R(L.W / 2 - tw / 2, L.H - 96, tw, 20, '#0a0a0e'); k.b.globalAlpha = a; k.T(E.say.text, L.W / 2, L.H - 86, 11, E.say.col || '#ffffff', 'center', 800); k.b.globalAlpha = 1; } // 사건 알림: 검은 띠 위의 한 줄
   if (false && E.flash) { const a = E.flash.t < 1.2 ? 1 : (1.6 - E.flash.t) / 0.4; k.b.globalAlpha = a; TO(E.flash.text, L.W / 2, 96, 14, E.flash.col || C.warn); k.b.globalAlpha = 1; }
   const sec = Math.max(0, Math.ceil(E.timeLeft) - (typeof ITEMS !== 'undefined' && ITEMS.clockLag ? ITEMS.clockLag(E) : 0)); // [t108] 타이머 손목시계
-  if (deadHud) drawDeadHud(k, L, E, now, ST, sec); else if (ST !== 'none') { drawStageHud(k, L, E, now, ST, INK, sec, pl, live, q); drawStageFx(k, L, E, now, ST, INK, live, q); }
+  if (deadHud) drawDeadHud(k, L, E, now, ST, sec); else if (ST === 'chrono') { /* [12-15] 크로노 화면은 아래에서 통째로 (SCAN.drawHud) */ } else if (ST !== 'none') { drawStageHud(k, L, E, now, ST, INK, sec, pl, live, q); drawStageFx(k, L, E, now, ST, INK, live, q); }
   drawCounterFx(k, L, E, now, live);
   if (live && E.ai && !E.fb && E.gear.earbud > 0 && !E.dead && q && !q.final && q.kind !== 'essay' && Math.floor(now * 0.8) % 3 !== 2) k.SUB(`(이어폰) “…${q.aiPick + 1}번…”`, L.W / 2, L.H - 70, 10, '#e8e4da', 'center'); // AI 이어폰: 어디를 보고 있어도 답이 들린다
   if (E.runShown) T(fmtRun(E.runShown), 48, 40, 10, H.c2, 'left', 700);
+  if (ST === 'chrono' && !deadHud) SCAN.drawHud(k, E, now); else if (ST === 'used') SCAN.drawUsed(k, E, now); // [12-15 스캔 갈래] 3단계부터 '광속 크로노' 안경 화면 · 1·2단계는 지금 화면 위에 레이저·연속 표시 (scan-branch.js)
   if (ST === 'used') k.b.drawImage(rimFor('land'), 0, 0); else if (ST === 'proto') k.b.drawImage(rimFor('land', 1.16), 0, 0); // 안경테: 중고는 두껍고 시제품은 얇다. 렌즈·임플란트는 테가 없다
   if (E.boss && window.BOSS && BOSS[E.boss].hudTop) BOSS[E.boss].hudTop(k, L, E, now, H); // 보스전이 렌즈 화면 위에 덧그리는 것
   drawExamOverlays(k, L, E, now, H);

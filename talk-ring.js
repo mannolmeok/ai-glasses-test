@@ -106,13 +106,22 @@ const TALK = (() => {
   function wrapTxt(b, s, maxW, sz) { b.save(); b.font = `400 ${sz}px ${DOT}`; const ws = s.split(' '), L = []; let cur = '';
     for (const w of ws) { const t2 = cur ? cur + ' ' + w : w; if (b.measureText(t2).width > maxW && cur) { L.push(cur); cur = w; } else cur = t2; } if (cur) L.push(cur);
     const mw = Math.max(...L.map(l => b.measureText(l).width)); b.restore(); return { L, mw }; }
+  // [12-15 스캔 갈래 3단계부터] 크로노 화면은 위 양쪽에 의심 게이지·시계가 있다: 말풍선이 거기 걸릴 때만 그 밑이나 둘 사이로 비킨다 (다른 안경 화면은 그대로)
+  const CHR_BOX = [[138, 54, 218, 102], [421, 46, 531, 105]];
+  function chronoPlace(hd, maxW, place) {
+    const ML = 58, MR = W - 40, MINT = hd.mint || 62, p0 = place(ML, MR, MINT, maxW);
+    if (scene !== 'play' || !E || E.start > 0 || E.intro || E.over || E.result || typeof hudStage !== 'function' || hudStage(E) !== 'chrono') return p0;
+    const hit = p => CHR_BOX.some(([a, t, c, d]) => p.x < c && p.x + p.Lo.w > a && p.top < d && p.top + p.Lo.h > t); if (!hit(p0)) return p0;
+    const c = [place(220, 420, MINT, 180, true), place(ML, MR, 106, maxW, true)].filter(p => !hit(p)); return c.find(p => p.how === 'up') || c.find(p => p.how !== 'down') || c[0] || p0; // 둘 사이에서 머리 위 → 게이지 밑에서 머리 옆
+  }
   function bubble(b, it, hd) { // 12-11 16:02 승민: 기본은 머리 위나 머리 옆, 자리가 모자랄 때만 머리 밑
     const name = it.name, text = it.text.replace(/^["“]\s*/, '').replace(/\s*["”]$/, ''), sz = 11, nsz = 8, padX = 10, maxW = 236;
     b.save(); b.font = `400 ${nsz}px ${DOT}`; const nw = b.measureText(name).width; b.restore();
     const pill = it.pill, pw = pill ? 30 : 0;
     const lay = m0 => { const { L, mw } = wrapTxt(b, text, m0, sz); return { L, w: Math.ceil(Math.max(mw, nw + (pill ? pw + 10 : 0)) + padX * 2), h: 22 + L.length * 15 }; };
-    let Lo = lay(maxW), x = 0, top = 0, tail = null, tx0 = 0, ty0 = 0, how = '';
     const MINT = hd.mint || 62, MAXB = 322, ML = 58, MR = W - 40, GAP = 4, TL = 7, cl = (v, a, c) => Math.max(a, Math.min(c, v)); // ML: 왼쪽 가운데 장비 방울 칸(t114)을 비켜 간다
+    const P = chronoPlace(hd, maxW, place); let { Lo, x, top, tail, tx0, ty0, how } = P;
+    function place(ML, MR, MINT, maxW, loose) { let Lo = lay(maxW), x = 0, top = 0, tail = null, tx0 = 0, ty0 = 0, how = ''; // 놓을 수 있는 칸(왼쪽·오른쪽 끝, 위 끝) 안에서 머리 위 → 옆 → 밑
     const off = hd.off || hd.x < 24 || hd.x > W - 24 || hd.y < 34 || hd.y > H - 30;
     if (!off) {
       const t0 = hd.top != null ? hd.top : hd.y - (hd.chin - hd.y), hw = hd.hw != null ? hd.hw : Math.max(8, (hd.chin - t0) / 2), mid = (t0 + hd.chin) / 2;
@@ -122,13 +131,14 @@ const TALK = (() => {
         for (const sd of (hd.x <= W / 2 ? ['R', 'L'] : ['L', 'R'])) {
           const room = sd === 'R' ? MR - (hd.x + hw + GAP + TL) : (hd.x - hw - GAP - TL) - ML;
           let lo = Lo; if (lo.w > room) { if (room - padX * 2 < 100) continue; lo = lay(room - padX * 2); if (lo.w > room) continue; }
-          const st = cl(Math.round(mid - lo.h / 2), MINT, MAXB - lo.h); if (mid < st + 6 || mid > st + lo.h - 6) continue;
+          const st = cl(Math.round(mid - lo.h / 2), MINT, MAXB - lo.h); if (loose ? st + 10 > hd.chin - 4 : mid < st + 6 || mid > st + lo.h - 6) continue; // loose: 꼬리가 턱까지만 닿으면 된다
           Lo = lo; how = 'side'; tail = sd === 'R' ? 'left' : 'right'; top = st; x = sd === 'R' ? hd.x + hw + GAP + TL : hd.x - hw - GAP - TL - lo.w; ty0 = mid; break;
         }
         if (!how) { how = 'down'; tail = 'up'; top = hd.chin + 10; x = cl(hd.x - Lo.w / 2, ML, MR - Lo.w); tx0 = hd.x; } // 3) 자리가 없을 때만 머리 밑
       }
     } else { how = 'off'; x = cl(W / 2 - Lo.w / 2, ML, MR - Lo.w); top = 54; tail = 'up'; tx0 = cl(hd.x, W / 2 - Lo.w / 2 + 14, W / 2 + Lo.w / 2 - 14); } // 말한 사람이 화면 밖(앞쪽): 위 가운데, 꼬리는 그쪽으로
-    const { L, w, h } = Lo; x = Math.round(x); top = Math.round(cl(top, 46, MAXB - h));
+      return { Lo, x: Math.round(x), top: Math.round(cl(top, 46, MAXB - Lo.h)), tail, tx0, ty0, how }; }
+    const { L, w, h } = Lo;
     const fill = 'rgba(10,12,14,0.60)';
     box(b, x, top, w, h, 9, fill, 'rgba(255,255,255,0.20)');
     if (tail) { b.save(); b.fillStyle = fill; b.beginPath();

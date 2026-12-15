@@ -12,7 +12,7 @@ const GLASS = (() => {
   const BR = ['eye', 'shadow', 'hand'];
   const BN = { eye: '눈 · 스캔', shadow: '그림자 · 숨김', hand: '손 · 교란' }, BC = { eye: '#4fd6ff', shadow: '#b48cff', hand: '#ffb23a' };
   const STEP = {
-    eye: [['광각 렌즈', '스캔이 15% 빨라져'], ['실리콘밸리 시제품', '스캔 15% 더 · 긴 지문도 같은 속도로'], ['군용 정찰 렌즈', '고개를 조금만 숙여도 스캔돼서 시작이 빨라'], ['겹눈 고글', '한 번 스캔에 두 문제를 읽어'], ['사진 기억', '시험이 시작될 때 처음 세 문제가 이미 읽혀 있어']],
+    eye: [['광각 렌즈', '스캔이 15% 빨라져 · 레이저가 시험지를 훑어'], ['연속 가속', '안 들키고 이어 스캔할수록 더 빨라져'], ['피버 타임', '안 들키고 3번 연속 스캔하면 잠깐 감독관·시계가 느려져'], ['사이드미러', '시험지를 보는 동안 작은 창에 내 뒤가 보여'], ['동시 스캔', '스캔 두 번이면 다음 문제 넷을 한꺼번에 읽어']], // [12-15 스캔 갈래 1~5단계 · 승민 12-14 확정] 능력은 scan-branch.js (이름은 임시)
     shadow: [['무광 렌즈', '멀리 있는 감독관에겐 렌즈 빛이 덜 보여'], ['뿔테형 시제품', '들킬 때 의심이 25% 덜 올라'], ['스마트 콘택트렌즈', '안경을 보는 검사는 전부 통과'], ['투명 각막', '감독관이 보고 있어도 처음 1초는 의심이 안 올라'], ['없는 사람', 'CCTV, 드론, 탐지 전파가 나를 못 잡아']],
     hand: [['딴청 유도', '감독관이 나를 보는 시간이 15% 짧아져'], ['가짜 낌새', '감독관이 가끔 다른 수험생을 의심해서 그쪽에 머물러'], ['뉴럴링코 신호', '돌아보기 0.5초 전에 알려 주고, 돌아본 시선이 빨리 떠나'], ['유령 수험생', '시험마다 한 번, 감독관 하나가 10초 동안 빈자리를 확인하러 가'], ['제3의 눈', '20초마다 3초씩, 모든 감독관이 동시에 딴 데를 봐']],
   };
@@ -49,13 +49,11 @@ const GLASS = (() => {
     Object.assign(g, { lens: L, aux: A, cover: C, thirdeye: L >= 8 ? 2 : 0, clone: L >= 9 ? 3 : 0, eyedrop: L >= 6 ? 2 : 0,
       watch: 0, predict: h >= 3 ? 4 : 0, earbud: A >= 7 ? 4 : A >= 5 ? 3 : A >= 3 ? 1 : 0, candle: A >= 10 ? 2 : A >= 9 ? 1 : 0, floaty: A >= 8 ? 1 : 0,
       stealth: 0, autooff: 0, cctvjam: 0, jammer: 0, deepcam: C >= 5 ? 2 : 0, gazefix: C >= 5 ? 2 : 0, glasscase: C >= 6 ? 2 : 0, screenfilm: C >= 6 ? 2 : 0, calccover: C >= 6 ? 2 : 0, humanmod: C >= 8 ? 2 : 0, offbeat: C >= 9 ? 2 : 0,
-      bot: 0, coach: 0, wide: e >= 4 ? 1 : 0, autoscan: 0, taste: 0 });
+      bot: 0, coach: 0, wide: 0, autoscan: 0, taste: 0 }); // [12-15] 예전 눈 4단계 '한 번에 두 문제'(wide)는 새 5단계 동시 스캔으로 바뀜
     // 안경 화면 · 모양은 가장 많이 올린 갈래를 따른다 (같으면 나중에 고른 쪽)
     const S = st(); let top = null, tl = 0; S.picks.forEach(b => { const n = lv(b); if (n >= tl) { top = b; tl = n; } });
     let stage = 'used', shape = 'thick', word = 'AI 안경';
-    if (top === 'eye' && tl >= 4) { stage = 'mil'; shape = 'compound'; word = '겹눈 고글'; }
-    else if (top === 'eye' && tl === 3) { stage = 'mil'; shape = 'goggle'; word = '정찰 렌즈'; }
-    else if (top === 'eye' && tl === 2) { stage = 'proto'; shape = 'thin'; word = 'AI 안경'; }
+    if (top === 'eye' && tl >= 3) { stage = 'chrono'; shape = 'thick'; word = 'AI 안경'; } // [12-15 스캔 갈래] 3단계부터 안경 화면이 통째로 '광속 크로노' (scan-branch.js) · 1·2단계는 지금 AI 안경 화면 그대로 (예전: 2 시제품 · 3 정찰 렌즈 · 4~5 겹눈 고글)
     else if (top === 'shadow' && tl >= 3) { stage = 'contact'; shape = 'contact'; word = '콘택트렌즈'; }
     else if (top === 'hand' && tl >= 3) { stage = 'brain'; shape = null; word = tl >= 5 ? '제3의 눈' : '뉴럴링코'; }
     Object.assign(g, { lstage: stage, lshape: shape, lword: word });
@@ -70,7 +68,7 @@ const GLASS = (() => {
   }
   function afterStart(E0) {
     if (!X) return;
-    if (X.e >= 5 && !E0.boss) { let n = 0; for (const q of E0.qs) { if (n >= 3) break; if (q.final || ['listen', 'speak', 'essay'].includes(q.kind)) continue; q.pre = true; n++; } X.eye5 = n > 0; }
+    // [12-15] 예전 눈 5단계 '사진 기억'(시작할 때 처음 세 문제를 미리 읽음)은 뺐다 → 새 5단계 동시 스캔 (scan-branch.js)
     const names = BR.filter(b => X[b[0]] > 0).map(b => `${BN[b].split(' · ')[1]} ${X[b[0]]}`);
     if (names.length) X.q.push([`안경 · ${names.join(' · ')}`, BC[BR.find(b => X[b[0]] > 0)]]);
   }
@@ -83,7 +81,6 @@ const GLASS = (() => {
     if (X.q.length && typeof flash === 'function') { const [t, c] = X.q.shift(); flash(t, c); }
     const live = !(E.start > 0) && !(E.breakT > 0) && !E.finalQ && !E.caught && !E.over;
     if (!live) return;
-    if (X.eye5 && E.qi === 0 && E.qs[0] && E.qs[0].pre && !E.ai && !E.fb) { if (ITEMS.scanEnd(E.qs[0])) E.scan = 2 / 3 + 1e-6; else { E.scan = 1; E.ai = true; } X.eye5 = false; say('사진 기억 · 처음 세 문제가 이미 읽혀 있다', BC.eye); } // 다음 문제로 넘어갈 때(game.js q.pre)와 같은 방식
     if (E.boss) return;
     if (X.h >= 2) { X.fakeT -= dt; if (X.fakeT <= 0) { X.fakeT = 18 + rng() * 12; // 가짜 낌새: 감독관 하나가 다른 수험생 쪽으로 가서 머문다
       if (rng() < 0.6) { const c = freeStaff(['stand', 'walk']); if (c.length) { const s = c[Math.floor(rng() * c.length)]; sendAway(s, 3.5, true); say(`가짜 낌새 · ${s.name}이 다른 수험생을 의심한다`, BC.hand); } } } }
@@ -107,10 +104,12 @@ const GLASS = (() => {
   function adj(r, idle) { if (X && X.s >= 2) { r *= 0.75; idle *= 0.75; } return [r, idle]; } // 뿔테형 시제품
   function pulseK() { return X && X.s >= 5 ? 0 : 1; }
   function cctvOff() { return !!X && X.s >= 5; }
-  function scanK() { return X ? 1 / (1 + 0.15 * Math.min(2, X.e)) : 1; }
-  function longK(v) { return X && X.e >= 2 ? 1 : v; }
-  function paperMin() { return X && X.e >= 3 ? 0.4 : 1; }
-  function scanFloor() { return X && X.e >= 3 ? 0.2 : 0; }
+  // [12-15 스캔 갈래 1~5단계] 스캔 속도는 scan-branch.js 가 정한다 (1단계 +15% · 2단계부터 연속 가속). 예전 2단계 긴 지문 · 3단계 반쯤 숙여도 스캔 · 20%에서 시작은 뺐다
+  function scanK() { return X && typeof SCAN !== 'undefined' ? SCAN.scanK() : 1; }
+  function longK(v) { return v; }
+  function paperMin() { return 1; }
+  function scanFloor() { return 0; }
+  function eyeLv() { return X ? X.e : 0; } // 이번 시험에서 켜진 눈 갈래 단계 (타이틀 뒤 시험은 0)
   function drawHud(k2, L, E0, now) {
     if (!X || !E0 || E0.caught) return;
     if (X.h >= 5 && X.thirdOn > 0) { const t = `제3의 눈 · 모두 딴 데 보는 중 ${X.thirdOn.toFixed(1)}초`, w = k2.TW(t, 10, 800) + 12; k2.b.globalAlpha = 0.86; k2.R(L.W / 2 - w / 2, 66, w, 16, '#8a5a10'); k2.b.globalAlpha = 1; k2.T(t, L.W / 2, 74, 10, '#ffffff', 'center', 800); } // items.js 칩과 같은 모양
@@ -187,5 +186,5 @@ const GLASS = (() => {
     const S = st(); if (picks) { S.picks = String(picks).split(',').filter(b => BR.includes(b)); SG = null; st(); }
     if (met) { S.met = true; G.flags.camBuy = true; } syncGear(); }
 
-  return { checkSet, ON, GATES, BR, BN, BC, STEP, st, lv, pending, badge, desk, meetDue, canPick, sync, glassOn, examStart, afterStart, update, onPhase, k, adj, pulseK, cctvOff, scanK, longK, paperMin, scanFloor, drawHud, drawTg, key, onPass, drawTab };
+  return { checkSet, ON, GATES, BR, BN, BC, STEP, st, lv, pending, badge, desk, meetDue, canPick, sync, glassOn, examStart, afterStart, update, onPhase, k, adj, pulseK, cctvOff, scanK, longK, paperMin, scanFloor, eyeLv, drawHud, drawTg, key, onPass, drawTab };
 })();

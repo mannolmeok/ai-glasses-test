@@ -48,9 +48,9 @@ const WORLD = (() => {
       rt.depthTexture = new THREE.DepthTexture(DW, DH); // 픽셀 그림 모드의 외곽선용
       post = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       postMat = new THREE.ShaderMaterial({
-        uniforms: { tex: { value: rt.texture }, dep: { value: rt.depthTexture }, res: { value: new THREE.Vector2(DW, DH) }, time: { value: 0 }, vig: { value: 1 }, pix: { value: LOOK_PIXEL ? 1 : 0 }, grain: { value: new URLSearchParams(location.search).get('grain') === '0' ? 0 : 1 }, nf: { value: new THREE.Vector2(0.05, 30) }, real: { value: REAL ? 1 : 0 }, fovT: { value: new THREE.Vector2(0.5, 0.3) } },
+        uniforms: { tex: { value: rt.texture }, dep: { value: rt.depthTexture }, res: { value: new THREE.Vector2(DW, DH) }, time: { value: 0 }, vig: { value: 1 }, pix: { value: LOOK_PIXEL ? 1 : 0 }, grain: { value: new URLSearchParams(location.search).get('grain') === '0' ? 0 : 1 }, nf: { value: new THREE.Vector2(0.05, 30) }, real: { value: REAL ? 1 : 0 }, fovT: { value: new THREE.Vector2(0.5, 0.3) }, dsat: { value: 0 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: `uniform sampler2D tex; uniform sampler2D dep; uniform vec2 res; uniform vec2 nf; uniform float time; uniform float vig; uniform float pix; uniform float grain; uniform float real; uniform vec2 fovT; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D tex; uniform sampler2D dep; uniform vec2 res; uniform vec2 nf; uniform float time; uniform float vig; uniform float pix; uniform float grain; uniform float real; uniform vec2 fovT; uniform float dsat; varying vec2 vUv;
           const int PN = 36;
           float lin(vec2 uv){ float d = texture2D(dep, uv).x * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)); }
           vec3 nearestPal(vec3 c){ vec3 P[PN]; P[0]=vec3(0.090,0.082,0.110); P[1]=vec3(0.114,0.106,0.137); P[2]=vec3(0.141,0.133,0.169); P[3]=vec3(0.169,0.165,0.200); P[4]=vec3(0.204,0.192,0.235); P[5]=vec3(0.243,0.239,0.278); P[6]=vec3(0.298,0.290,0.337); P[7]=vec3(0.361,0.349,0.400); P[8]=vec3(0.435,0.420,0.471); P[9]=vec3(0.518,0.498,0.545); P[10]=vec3(0.608,0.584,0.631); P[11]=vec3(0.706,0.678,0.722); P[12]=vec3(0.812,0.784,0.820); P[13]=vec3(0.902,0.875,0.847); P[14]=vec3(0.957,0.933,0.902); P[15]=vec3(0.180,0.122,0.137); P[16]=vec3(0.329,0.086,0.141); P[17]=vec3(0.478,0.122,0.180); P[18]=vec3(0.659,0.188,0.247); P[19]=vec3(0.227,0.173,0.173); P[20]=vec3(0.310,0.239,0.227); P[21]=vec3(0.400,0.314,0.282); P[22]=vec3(0.502,0.400,0.353); P[23]=vec3(0.604,0.502,0.439); P[24]=vec3(0.490,0.373,0.376); P[25]=vec3(0.659,0.522,0.498); P[26]=vec3(0.788,0.655,0.612); P[27]=vec3(0.149,0.188,0.184); P[28]=vec3(0.200,0.259,0.239); P[29]=vec3(0.267,0.341,0.310); P[30]=vec3(0.145,0.165,0.239); P[31]=vec3(0.204,0.235,0.337); P[32]=vec3(0.286,0.329,0.478); P[33]=vec3(0.165,0.435,0.478); P[34]=vec3(0.247,0.722,0.769); P[35]=vec3(0.549,0.478,0.227);
@@ -83,8 +83,9 @@ const WORLD = (() => {
             col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.94); // 채도는 살짝 낮춰 덜 장난감처럼
             return col;
           }
+          vec3 desat(vec3 c){ float l = dot(c, vec3(0.3, 0.59, 0.11)) * 0.93; l = (l - 0.5) * 1.06 + 0.5; return mix(c, vec3(l) + vec3(-0.022, 0.006, 0.026), dsat); } // [12-15 스캔 갈래 3단계 피버] 교실 색이 빠진다: 흑백 + 차가운 회청색 (시안의 흑백 덮개를 3D 뒤처리로)
           void main(){
-            if (real > 0.5) { gl_FragColor = vec4(realLook(), 1.0); return; }
+            if (real > 0.5) { vec3 rc = realLook(); if (dsat > 0.0001) rc = desat(rc); gl_FragColor = vec4(rc, 1.0); return; }
             vec2 px = floor(vUv * res);
             vec3 c = texture2D(tex, (px + 0.5) / res).rgb;
             if (pix > 0.5) { // 2D 픽셀 그림처럼: 밝고 따뜻하게, 정해진 색으로만, 물체 가장자리에 먹선
@@ -103,6 +104,7 @@ const WORLD = (() => {
             c *= mix(1.0 - 0.5 * vig, 1.0, v);
             float n = fract(sin(dot(px + floor(time * 12.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5453);
             c += (n - 0.5) * 0.035 * grain;
+            if (dsat > 0.0001) c = desat(c);
             if (grain > 0.5) c = floor(c * 22.0 + bayer4(px)) / 22.0; // ?grain=0: 잡티와 색 계단(22단계)을 끈다
             gl_FragColor = vec4(c, 1.0);
           }`,
@@ -1358,7 +1360,7 @@ const WORLD = (() => {
     if (EX.watch) EX.watch.visible = E.gear.watch > 0;
     if (EX.pen) EX.pen.position.y = 0.772 + (E.fb ? Math.sin(E.fb.t * 40) * 0.006 : 0);
     if (EX.paper && EX.floaty && !EX.home) { EX.paper.rotation.z = Math.sin(now * 0.7) * 0.08 * E.float; EX.paper.position.y = 0.744 + Math.max(0, Math.sin(now * 1.1)) * 0.03 * E.float; }
-    const sec = Math.floor(now) % 60; if (sec !== EX.clockSec) { EX.clockSec = sec; drawClockFace(sec); }
+    const sec = Math.floor(typeof SCAN !== 'undefined' ? SCAN.wallT(now) : now) % 60; if (sec !== EX.clockSec) { EX.clockSec = sec; drawClockFace(sec); } // [12-15 스캔 3단계] 피버 동안 벽시계도 느려진다 (초가 바뀔 때만 다시 그림)
     if (EX.paperTex) {
       const q = E.qs[Math.min(E.qi, E.qs.length - 1)];
       const sig = [E.qi, E.part, E.ar, E.clear, E.dead, !!E.intro, E.es && E.es.done + '/' + Math.floor(E.es.w * 14), E.finalQ && Math.floor(now * 12), Math.min(3, Math.floor(E.scan * 3 + 1e-6)), E.ai, E.answers[E.qi], !!E.fb, E.scan > 0, q && q.pre, E.start > 0, E.breakT > 0, Math.floor((E.listen || 0) * 10), E.pulse && E.pulse.active > 0, E.pulse && E.pulse.warn > 0, typeof gmkSig === 'function' ? gmkSig(E, now) : 0, typeof ITEMS !== 'undefined' && ITEMS.paperSig ? ITEMS.paperSig(E) : ''].join();
@@ -1390,7 +1392,8 @@ const WORLD = (() => {
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
     if (NOCONE || (typeof BOON !== 'undefined' && BOON.warnOff())) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false; // [5단계 ②] 뉴럴링코 베타: 시선 뿔(경고)도 끈다
     if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)
-    draw(EX.scene, cam, now, E.stkCut ? 0 : 1); // [t107] 단추 스티커 컷(감독관 시점)은 렌즈 가장자리 그늘도 뺀다 (exam-gimmick.js STK3D)
+    const ds = typeof SCAN !== 'undefined' ? SCAN.desat() : 0; postMat.uniforms.dsat.value = ds; // [12-15 스캔 3단계] 피버: 3D 색 빼기 (평소 0 = 예전 그대로)
+    draw(EX.scene, cam, now, E.stkCut ? 0 : 1); postMat.uniforms.dsat.value = 0; // [t107] 단추 스티커 컷(감독관 시점)은 렌즈 가장자리 그늘도 뺀다 (exam-gimmick.js STK3D)
   }
   let BAPI = null;
   function bossApi() { return BAPI || (BAPI = { THREE, EX, bx, pivot, plane, glowMat, mat, ownMat, makeHuman, makeStaff, poseModel, canvasTex, batch, psx, RW, RH, clamp, lerp, ease, angTo, renderer: () => renderer, snap: REAL ? null : SNAP }); } // 보스 연출이 쓰는 3D 도구
@@ -1786,11 +1789,11 @@ const WORLD = (() => {
   const _pj = new THREE.Vector3();
   function projEx(x, y, z) { if (!W.ok || !EX.cam) return null; _pj.set(x, y, z).project(EX.cam); if (_pj.z > 1) return null; return [(_pj.x + 1) * 320, (1 - _pj.y) * 180]; } // 시험장 카메라로 본 점의 화면 자리 (640x360). 카메라 뒤면 null
   function exEye() { return W.ok && EX.cam ? EX.eye || null : null; } // 시험장에서 내 눈 자리
-  function staffRects() { // 시험장의 감독관들이 화면에서 차지하는 자리 (640x360 좌표). 군용 렌즈의 표적 표시에 쓴다
-    const out = []; if (!W.ok || !EX.staff || !EX.cam) return out;
+  function staffRects(cam) { // 시험장의 감독관들이 화면에서 차지하는 자리 (640x360 좌표). 군용 렌즈의 표적 표시에 쓴다 · cam: 다른 카메라로 볼 때 ([12-15] 스캔 갈래 사이드미러)
+    const out = []; if (!W.ok || !EX.staff || !EX.cam) return out; const CM = cam || EX.cam;
     EX.staff.forEach((m, i) => { if (!m || !m.root || !m.root.visible) return;
-      _p.setFromMatrixPosition(m.root.matrixWorld); const fy = _p.y; _p.project(EX.cam); if (_p.z > 1 || Math.abs(_p.x) > 1.3) return; const x = (_p.x + 1) / 2 * RW, y1 = (1 - _p.y) / 2 * RH;
-      _p.setFromMatrixPosition(m.root.matrixWorld); _p.y = fy + 1.72; _p.project(EX.cam); const y0 = (1 - _p.y) / 2 * RH, h = y1 - y0; if (h <= 0) return;
+      _p.setFromMatrixPosition(m.root.matrixWorld); const fy = _p.y; _p.project(CM); if (_p.z > 1 || Math.abs(_p.x) > 1.3) return; const x = (_p.x + 1) / 2 * RW, y1 = (1 - _p.y) / 2 * RH;
+      _p.setFromMatrixPosition(m.root.matrixWorld); _p.y = fy + 1.72; _p.project(CM); const y0 = (1 - _p.y) / 2 * RH, h = y1 - y0; if (h <= 0) return;
       out.push({ i, x: x - h * 0.19, y: y0, w: h * 0.38, h }); });
     return out;
   }
@@ -2088,6 +2091,17 @@ const WORLD = (() => {
     return FIG.ms.map(f => { _p.set(f.x, f.top ? 2.3 : -0.15, f.z).project(FIG.cam); return { text: f.label, x: (_p.x + 1) / 2 * RW, y: (1 - _p.y) / 2 * RH, pose: f.pose }; });
   }
 
+  // [12-15 스캔 갈래 4단계 사이드미러] 시험장을 cam2 로 캔버스 왼쪽 아래 w×h 칸에만 한 번 더 그려 dst(2D) 에 옮겨 담는다 (scan-branch.js, 초당 8장)
+  //   뒤처리·그림자 다시 그리기 없이 작게만 — 바로 뒤에 원래 화면(draw)이 캔버스 전체를 덮는다
+  const _vp = new THREE.Vector4(), _vs = new THREE.Vector4();
+  function snapView(cam2, dst, w, h) {
+    if (!W.ok || !renderer || !EX || !EX.scene || !dst) return false;
+    const cv = renderer.domElement, st = renderer.getScissorTest(), sm = renderer.shadowMap.autoUpdate; renderer.getViewport(_vp); renderer.getScissor(_vs);
+    try { renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(null); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true);
+      renderer.render(EX.scene, cam2); dst.clearRect(0, 0, w, h); dst.drawImage(cv, 0, cv.height - h, w, h, 0, 0, w, h);
+    } finally { renderer.setScissorTest(st); renderer.setViewport(_vp); renderer.setScissor(_vs); renderer.shadowMap.autoUpdate = sm; }
+    return true;
+  }
   function hasView(v) { return !!(EX && EX.views && EX.views[v]); }
-  return Object.assign(W, { projEx, exEye, hasView, init, renderExam, renderHub, renderTitle, renderFigures, renderEnding, renderTableau, pickChoice, seat, moleRect, moleSeatRect, pickHub, hubLabels, figureLabels, hubRect, hubUV, laptopCanvas, surfaceCanvas, staffRects, mailTex, tvTex, renderProbe, probeTex, probePick, probeSpot, renderStairs, staffHead, layout: () => EX.layout });
+  return Object.assign(W, { projEx, exEye, hasView, init, renderExam, renderHub, renderTitle, renderFigures, renderEnding, renderTableau, pickChoice, seat, moleRect, moleSeatRect, pickHub, hubLabels, figureLabels, hubRect, hubUV, laptopCanvas, surfaceCanvas, staffRects, snapView, mailTex, tvTex, renderProbe, probeTex, probePick, probeSpot, renderStairs, staffHead, layout: () => EX.layout });
 })();
