@@ -404,7 +404,7 @@ function toBuf(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX
 canvas.addEventListener('pointerdown', e => {
   startAudio(); if (!params.get('touch')) STATE.touchUI = e.pointerType !== 'mouse';
   if (scene === 'rankin' && STATE.rin && STATE.rin.phase === 'type') { try { document.getElementById('nameIn').focus({ preventScroll: true }); } catch (_) { } } /* 휴대폰 자판은 누른 순간에만 띄울 수 있다 */
-  const [x, y] = toBuf(e), W = EXAM_LAYOUT.W, z = EXAM_LAYOUT.zone, it = scene === 'play' && E ? ITEMS.ptrDown(x, y) : null; // [새 틀 3단계] 장비 버튼 ([t108] 왼쪽 끝)
+  const [x, y] = toBuf(e), W = EXAM_LAYOUT.W, z = EXAM_LAYOUT.zone, it = scene === 'play' && E && !STEALTH.busy() ? ITEMS.ptrDown(x, y) : null; // [새 틀 3단계] 장비 버튼 ([t108] 왼쪽 끝)
   if (!it) ptr.taps.push([x, y]);
   ptrs.set(e.pointerId, { x, y, t0: performance.now() / 1000, moved: 0, item: it, zone: it ? 'I' : x < W * z ? 'L' : x > W * (1 - z) ? 'R' : y < EXAM_LAYOUT.H * 0.2 ? 'T' : 'C' });
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
@@ -1029,7 +1029,7 @@ function threat() { // 지금 스캔하면 초당 오르는 의심도와, 스캔
   if (E.family && E.family.phase === 'in') { idle += base * 0.5; ik.family = 1; if (!src) src = { v: 0, how: 'family', by: E.staff[0] }; } // 웹캠에 제3자가 잡혀 있는 동안은 가만히 있어도 의심이 오른다
   if (E.drone && E.drone.near) add(base * tune.cctv_rate * 1.3 * (g.cover >= 6 ? 0.5 : 1), 'drone', null); // 드론이 머리 위에 있는 동안 스캔하면 찍힌다 (광학 위장 필름이면 절반)
   { const ec = earCheck(); if (ec && ec.phase === 'watch' && E.cover !== ec.side) { idle += base * 1.1; tag(ik, 'ear', ec); if (!src) src = { v: 0, how: 'ear', by: ec }; } } // 귀를 안 가린 채 눈이 마주치면 이어폰이 보인다
-  if (T.mech.includes('telepathy') && E.ai && !E.fb && E.staff.some(s => !s.out && s.phase === 'watch')) { idle += base * 1.3; ik.mind = 1; E.mindRead = true; } else if (E) E.mindRead = false; // 독심: 답을 떠올리고 있는 동안 보면 읽힌다
+  if (T.mech.includes('telepathy') && E.ai && !E.fb && E.staff.some(s => !s.out && s.phase === 'watch' && STEALTH.k('watch', s) > 0)) { idle += base * 1.3; ik.mind = 1; E.mindRead = true; } else if (E) E.mindRead = false; // 독심: 답을 떠올리고 있는 동안 보면 읽힌다
   if (E.hz && E.hz.kind === 'watch' && E.hz.phase === 'on') add(base * 1.3, E.T.id === 'dream' ? 'watch' : 'mirror', E.T.id === 'dream' ? E.staff[0] : null); // [거울 나라] 거울에 비친 감독관도 본다
   if (E.cctv && E.cctv.on && !GLASS.cctvOff()) add(base * tune.cctv_rate * (tgHas('cctvmap') ? 0.5 : 1) * jamFactor(g.cctvjam, 3), 'cctv', null);
   r *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1); idle *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1);
@@ -1244,6 +1244,7 @@ function updateExam(dt) {
     if (E.scare) { E.scare.t += dt; E.viewT = Math.min(1, E.viewT + dt / 0.16); if (!E.scare.rung && E.scare.t >= SCARE_T) { E.scare.rung = true; sfx.caught(); } } // 확 올려다본 뒤 잠깐 마주 보고 있다가 적발
     if (E.endT > (E.caught ? 2.0 + (E.scare ? SCARE_T : 0) : 0.9)) finishExam(); return; }
   if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
+  if (STEALTH.hold(dt, taps)) return; // [12-15 스텔스 5단계] 감독관이 추궁하는 동안 시험은 멈춘다
   if (E.intro) { // 입실 검사 장면: 탐지봉 · 안경 물에 담그기 · 단추 스티커
     const I = E.intro, t0 = I.t; I.t += dt; takeReleases(); E.holding = false; E.hint = null; const v = I.kind === 'metal' || (I.kind === 'bag' && I.alien) ? 'front' : 'paper'; if (E.layout === 'room' && E.view !== v) setView(v); E.viewT = Math.min(1, E.viewT + dt / tune.look_time);
     const at = s => t0 < s && I.t >= s;
@@ -1288,12 +1289,12 @@ function updateExam(dt) {
     if (E.staff.some(s => omenOf(s) > 0 && !VEN.hidden(s))) { E.omenB = (E.omenB || 0) - dt; if (E.omenB <= 0) { E.omenB = 0.5; toneAt(62, 0.1, 'sine', 0.3, 0); toneAt(52, 0.13, 'sine', 0.24, 0.16); } } else E.omenB = 0; }
   if (E.labSay) { E.labSay.t += dt; if (E.labSay.t > 2.2) E.labSay = null; }
   if (E.gasp > 0) E.gasp -= dt;
-  if (M_.includes('spin')) E.roll = Math.sin(E.clockT * 0.55) * 0.42 + Math.sin(E.clockT * 1.3) * 0.08; // 회전 장치: 화면이 기운다
+  if (M_.includes('spin')) E.roll = (Math.sin(E.clockT * 0.55) * 0.42 + Math.sin(E.clockT * 1.3) * 0.08) * STEALTH.level(dt); // 회전 장치: 화면이 기운다 (스텔스 5단계 추궁 동안은 펴졌다가 천천히 돌아온다)
   if (M_.includes('loop')) { if (E.loopPart !== E.part) { if (E.loopPart != null) { (E.loopLog || (E.loopLog = [])).push(E.loopNow || []); E.loopPrev = E.loopCur || []; if (E.loopQs) { E.qs = E.loopQs.map(q => Object.assign({}, q)); } } else E.loopQs = E.qs.map(q => Object.assign({}, q)); E.loopPart = E.part; E.partT = 0; E.loopNow = []; } E.partT += dt; E.loopCur = E.answers.slice(); }
   if (M_.includes('dream') && !E.fb) { if (E.dreamT == null) E.dreamT = between(3, 4.5); E.dreamT -= dt;
     if (E.dreamT <= 0) { E.dreamT = between(2.6, 4.4); const q0 = E.qs[E.qi]; if (q0 && q0.choices && q0.kind !== 'essay' && q0.kind !== 'speak' && !q0.final) { const pm = [1, 2, 3, 0].map(i => (i + Math.floor(rng() * 3)) % 4), perm = [0, 1, 2, 3].sort((a, b) => pm[a] - pm[b] || a - b); const sh = perm[0] === 0 && perm[1] === 1 && perm[2] === 2 ? [1, 2, 3, 0] : perm, inv = []; sh.forEach((from, to) => inv[from] = to);
         q0.choices = sh.map(i => q0.choices[i]); if (q0.answer >= 0) q0.answer = inv[q0.answer]; if (q0.aiPick != null) q0.aiPick = inv[q0.aiPick]; if (q0.elim) q0.elim = q0.elim.map(i => inv[i]); E.scan = 0; E.ai = false; E.earbudT = 0; E.labSay = { text: '(…보기 순서가 바뀌었다.)', t: 0 }; sfx.warp(); } } }
-  if (M_.includes('omega') && !E.finalQ && !E.boss) { const down = E.part; if (down !== (E.omegaDown || 0)) { E.omegaDown = down; const order = ['brain', 'contact', 'mil', 'proto', 'used'], cur = order.indexOf(GLASS.ON && g.lstage ? (g.lstage === 'chrono' ? 'mil' : g.lstage) /* [12-15] 스캔 갈래 크로노 화면은 예전 정찰 렌즈 자리에서 내려간다 */ : g.lens >= 7 ? 'brain' : g.lens >= 6 ? 'contact' : g.lens >= 5 ? 'mil' : g.lens >= 4 ? 'proto' : 'used'); /* [새 틀 4단계] 지금 쓰는 안경 화면에서 한 단계씩 내려간다 */ E.stageForce = order[Math.min(order.length - 1, cur + down)]; E.labSay = { text: [`Ω: "그 장비는 이미 배웠습니다."`, `Ω: "당신의 버릇도 배웠습니다."`, `Ω: "이제 당신보다 먼저 압니다."`][Math.min(2, down - 1)] + ` (안경 ${down}단계 하락)`, t: -1.5 }; sfx.omega(); } }
+  if (M_.includes('omega') && !E.finalQ && !E.boss) { const down = E.part; if (down !== (E.omegaDown || 0)) { E.omegaDown = down; const order = ['brain', 'contact', 'mil', 'proto', 'used'], cur = order.indexOf(GLASS.ON && g.lstage ? (g.lstage === 'chrono' ? 'mil' : g.lstage === 'stealth' ? 'contact' : g.lstage) /* [12-15] 스캔 갈래 크로노 화면은 예전 정찰 렌즈 자리에서 내려간다 */ : g.lens >= 7 ? 'brain' : g.lens >= 6 ? 'contact' : g.lens >= 5 ? 'mil' : g.lens >= 4 ? 'proto' : 'used'); /* [새 틀 4단계] 지금 쓰는 안경 화면에서 한 단계씩 내려간다 */ E.stageForce = order[Math.min(order.length - 1, cur + down)]; E.labSay = { text: [`Ω: "그 장비는 이미 배웠습니다."`, `Ω: "당신의 버릇도 배웠습니다."`, `Ω: "이제 당신보다 먼저 압니다."`][Math.min(2, down - 1)] + ` (안경 ${down}단계 하락)`, t: -1.5 }; sfx.omega(); } }
   if (M_.includes('bolt')) { if (E.boltT == null) E.boltT = between(6, 9); E.boltT -= dt; if (E.boltFlash > 0) E.boltFlash -= dt; if (E.boltOff > 0) { E.boltOff -= dt; if (E.boltOff <= 0) E.dead = null; }
     if (E.boltT <= 0) { E.boltT = between(7, 11); E.boltOff = 2.4; E.boltFlash = 0.5; E.dead = 'bolt'; if (!E.ai) E.scan = 0; sfx.thunder(); } else if (E.boltT < 0.9 && !E.boltRumble) { E.boltRumble = true; sfx.rumble(); } if (E.boltT > 1) E.boltRumble = false; }
   stepHazard(T, dt); // [외계] 시험별 방해 요소
@@ -1365,7 +1366,7 @@ function updateExam(dt) {
     let key = -1; if (pressed('KeyA')) key = 0; else if (pressed('KeyS')) key = 1; else if (pressed('KeyD')) key = 2;
     for (const [x, y] of taps) { const r = (E.abcRects || []).find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); if (r) key = r.i; }
     if (key >= 0 && sq.t >= sq.wait) {
-      if (blind) { const w = E.staff.find(s => s.fixed && s.phase === 'watch'); E.sus = Math.min(1, E.sus + 0.2); E.source = { how: 'watch', by: w }; sq.bad = 0.5; sq.seen++; sfx.no(); } // 보는 중에 누르면 의심이 오르고 시선 점수가 깎인다
+      if (blind) { const w = E.staff.find(s => s.fixed && s.phase === 'watch'); E.sus = Math.min(1, E.sus + 0.2 * STEALTH.press(w)); E.source = { how: 'watch', by: w }; sq.bad = 0.5; sq.seen++; sfx.no(); } // 보는 중에 누르면 의심이 오르고 시선 점수가 깎인다
       else if (key === sq.seq[sq.i]) { sq.i++; sq.ok = 0.12; sq.last = sq.t; sq.stall = 0; sq.stalled = false; sfx.scan(); G.hints.iv = true; if (sq.i >= sq.seq.length) { E.wasHold = false; ivDone(clamp(1 - sq.miss * 0.06 - sq.stalls * 0.08 - sq.seen * 0.12, 0, 1), { 정확도: sq.miss, 유창함: sq.stalls, 시선: sq.seen }); } }
       else { sq.miss++; sq.bad = 0.35; sq.last = sq.t; sfx.no(); } // 틀리면 말이 끊긴다
     }
@@ -1438,6 +1439,7 @@ function updateExam(dt) {
   if (E.ai && !E.fb && (g.lens >= 7 && q.conf >= tune.earbud_threshold || BOON.autoAll()) && !T.noAuto && !essay && q.wetAlt == null) { /* [5단계 ②] 뉴럴링코 베타: 확신도와 상관없이 전부 */ /* 자동 마킹은 뇌 임플란트부터: 그 전에는 답을 직접 고른다 */ E.earbudT += dt; if (E.earbudT >= tune.earbud_delay) markAnswer(q.aiPick, 'auto'); }
   if (E.fb) { E.fb.t += dt; if (E.fb.t >= (E.fb.hold || 0.35) && !E.caught) nextQuestion(); }
   if (E.sus > 0.3) { E.beat -= dt; if (E.beat <= 0) { E.beat = 1 - 0.55 * E.sus; sfx.beat(0.08 + 0.12 * E.sus); } } else E.beat = 0;
+  STEALTH.post(dt); // [12-15 스텔스 갈래 1~5단계] 무사히 지나간 주시 세기 · 맞춤 필터 (stealth-branch.js)
   SCAN.post(dt); // [12-15 스캔 갈래 1~5단계] 연속 끊김 · 피버 시간 · 사이드미러 경고 · 동시 스캔 (scan-branch.js)
   E.hint = examHint();
 }
@@ -1566,6 +1568,7 @@ function unlockNews(ti) { // 처음 합격: 신상 입고, 새 AI 모델, 다음
   return out;
 }
 function finishExam() {
+  STEALTH.end(); // [12-15 스텔스 5단계] 바꿔 둔 감독관 손 · 꺼 둔 그림자를 되돌린다
   const T = E.T, passMark = tune.pass_mark + BOON.passAdd(), pass = Math.round(passMark * 100); // [5단계 ②] 벼락치기 모드: 합격선 70
   if (E.caught && E.done.length < E.parts * T.qn) { closePart(); while (E.done.length < E.parts * T.qn) E.done.push({ r: '-' }); }
   msFrame();

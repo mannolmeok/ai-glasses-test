@@ -743,6 +743,7 @@ const WORLD = (() => {
   W.uwYawTo = (side, u) => { if (!EX || !EX.my || EX.AL == null || !EX.eye) return null; const x = side === 'L' ? EX.AL : EX.AR, z = lerp(EX.zBack, EX.zFront, u); return Math.atan2(-(x - EX.eye.x), -(z - EX.eye.z)); }; // 고개를 이만큼(왼쪽 +) 돌리면 그 자리가 보인다
   W.flk = () => W.ok && EX && EX.layout === 'room' && !EX.home && EX.paper && EX.my && EX.desks && EX.desks.length && EX.AR != null && EX.zFront != null ? EX : null; // [t111 시안 ?flick=aim] 책상 줄이 있는 교실형 시험장 (flick-aim.js)
   W.aisle = () => EX && EX.AL != null && EX.zBack != null ? { AL: EX.AL, AR: EX.AR, zB: EX.zBack, zF: EX.zFront } : null; // [t108] 동선 예측 칩: 감독관이 갈 길을 화면에 찍을 때
+  W.staffAt = (s, i, E) => { if (!W.ok || !EX || !EX.eye || EX.AL == null && !s.fixed) return null; const p = staffPlace(s, i, E); return p ? { x: p.x, z: p.z, d: Math.hypot(p.x - EX.eye.x, p.z - EX.eye.z) } : null; }; // [12-15 스텔스 4단계] 감독관이 화면에서 실제로 서 있는(앉아 있는) 자리와 나까지 거리 (m)
   W.uwMyU = () => EX && EX.my && EX.zBack != null ? (EX.zBack - EX.my.z) / (EX.zBack - EX.zFront) : 0.45; // 내 줄의 u (0 뒤 · 1 앞)
   let UW = null;
   function uwBuild(sc, MY) {
@@ -1392,7 +1393,7 @@ const WORLD = (() => {
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
     if (NOCONE || (typeof BOON !== 'undefined' && BOON.warnOff())) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false; // [5단계 ②] 뉴럴링코 베타: 시선 뿔(경고)도 끈다
     if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)
-    const ds = typeof SCAN !== 'undefined' ? SCAN.desat() : 0; postMat.uniforms.dsat.value = ds; // [12-15 스캔 3단계] 피버: 3D 색 빼기 (평소 0 = 예전 그대로)
+    const ds = Math.max(typeof SCAN !== 'undefined' ? SCAN.desat() : 0, typeof STEALTH !== 'undefined' ? STEALTH.desat() : 0); postMat.uniforms.dsat.value = ds; // [12-15 스캔 3단계] 피버: 3D 색 빼기 (평소 0 = 예전 그대로)
     draw(EX.scene, cam, now, E.stkCut ? 0 : 1); postMat.uniforms.dsat.value = 0; // [t107] 단추 스티커 컷(감독관 시점)은 렌즈 가장자리 그늘도 뺀다 (exam-gimmick.js STK3D)
   }
   let BAPI = null;

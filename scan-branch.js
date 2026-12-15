@@ -8,7 +8,7 @@
 //     5 동시 스캔: 스캔 두 번이면 출력이 가득 → 다음 문제 4개를 한꺼번에 읽는다 (글씨는 '동시 스캔 n/4' 하나)
 //   화면: 0~2단계는 지금 AI 안경(중고 초록) 화면 그대로 + 작은 표시(레이저 · '연속 n'). 눈 갈래가 주 갈래(glass.js sync)이고 3단계부터는
 //     안경 화면이 통째로 '광속 크로노'(hudStage 'chrono': 끊긴 옅은 고리 위 계기, 평소 하늘빛 · 피버·5단계 금빛). 보스전은 예전처럼 군용 화면(exam-art.js hudStage).
-//   보스전에선 1·2단계(속도)만 먹고 3~5단계는 끈다. 사이드미러·시험지 위 표시는 책상 줄이 있는 교실(WORLD.flk)에서만.
+//   보스전에선 1~5단계를 모두 끈다(1·2단계 속도는 아래 V.bossSpeed 로 다시 켤 수 있다). 사이드미러·시험지 위 표시는 책상 줄이 있는 교실(WORLD.flk)에서만.
 //   숫자는 모두 임시값 — 아래 V 한 곳에 모았다 (승민이 먼저 만져 볼 값). 점검: SCAN.state() · SCAN.err
 const SCAN = (() => {
   // ---------- 임시값 (승민 확정 전 — 여기만 바꾸면 된다) ----------
@@ -30,6 +30,7 @@ const SCAN = (() => {
     giScans: 2,       // 5단계 동시 스캔: 스캔 몇 번이면 출력이 가득 차나
     burst: 4,         //   한꺼번에 읽는 다음 문제 수 (홀로그램 자리 4장까지)
     bloom: 1,         // 크로노 화면 빛 번짐 (0 이면 끔)
+    bossSpeed: 0,     // 보스전(월가 면접 · 인류의 마지막 시험)에서 1·2단계 속도: 0 끔 · 1 켬 (보스전에선 안경 업그레이드 능력을 안 쓴다. 한국 변호사시험은 보스전이 아니라 늘 켜진다)
     rayA: 0.35, rayW: 2, // 피버 빛줄기 밑에 까는 넓고 옅은 줄 (세기 · 더 넓은 폭 px)
   };
   // 색 [r,g,b] — 평소 하늘빛 / 피버·5단계 금빛 (시안 그림에서 뽑음)
@@ -102,20 +103,20 @@ const SCAN = (() => {
     Object.assign(S, { part: E.part, susP: E.sus, fever: null, enter: null, exit: null, burst: null, pop: null, brk: null, rose: false, scanning: false, desat: 0, slowK: 1, gold: S.lv >= 5 ? 1 : 0, gi: Math.min(1, S.giN / V.giScans) });
     for (const k in HIST) delete HIST[k];
   }
-  const ab = n => S.lv >= n && (n <= 2 || !E.boss); // 그 단계 능력이 이 시험에서 켜졌나 (보스전은 속도만)
+  const ab = n => S.lv >= n && (!E.boss || (n <= 2 && !!V.bossSpeed)); // 그 단계 능력이 이 시험에서 켜졌나 (보스전은 모두 끔 · V.bossSpeed 면 속도만)
   const theme = () => typeof hudStage === 'function' && hudStage(E) === 'chrono';
   const frontK = () => E.view === 'front' ? smooth(E.viewT) : E.prevView === 'front' ? 1 - smooth(E.viewT) : 0;
   const paperK = () => E.view === 'paper' ? smooth(E.viewT) : E.prevView === 'paper' ? 1 - smooth(E.viewT) : 0;
   const room = () => typeof WORLD !== 'undefined' && WORLD.flk ? WORLD.flk() : null; // 책상 줄이 있는 교실형 시험장 (아니면 null)
 
   // ---------- 게임이 부르는 것 ----------
-  function scanK() { if (!cur() || S.lv < 1) return 1; let k = 1 / (1 + V.lv1); if (S.lv >= 2) k /= 1 + V.combo * Math.min(V.comboN, S.streak); return k; } // glass.js GLASS.scanK
+  function scanK() { if (!cur() || !ab(1)) return 1; let k = 1 / (1 + V.lv1); if (S.lv >= 2) k /= 1 + V.combo * Math.min(V.comboN, S.streak); return k; } // glass.js GLASS.scanK
   const slowK = () => cur() ? S.slowK : 1;      // game.js: 시험 시계 · 감독관 걸음
   const desat = () => cur() && !E.result && !E.over && !E.caught ? S.desat : 0; // world3d.js: 3D 뒤처리에서 색 빼기 (시험이 끝나면 바로 원래 색)
   const wallT = t => cur() ? t - S.wallOff : t; // world3d.js: 교실 벽시계 (1초가 바뀔 때만 다시 그린다)
   function rising() { const up = E.rising || E.sus > S.susP + 0.02; S.susP = E.sus; if (up) { S.rose = true; if (S.lv >= 2 && S.streak > 0 && !S.fever) { S.brk = { t: 0, n: S.streak }; S.streak = 0; } } } // 의심이 오르면 연속이 끊긴다 (서서히 오르는 것도, 소음·전수 스캔처럼 한 번에 뛰는 것도)
   function done() { // game.js: 꾹 눌러 스캔을 끝낸 순간 (미리 읽혀 있던 문제는 오지 않는다)
-    try { if (!cur() || S.lv < 1) return; rising();
+    try { if (!cur() || !ab(1)) return; rising();
       const q = E.qs[E.qi], first = !S.seen.has(q); S.seen.add(q); // 같은 문제를 다시 읽은 것(가오카오 젖은 안경 등)은 연속·출력에 안 센다
       if (first && ab(5) && !S.burst) { S.giN = Math.min(V.giScans, S.giN + 1); S.gi = S.giN / V.giScans; }
       if (first && !S.rose && S.lv >= 2 && !S.fever) { S.streak = Math.min(ab(3) ? V.feverN : V.comboN, S.streak + 1); S.pop = { t: 0, i: S.streak - 1 }; if (ab(3) && S.streak >= V.feverN) startFever(); }
@@ -124,7 +125,7 @@ const SCAN = (() => {
     } catch (e) { oops('done', e); }
   }
   function post(dt) { // game.js: 시험 중 매 프레임 (스캔·의심을 다 정한 뒤)
-    try { if (!cur() || S.lv < 1) return;
+    try { if (!cur() || !ab(1)) return;
       const scanning = E.scan > 0 && !E.ai && !E.fb;
       if (scanning && !S.scanning) S.rose = false;
       S.scanning = scanning; rising();
@@ -650,5 +651,5 @@ const SCAN = (() => {
 
   const state = () => cur() ? { lv: S.lv, streak: S.streak, fever: S.fever && +S.fever.t.toFixed(2), slowK: +S.slowK.toFixed(3), desat: +S.desat.toFixed(2), gold: +S.gold.toFixed(2), gi: +S.gi.toFixed(2), burst: S.burst && { t: +S.burst.t.toFixed(2), qs: S.burst.qs.slice(), read: S.burst.read.slice(), rtOut: +S.burst.rtOut.toFixed(2), alarm: S.burst.alarm, hide: +S.burst.hide.toFixed(2) },
     mir: { has: SW.has, warn: +SW.warn.toFixed(2), pre: +SW.pre.toFixed(2), ew: { ...SW.ew }, ey: { ...SW.ey }, look: SW.look, rects: SW.rects.map(r => ({ i: r.i, cx: +(r.x + r.w / 2).toFixed(1), h: +r.h.toFixed(1) })) }, theme: theme() } : null; // 점검용
-  return { V, scanK, slowK, desat, wallT, done, post, under, drawHud, drawUsed, state, err, fever: () => { if (cur() && !S.fever) startFever(); return !!(S.fever); } };
+  return { V, scanK, slowK, desat, wallT, done, post, under, drawHud, drawUsed, state, err, feverLeft: () => cur() ? feverLeft() : 0, fever: () => { if (cur() && !S.fever) startFever(); return !!(S.fever); } };
 })();

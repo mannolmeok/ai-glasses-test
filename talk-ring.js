@@ -152,8 +152,8 @@ const TALK = (() => {
   }
   let last = [];
   function flush(b) {
-    const q = Q; Q = []; cont = null; last = [];
-    for (const it of q) { b.save(); b.globalAlpha = it.a == null ? 1 : it.a; const r = bubble(b, it, it.hd); b.restore(); last.push(Object.assign({ name: it.name, text: it.text.slice(0, 40) }, r)); }
+    const q = Q, fd = typeof STEALTH !== 'undefined' ? STEALTH.fade() : 1; Q = []; cont = null; last = []; if (fd < 0.02) return; // [12-15 스텔스 5단계] 추궁 동안 면접 질문 말풍선은 비켜 준다
+    for (const it of q) { b.save(); b.globalAlpha = (it.a == null ? 1 : it.a) * fd; const r = bubble(b, it, it.hd); b.restore(); last.push(Object.assign({ name: it.name, text: it.text.slice(0, 40) }, r)); }
   }
   function wrapScene(nm) { // 장면을 그린 뒤 맨 위에 말풍선
     const sc = typeof scenes !== 'undefined' && scenes[nm]; if (!sc || sc.__talk) return; sc.__talk = 1; const d0 = sc.draw;

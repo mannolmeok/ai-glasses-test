@@ -10,10 +10,10 @@ const GLASS = (() => {
   const ON = new URLSearchParams(location.search).get('glass') !== 'old';
   const GATES = ['toeic', 'cpa', 'mdeet', 'ielts', 'usmle', 'ibank', 'galaxy', 'multi'];
   const BR = ['eye', 'shadow', 'hand'];
-  const BN = { eye: '눈 · 스캔', shadow: '그림자 · 숨김', hand: '손 · 교란' }, BC = { eye: '#4fd6ff', shadow: '#b48cff', hand: '#ffb23a' };
+  const BN = { eye: '눈 · 스캔', shadow: '스텔스 · 필터', hand: '손 · 교란' }, BC = { eye: '#4fd6ff', shadow: '#b48cff', hand: '#ffb23a' };
   const STEP = {
     eye: [['광각 렌즈', '스캔이 15% 빨라져 · 레이저가 시험지를 훑어'], ['연속 가속', '안 들키고 이어 스캔할수록 더 빨라져'], ['피버 타임', '안 들키고 3번 연속 스캔하면 잠깐 감독관·시계가 느려져'], ['사이드미러', '시험지를 보는 동안 작은 창에 내 뒤가 보여'], ['동시 스캔', '스캔 두 번이면 다음 문제 넷을 한꺼번에 읽어']], // [12-15 스캔 갈래 1~5단계 · 승민 12-14 확정] 능력은 scan-branch.js (이름은 임시)
-    shadow: [['무광 렌즈', '멀리 있는 감독관에겐 렌즈 빛이 덜 보여'], ['뿔테형 시제품', '들킬 때 의심이 25% 덜 올라'], ['스마트 콘택트렌즈', '안경을 보는 검사는 전부 통과'], ['투명 각막', '감독관이 보고 있어도 처음 1초는 의심이 안 올라'], ['없는 사람', 'CCTV, 드론, 탐지 전파가 나를 못 잡아']],
+    shadow: [['인식 필터', '감독관이 볼 때 스캔해도 의심이 천천히 올라'], ['0.5초 필터', '감독관이 나를 보기 시작한 첫 0.5초는 의심이 안 올라'], ['맞춤 필터', '무사히 3번 지나간 감독관은 다음 한 번 의심 0'], ['거리 필터', '멀리 있는 감독관은 의심 0 · 가까운 감독관이 돌아볼 걸 미리 알려 줘'], ['알리바이', '들키면 맞는 변명을 골라 넘어가 · 시험마다 1번']], // [12-15 스텔스 갈래 1~5단계] 능력은 stealth-branch.js
     hand: [['딴청 유도', '감독관이 나를 보는 시간이 15% 짧아져'], ['가짜 낌새', '감독관이 가끔 다른 수험생을 의심해서 그쪽에 머물러'], ['뉴럴링코 신호', '돌아보기 0.5초 전에 알려 주고, 돌아본 시선이 빨리 떠나'], ['유령 수험생', '시험마다 한 번, 감독관 하나가 10초 동안 빈자리를 확인하러 가'], ['제3의 눈', '20초마다 3초씩, 모든 감독관이 동시에 딴 데를 봐']],
   };
   const LINES = [ // 관문마다 브로커의 첫마디
@@ -54,7 +54,7 @@ const GLASS = (() => {
     const S = st(); let top = null, tl = 0; S.picks.forEach(b => { const n = lv(b); if (n >= tl) { top = b; tl = n; } });
     let stage = 'used', shape = 'thick', word = 'AI 안경';
     if (top === 'eye' && tl >= 3) { stage = 'chrono'; shape = 'thick'; word = 'AI 안경'; } // [12-15 스캔 갈래] 3단계부터 안경 화면이 통째로 '광속 크로노' (scan-branch.js) · 1·2단계는 지금 AI 안경 화면 그대로 (예전: 2 시제품 · 3 정찰 렌즈 · 4~5 겹눈 고글)
-    else if (top === 'shadow' && tl >= 3) { stage = 'contact'; shape = 'contact'; word = '콘택트렌즈'; }
+    else if (top === 'shadow' && tl >= 3) { stage = 'stealth'; shape = 'contact'; word = 'AI 안경'; } // [12-15 스텔스 갈래] 3단계부터 틀 없는 알약 화면 (stealth-branch.js). shape 'contact' = 테를 안 그림. 안경은 쓰고 있다 → 안경을 보는 검사(가오카오 물 검사)는 더는 저절로 통과하지 않는다
     else if (top === 'hand' && tl >= 3) { stage = 'brain'; shape = null; word = tl >= 5 ? '제3의 눈' : '뉴럴링코'; }
     Object.assign(g, { lstage: stage, lshape: shape, lword: word });
   }
@@ -92,23 +92,22 @@ const GLASS = (() => {
         for (const s of E.staff) if (ok3(s) && (s.phase === 'stand' || s.phase === 'walk') && s.dur - s.t < 3.3) { s.dur = s.t + 3.3; s.pre = null; } } // 서 있거나 걷던 감독관은 창이 끝날 때까지 그대로
       if (X.thirdOn > 0) for (const s of E.staff) if (ok3(s) && (s.phase === 'watch' || s.phase === 'tell')) { setPhase(s, 'stand', X.thirdOn + 0.3); s.away = true; } } // 보던 감독관은 딴 데로 (창 안에 다시 돌아보려 해도)
   }
-  function onPhase(s, ph) { if (!X || ph !== 'watch' || s.fixed || s.bossCtl) return; let k = 1; if (X.h >= 1) k *= 0.85; if (X.h >= 3) k *= 0.8; if (k < 1) s.dur *= k; } // 딴청 유도 · 뉴럴링코 신호: 나를 보는 시간이 짧아진다
+  function onPhase(s, ph) { if (X && X.s >= 1 && typeof STEALTH !== 'undefined') STEALTH.onPhase(s, ph); if (!X || ph !== 'watch' || s.fixed || s.bossCtl) return; let k = 1; if (X.h >= 1) k *= 0.85; if (X.h >= 3) k *= 0.8; if (k < 1) s.dur *= k; } // 딴청 유도 · 뉴럴링코 신호: 나를 보는 시간이 짧아진다
   function k(how, by) { // 의심이 오르는 몫 (game.js threat 의 add)
     if (!X) return 1; let m = 1; const staff = !!by && STAFF_HOW[how];
     if (X.h >= 5 && X.thirdOn > 0 && staff) return 0;
-    if (X.s >= 4 && staff && by.phase === 'watch' && by.t < 1) return 0; // 투명 각막: 보기 시작한 처음 1초
-    if (X.s >= 5 && (how === 'cctv' || how === 'drone')) return 0; // 없는 사람
-    if (X.s >= 1 && staff && how === 'watch' && Math.abs((by.u == null ? 0.5 : by.u) - myU()) > 0.3) m *= 0.7; // 무광 렌즈: 멀리서 보는 감독관
+    if (X.s >= 1 && typeof STEALTH !== 'undefined') m *= STEALTH.k(how, by); // [12-15 스텔스 갈래] 감독관 눈으로 오르는 의심만. 예전 그림자 능력(25%↓ · 처음 1초 · CCTV·드론·전파)은 뺐다
     return m;
   }
-  function adj(r, idle) { if (X && X.s >= 2) { r *= 0.75; idle *= 0.75; } return [r, idle]; } // 뿔테형 시제품
-  function pulseK() { return X && X.s >= 5 ? 0 : 1; }
-  function cctvOff() { return !!X && X.s >= 5; }
+  function adj(r, idle) { return [r, idle]; } // [12-15] 예전 '뿔테형 시제품'(25% 덜 오름)은 뺐다
+  function pulseK() { return 1; } // [12-15] 전파·CCTV·드론은 스텔스로 안 막는다
+  function cctvOff() { return false; }
   // [12-15 스캔 갈래 1~5단계] 스캔 속도는 scan-branch.js 가 정한다 (1단계 +15% · 2단계부터 연속 가속). 예전 2단계 긴 지문 · 3단계 반쯤 숙여도 스캔 · 20%에서 시작은 뺐다
   function scanK() { return X && typeof SCAN !== 'undefined' ? SCAN.scanK() : 1; }
   function longK(v) { return v; }
   function paperMin() { return 1; }
   function scanFloor() { return 0; }
+  function shadowLv() { return X ? X.s : 0; } // 이번 시험에서 켜진 스텔스 갈래 단계
   function eyeLv() { return X ? X.e : 0; } // 이번 시험에서 켜진 눈 갈래 단계 (타이틀 뒤 시험은 0)
   function drawHud(k2, L, E0, now) {
     if (!X || !E0 || E0.caught) return;
@@ -186,5 +185,5 @@ const GLASS = (() => {
     const S = st(); if (picks) { S.picks = String(picks).split(',').filter(b => BR.includes(b)); SG = null; st(); }
     if (met) { S.met = true; G.flags.camBuy = true; } syncGear(); }
 
-  return { checkSet, ON, GATES, BR, BN, BC, STEP, st, lv, pending, badge, desk, meetDue, canPick, sync, glassOn, examStart, afterStart, update, onPhase, k, adj, pulseK, cctvOff, scanK, longK, paperMin, scanFloor, eyeLv, drawHud, drawTg, key, onPass, drawTab };
+  return { checkSet, ON, GATES, BR, BN, BC, STEP, st, lv, pending, badge, desk, meetDue, canPick, sync, glassOn, examStart, afterStart, update, onPhase, k, adj, pulseK, cctvOff, scanK, longK, paperMin, scanFloor, eyeLv, shadowLv, drawHud, drawTg, key, onPass, drawTab };
 })();
