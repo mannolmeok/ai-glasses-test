@@ -29,6 +29,9 @@ const STEALTH = (() => {
     winD: 2.85,       // 감독관 창: 얼굴에서 카메라까지 (머리 높이의 몇 배 — 작을수록 얼굴이 크다)
     winLit: { afterlife: 2.3, gods: 1.7, sea: 1.25 }, // 어두운 시험장: 감독관 창 홀로그램의 얼굴 밝기 배수 (다른 시험은 1. 얼굴 밝은 쪽 밝기를 재서 맞춤: 보통 0.43~0.57 · 저승 0.2 · 신들 0.3 · 용궁 0.37)
     up: 0.2, down: 0.28, // 홀로그램이 걸리는 · 풀리는 시간 (초)
+    drain: 0.22,      // 스캔 채움(아래 바 · 시험지 글씨 칠): 손을 떼 끊기면 가득 찬 만큼이 빠지는 시간 (초)
+    keep: 0.12, gone: 0.45, //   다 읽으면 가득 찬 채로 잠깐 · 그다음 옅어지며 빠지는 시간 (초)
+    say: 1,           //   필터가 걸린 채 다 읽어도 이만큼은 필터 이름 대신 '다 읽었어요' (초)
   };
   const W = 640, H = 360, TAU = Math.PI * 2, DOT = '"Galmuri11"';
   const WH = '#f4f7f6', SKY = '#7fd0ff', ICE = '#d9f2ff', GRN = '#74ff8e', RED = '#ff6a5e', AMB = '#ffcf5a';
@@ -517,6 +520,42 @@ const STEALTH = (() => {
     const w = tw(b, s, 11) + 10 + (ex || 0), X = al === 'r' ? x - w : al === 'c' ? x - w / 2 : x; b.save(); b.globalAlpha *= smooth(v); b.fillStyle = 'rgba(6,24,12,0.52)'; rr(b, X, y - 8, w, 16, 4); b.fill(); T(b, s, X + 5, y, 11, GRN); b.restore();
   }
 
+  // ---------- 3단계부터: 스캔이 얼마나 됐나 (아래 바 채우기 + 시험지 글씨 칠하기) ----------
+  //   바와 시험지가 이 값 하나(v 채운 만큼 0~1 · a 짙기)를 같이 쓴다 → 손을 떼거나 끊겨도 서로 어긋나지 않는다. 한 장면(t)에서 여러 번 불러도 한 번만 나아간다
+  const capped = () => !!(E.it && E.it.capQ && E.it.capQ === E.qs[E.qi] && !E.ai && !E.fb); // 저전력 모드 · AI 성격 '신중': 오답 둘만 지우고 2/3 에서 읽기가 끝났다 (items.js scanEnd)
+  function fill(t) {
+    if (!cur()) return null; const q = E.qi + '|' + E.part, f = S.f || (S.f = { v: 0, a: 0, q, t, full: false, dt: 0 }), d = t === f.t ? 0 : clamp(t - f.t, 0, 0.1); f.t = t;
+    if (f.q !== q) { f.q = q; f.v = f.a = 0; f.full = false; } // 다음 문제로: 앞 문제의 칠을 끌고 가지 않는다
+    if (capped()) { if (!f.full) { f.full = true; f.dt = 0; } f.dt += d; f.a = f.v > 0 ? 1 - smooth((f.dt - V.keep) / V.gone) : 0; } // 여기까지가 다 읽은 것: 채운 데서 그대로 빠진다
+    else if (E.scan > 0 && !E.ai && !E.fb) { if (f.full) { f.v = 0; f.full = false; } f.a = 1; f.v = f.v < E.scan ? Math.min(E.scan, f.v + d * 5) : Math.max(E.scan, f.v - d / V.drain); } // 읽는 중 (저장된 데서 이어 읽기처럼 건너뛸 때도 주르륵)
+    else if (E.ai && (f.full || f.v > 0)) { if (!f.full) { f.full = true; f.dt = 0; } f.v = Math.min(1, f.v + d * 5); if (f.v >= 1) f.dt += d; f.a = 1 - smooth((f.dt - V.keep) / V.gone); } // 다 읽음: 가득 → 옅어지며 빠진다. 미리 읽힌 문제는 칠한 적이 없으니 그대로
+    else if (f.full) { f.full = false; f.v = f.a = 0; }
+    else { f.v = Math.max(0, f.v - d / V.drain); if (f.v <= 0) f.a = 0; } // 손을 떼 끊김: 빠르게 되돌아간다
+    return f;
+  }
+  const paperSig = t => { if (typeof E === 'undefined' || !E || !theme()) return ''; const f = fill(t); return f && f.a > 0 && f.v > 0 ? Math.round(f.v * 400) + '/' + Math.round(f.a * 40) : ''; }; // world3d.js: 이 값이 바뀌면 시험지를 다시 그린다
+  const INK = { mark: 'rgb(146,212,248)', line: 'rgb(40,150,215)', // 시험지 글씨를 덮는 형광펜 색(곱하기로 얹어 글씨는 그대로 진하다) · 읽는 자리의 얇은 세로 줄
+    by: { human: 'rgb(76,118,142)', mirror: 'rgb(76,118,142)', afterlife: 'rgb(56,178,255)' } }; // 조명이 센 시험장에서도 하늘색으로 보이게 맞춘 값: 화면 전체가 밝게 뜨는 곳(인간 인증 · 거울 나라) · 붉은 불빛(저승)
+  function paint(g, E0, q, t) { // 시험지 그림 좌표 720×1000: 문제 줄 → 보기 차례로 읽은 만큼 (글씨 자리는 exam-art.js paperSpans). 긴 지문은 drawPassage 가 같은 값 · 같은 색으로 칠한다
+    const f = fill(t); if (!f || f.a <= 0 || f.v <= 0 || typeof gmkPipC !== 'undefined' && gmkPipC && g.canvas === gmkPipC) return; // 단추 카메라 작은 화면은 띄엄띄엄 그려서 칠하지 않는다
+    const L = paperSpans(g, q, E0.qi), GAP = 40; if (!L.length) return; let left = f.v * (L.reduce((a, z) => a + z.w + GAP, 0) - GAP), at = null; g.save(); g.globalAlpha = f.a; g.globalCompositeOperation = 'multiply'; g.fillStyle = INK.by[E0.T.id] || INK.mark;
+    for (const z of L) { if (left < 0) break; const w = Math.min(z.w, left); if (w > 1) { rr(g, z.x, z.y, w, z.h, 10); g.fill(); } at = [z.x + w, z]; left -= z.w + GAP; }
+    if (at && !f.full) { const z = at[1]; g.globalCompositeOperation = 'source-over'; g.fillStyle = INK.line; rr(g, at[0] - 2.5, z.y - z.h * 0.06, 5, z.h * 1.12, 2.5); g.fill(); } g.restore();
+  }
+  function fillBar(b, x, y, w, h, f, txt, on, t) { // 알약 안: 채운 색 + 필터가 걸렸을 때 지나가는 빛. 글씨는 이 위에 그린다. txt: 글씨가 놓인 칸 [[왼쪽, 오른쪽] …]
+    b.save(); rr(b, x + 1, y + 1, w - 2, h - 2, h / 2); b.clip(); const X0 = x + 1, fx = X0 + (w - 2) * (f ? f.v : 0), has = !!f && f.a > 0 && f.v > 0;
+    if (on) { const s = (t * 0.9) % 1.4, gr = b.createLinearGradient(x + w * (s - 0.25), 0, x + w * (s + 0.1), 0); gr.addColorStop(0, 'rgba(150,222,255,0)'); gr.addColorStop(0.7, 'rgba(150,222,255,0.42)'); gr.addColorStop(1, 'rgba(150,222,255,0)'); b.fillStyle = gr; b.fillRect(x, y, w, h); }
+    if (has) { const al = b.globalAlpha; b.globalAlpha = al * f.a; const g1 = b.createLinearGradient(x, 0, x + w, 0); g1.addColorStop(0, 'rgba(52,128,186,0.96)'); g1.addColorStop(0.55, 'rgba(72,158,216,0.96)'); g1.addColorStop(1, 'rgba(64,146,206,0.96)'); b.fillStyle = g1; b.fillRect(X0, y, fx - X0, h);
+      if (!f.full) { const G = 18, k = txt.reduce((m, [a, c]) => Math.min(m, smooth(Math.max(a - fx, fx - G - c) / 9)), 1); // 끝의 흰빛은 글씨 칸을 지날 때 거둔다 (흰 글씨가 묻히지 않게). 얇은 끝 선은 늘 남는다
+        if (k > 0) { const g2 = b.createLinearGradient(fx - G, 0, fx, 0); g2.addColorStop(0, 'rgba(226,246,255,0)'); g2.addColorStop(1, `rgba(226,246,255,${0.8 * k})`); b.fillStyle = g2; b.fillRect(Math.max(X0, fx - G), y, Math.min(G, fx - X0), h); }
+        b.fillStyle = `rgba(214,242,255,${0.45 + 0.5 * k})`; b.fillRect(fx - 1.1, y, 1.1, h); }
+      b.globalAlpha = al; }
+    b.restore(); return has;
+  }
+  function checkP(b, x, y, v) { // 다 읽음: 하늘색 점 + 체크
+    if (v <= 0) return; b.save(); b.globalAlpha *= v; dot(b, x, y, 6.4 * back(v), SKY); b.strokeStyle = '#fff'; b.lineWidth = 1.6; b.lineCap = 'round'; b.lineJoin = 'round'; b.beginPath(); b.moveTo(x - 2.6, y + 0.2); b.lineTo(x - 0.6, y + 2.3); b.lineTo(x + 2.9, y - 2); b.stroke(); b.restore();
+  }
+
   // ---------- 3단계부터: 스텔스 안경 화면 (틀 없음 · 알약 칸) ----------
   const SUS = { x: 320, y: 21 }, TM = { x: 560, y: 40 }, BAR = { x: 320, y: 339, w: 172, h: 22 };
   const anchors = E0 => { E0.hudAt = { st: 'stealth', sx: SUS.x + 46, sy: SUS.y, mid: [SUS.x - 57, SUS.y, 'free', 0], cx: TM.x, cy: TM.y, cw: 60, ccx: 606, ccy: 92 }; };
@@ -545,15 +584,16 @@ const STEALTH = (() => {
     if (E.hudAt) E.hudAt.cw = 112; // 정지 손목시계 일시정지 표시 · +5 는 이 알약 왼쪽으로 비킨다
     const p = popo(v); tag(b, `피버 ${(Math.ceil(Math.min(S.fv, left || 0) * 10) / 10).toFixed(1)}초`, TM.x - 33, TM.y, { al: 'r', h: 19, a: p.a, sc: p.sc, ox: TM.x - 33 });
   }
-  function ringP(b, x, y, E0, t) { // 아래 알약 오른쪽 끝 작은 고리 = 스캔 진행 (다 읽으면 꽉 찬 점)
-    const sc = E0.scan > 0 && !E0.ai && !E0.fb, done = E0.ai && !E0.fb; b.save(); b.strokeStyle = 'rgba(236,248,255,0.5)'; b.lineWidth = 1.4; b.beginPath(); b.arc(x, y, 6, 0, TAU); b.stroke(); b.strokeStyle = WH; b.lineWidth = 2; if (sc) { b.beginPath(); b.arc(x, y, 6, -Math.PI / 2, -Math.PI / 2 + TAU * E0.scan); b.stroke(); } const v = pop('done', !!done, 0.16, 0.16); if (v > 0) { dot(b, x, y, 6.4 * back(v), SKY); b.strokeStyle = '#fff'; b.lineWidth = 1.6; b.lineCap = 'round'; b.lineJoin = 'round'; b.globalAlpha *= v; b.beginPath(); b.moveTo(x - 2.6, y + 0.2); b.lineTo(x - 0.6, y + 2.3); b.lineTo(x + 2.9, y - 2); b.stroke(); } b.restore();
-  }
-  function bar(b, E0, t, seen, live, paper) { // 아래 가운데 알약 줄: 지금 걸린 필터 + (4단계부터) 나를 보는 눈 수 + 스캔 고리
-    const fits = E.staff.filter(s => eyes(s) && rec(s).ready).length, scanning = E0.scan > 0 && !E0.ai && !E0.fb, act = seen.map(s => { const r = rec(s); return farOn(s) ? 'far' : r.ready ? 'fit' : halfOn(s) ? 'half' : 'dim'; });
+  function bar(b, E0, t, seen, live, paper) { // 아래 가운데 알약 줄: 지금 걸린 필터 + (4단계부터) 나를 보는 눈 수 + 스캔이 된 만큼 채운 색과 %
+    const fits = E.staff.filter(s => eyes(s) && rec(s).ready).length, end = capped(), scanning = E0.scan > 0 && !E0.ai && !E0.fb && !end, act = seen.map(s => { const r = rec(s); return farOn(s) ? 'far' : r.ready ? 'fit' : halfOn(s) ? 'half' : 'dim'; });
     const nm = act.includes('dim') ? '인식 필터' : act.includes('half') ? '0.5초 필터' : act.includes('fit') ? '맞춤 필터' : act.includes('far') ? '거리 필터' : null, on = !!nm && live && !warnOff();
     if (E0.layout === 'home' || eyeEx(E0)) return; // 방에서 보는 시험: 나를 보는 건 웹캠뿐이라 필터를 걸 사람이 없다
-    const tb = E0.layout === 'table', y = tb ? 350 : BAR.y, BH = tb ? 16 : BAR.h, w = BAR.w, x = BAR.x - w / 2, l3 = S.lv < 4 || paper || E0.layout !== 'room', txt = scanning && !on ? '읽는 중' : E0.ai && !E0.fb && !on ? '다 읽었어요' : l3 ? (on ? nm : fits ? `맞춤 필터 ${fits}회` : '필터 준비') : `시선 ${warnOff() ? 0 : seen.length}`;
-    pill(b, x, y - BH / 2, w, BH, { edge: on ? 'rgba(190,236,255,0.98)' : EDGE, fn: () => { if (on) { b.save(); rr(b, x + 1, y - BH / 2 + 1, w - 2, BH - 2, BH / 2); b.clip(); const f = (t * 0.9) % 1.4; const gr = b.createLinearGradient(x + w * (f - 0.25), 0, x + w * (f + 0.1), 0); gr.addColorStop(0, 'rgba(150,222,255,0)'); gr.addColorStop(0.7, 'rgba(150,222,255,0.42)'); gr.addColorStop(1, 'rgba(150,222,255,0)'); b.fillStyle = gr; b.fillRect(x, y - BH / 2, w, BH); b.restore(); } { const sz = tb ? 9 : 10; T(b, txt, x + 12, y, sz, WH); if (!l3 && !seen.length && !warnOff() && !E.staff.some(soon)) T(b, ' · 안전', x + 12 + tw(b, txt, sz), y, sz, 'rgba(244,247,246,0.62)'); } ringP(b, x + w - 13, y, E0, t); } });
+    const tb = E0.layout === 'table', y = tb ? 350 : BAR.y, BH = tb ? 16 : BAR.h, w = BAR.w, x = BAR.x - w / 2, l3 = S.lv < 4 || paper || E0.layout !== 'room', f = fill(t), back0 = f.a > 0 && f.v > 0 && !f.full && !E0.ai && !E0.fb, txt = (scanning || back0) && !on ? '읽는 중' : (E0.ai || end) && !E0.fb && (!on || f.full && f.dt < V.say) ? '다 읽었어요' : l3 ? (on ? nm : fits ? `맞춤 필터 ${fits}회` : '필터 준비') : `시선 ${warnOff() ? 0 : seen.length}`;
+    const sz = tb ? 9 : 10, pv = pop('pct', scanning, 0.1, 0.12), dv = pop('done', !!(E0.ai && !E0.fb), 0.16, 0.16), safe = !l3 && !seen.length && !warnOff() && !E.staff.some(soon), xr = x + w - 11; if (f.a > 0 && !f.full) S.pct = Math.min(99, Math.round(f.v * 100));
+    pill(b, x, y - BH / 2, w, BH, { edge: on ? 'rgba(190,236,255,0.98)' : EDGE, fn: () => { const w1 = tw(b, txt, sz), sf = ' · 안전', pc = `${S.pct || 0}%`;
+      fillBar(b, x, y - BH / 2, w, BH, f, [[x + 12, x + 12 + w1 + (safe ? tw(b, sf, sz) : 0)], [xr - tw(b, '88%', sz), xr]], on, t);
+      T(b, txt, x + 12, y, sz, WH); if (safe) T(b, sf, x + 12 + w1, y, sz, 'rgba(244,247,246,0.62)');
+      if (pv > 0 && dv <= 0) { b.save(); b.globalAlpha *= smooth(pv); T(b, pc, xr, y, sz, WH, 'right'); b.restore(); } checkP(b, x + w - 13, y, dv); } });
     const s2 = on ? nm : fits ? `맞춤 필터 ${fits}회` : '필터 준비'; if (S.s2 !== s2) { S.s2 = s2; S.an.s2 = { v: 0.35, on: true, t: 0 }; } const v2 = pop('s2', !l3 && !E0.hint, 0.16, 0.12); const f5 = S.lv >= 5 && !l3 ? tw(b, '알리바이 0', 9) + 9 + 16 + 6 : 0; if (v2 > 0) tag(b, s2, BAR.x - f5 / 2, y - BAR.h / 2 - 12, { h: 17, sz: 9, px: 8, dot: on || fits ? SKY : 'rgba(226,244,255,0.6)', a: smooth(v2) });
     if (S.lv >= 5 && (l3 || !E0.hint)) { const lf = V.uses - S.used, w2 = tw(b, s2, 9) + 9 + 16, cx = l3 ? x + w + 6 : BAR.x - f5 / 2 + w2 / 2 + 6, cy = l3 ? y : y - BAR.h / 2 - 12, ok = S.alT != null && t - S.alT < 1.4 ? 1 - (t - S.alT) / 1.4 : 0; tag(b, `알리바이 ${lf}`, cx, cy, { al: 'l', h: tb ? 16 : l3 ? 18 : 17, sz: 9, px: 7, dot: lf > 0 ? SKY : 'rgba(226,244,255,0.35)', col: lf > 0 ? WH : 'rgba(244,247,246,0.6)', edge: ok > 0 ? `rgba(170,232,255,${0.82 + 0.18 * ok})` : EDGE, lw: 0.9 + ok }); }
   }
@@ -592,8 +632,8 @@ const STEALTH = (() => {
     const v = pop('floor', !!best, 0.3, 0.2); if (best) S.fl = best; if (v > 0 && S.fl) tag(b, '필터 거리', S.fl[0], S.fl[1] + 13, { h: 16, sz: 9, px: 7, a: smooth(v) * 0.95 });
   }
   const BRIGHT = ['human', 'mirror']; // 화면 전체가 밝게 뜨는 시험장(인간 인증 · 거울 나라): 보기 이름표 칸을 짙게 해야 글씨가 읽힌다
-  function tags(g, E0, q, nE, picked, cs, F) { // 시험지 위 보기 이름표 (알약 + 하늘색 점). 시험지 그림 좌표 720×1000
-    try { if (!q || !q.choices) return; const br = BRIGHT.includes(E0.T.id); g.save(); g.font = `700 ${cs}px ${F}`; const ends = q.choices.map(c => 140 + (q.kind === 'alien' ? 300 : g.measureText(String(c)).width)); g.restore(); const elim = (q.elim || []).slice(0, nE);
+  function tags(g, E0, q, nE, picked, GEO, t) { // 시험지 위: 읽은 만큼 칠한 글씨 + 보기 이름표 (알약 + 하늘색 점). 시험지 그림 좌표 720×1000. GEO: 보기 글자 크기 · 폭 (exam-art.js paperGeo)
+    try { if (!q || !q.choices) return; if (!q.passage) paint(g, E0, q, t); const br = BRIGHT.includes(E0.T.id), cs = GEO.cs, ends = GEO.w.map(w => 140 + w), elim = (q.elim || []).slice(0, nE);
       for (let i = 0; i < q.choices.length; i++) { const isA = picked && i === q.aiPick, out = elim.includes(i); if (!isA && !out) continue; const s = isA ? `정답 ${q.conf}%` : '아님'; g.save(); g.font = `400 26px ${DOT}`; const w = g.measureText(s).width + 58, x = PAPER_W - 44 - w, up = ends[i] + 24 > x, y = up ? PAPER_ROW(i) - cs - 22 : PAPER_ROW(i) - 22;
         rr(g, x, y - 21, w, 42, 21); g.fillStyle = isA ? (br ? 'rgba(14,52,84,0.98)' : 'rgba(58,132,178,0.96)') : br ? 'rgba(20,24,30,0.94)' : 'rgba(70,76,84,0.82)'; g.fill(); g.strokeStyle = isA ? '#dff4ff' : 'rgba(236,246,255,0.85)'; g.lineWidth = 2; g.stroke(); g.fillStyle = isA ? '#ffffff' : 'rgba(150,216,255,0.9)'; g.beginPath(); g.arc(x + 22, y, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s, x + 38, y + 1); g.restore(); }
     } catch (e) { oops('tags', e); }
@@ -646,5 +686,5 @@ const STEALTH = (() => {
   const state = () => cur() ? { lv: S.lv, theme: theme(), used: S.used, last: S.last, fitUsed: S.fitUsed, alOk: S.alOk, alNo: S.alNo, half: +S.half.toFixed(2), far: +S.farN.toFixed(2), win: { i: S.win.i, a: +S.win.a.toFixed(2) }, A: S.A && { st: S.A.st, t: +S.A.t.toFixed(2), left: +S.A.left.toFixed(2), act: S.A.act, opts: S.A.opts.map(o => (o.ok ? '○ ' : '× ') + o.t), pick: S.A.pick }, staff: E.staff.map(s => { const r = rec(s), d = dist(s); return { n: s.name, ph: s.phase, d: d == null ? null : +d.toFixed(2), far: isFar(s), dots: r.n, ready: r.ready, on: r.on, k: +k('watch', s).toFixed(2) }; }) } : null; // 점검용
   function end() { if (!S.E || S.E !== E) return; prepOff(); handOff(); unshade(); S.A = S.tail = S.bk = null; } // game.js finishExam: 추궁을 막 넘긴 채 시험이 끝나도 바꿔 둔 손·꺼 둔 그림자가 남지 않게
   const left = () => ({ A: !!S.A, tail: !!S.tail, bk: !!S.bk, hand: !!HON, shade: SHD ? SHD.list.length : 0, prep: !!PREP }); // 점검용: 끝난 뒤 남은 것 (손 · 꺼 둔 그림자 · 미리 만들기)
-  return { V, ACTS, k, press, onPhase, post, hold, level, busy, end, fade, desat, drawHud, drawUsed, drawOther, winBox, tags, state, left, err, whyNot, _S: () => S };
+  return { V, ACTS, k, press, onPhase, post, hold, level, busy, end, fade, desat, drawHud, drawUsed, drawOther, winBox, tags, fill, paperSig, INK, state, left, err, whyNot, _S: () => S };
 })();

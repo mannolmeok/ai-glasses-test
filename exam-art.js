@@ -24,6 +24,25 @@ function wrapCanvas(g, str, maxW) {
   if (cur) out.push(cur);
   return out;
 }
+// 시험지 글씨 자리: 문제 줄(글자 크기 · 줄바꿈)과 보기 글자 크기 · 폭을 재는 곳은 여기 하나. 시험지 그리기(drawPaperTexture0)와 스텔스 화면의 글씨 칠(paperSpans)이 같이 쓴다
+//   문제나 보기가 바뀔 때만 다시 잰다 (스캔하는 동안 시험지는 매 장면 다시 그려진다)
+let PGEO = null;
+function paperGeo(g, q, qi) {
+  const F = FONT_BODY, ch = q.choices ? q.choices.join('\n') : '', G0 = PGEO; if (G0 && G0.q === q && G0.qi === qi && G0.str === q.q && G0.ch === ch) return G0;
+  const room = q.kind === 'captcha' ? 70 : q.kind === 'alien' ? 150 : q.kind === 'listen' ? 120 : 260; let size = 50, lines = [], cs = 54, w = [];
+  if (!q.passage) for (;;) { g.font = `800 ${size}px ${F}`; lines = wrapCanvas(g, `${qi + 1}. ${q.q}`, PAPER_W - 110); if (lines.length * (size + 14) <= room || size <= (q.kind === 'captcha' ? 38 : 28)) break; size -= 4; } // 길면 글자를 줄여서
+  const text = c => (q.kind === 'alien' ? '' : String(c));
+  if (q.choices && q.choices.length) { g.font = `700 ${cs}px ${F}`; const widest = Math.max(...q.choices.map(c => g.measureText(text(c)).width)); if (widest > PAPER_W - 230) cs = Math.max(28, Math.floor(cs * (PAPER_W - 230) / widest)); g.font = `700 ${cs}px ${F}`; w = q.choices.map(c => q.kind === 'alien' ? 300 : g.measureText(text(c)).width); }
+  return (PGEO = { q, qi, str: q.q, ch, size, lines, lineY: i => 236 + i * (size + 14), below: 236 + lines.length * (size + 14), cs, w, spans: null });
+}
+const PIC = q => q.kind === 'captcha' ? { cell: 66, x0: PAPER_W / 2 - 99, y0: below => Math.max(262, below - 26) } : null; // 그림 고르기의 3x3 칸 자리
+function paperSpans(g, q, qi) { // 읽는 차례대로 글씨가 놓인 칸: 문제 줄 → (외계 글자 줄 · 그림 줄) → 보기. [{ x, y, w, h }] (긴 지문은 제 칠이 있어서 비운다)
+  const G0 = paperGeo(g, q, qi); if (G0.spans) return G0.spans; const out = [], box = (x, base, w, s) => out.push({ x: x - 10, y: base - s * 0.86, w: w + 20, h: s * 1.16 });
+  if (!q.passage) { g.font = `800 ${G0.size}px ${FONT_BODY}`; G0.lines.slice(0, 6).forEach((ln, i) => box(56, G0.lineY(i), g.measureText(ln).width, G0.size));
+    if (q.kind === 'alien') out.push({ x: 50, y: G0.below - 30, w: 8 * 45 + 56, h: 56 }); const P = PIC(q); if (P) for (let i = 0; i < 3; i++) out.push({ x: P.x0, y: P.y0(G0.below) + i * P.cell, w: P.cell * 3, h: P.cell });
+    if (q.kind !== 'essay' && q.choices) q.choices.forEach((c, i) => q.kind === 'alien' ? out.push({ x: 134, y: PAPER_ROW(i) - 58, w: 4 * 50 + 60, h: 60 }) : box(140, PAPER_ROW(i), G0.w[i], G0.cs)); }
+  return (G0.spans = out);
+}
 const TABLET_BAR = { sat: '#2b4c9a', usmle: '#34343e', calbar: '#5a1f2a' };
 function glyphCanvas(g, seed, x, y, s, col, lw) { // 외계 문자 한 자를 캔버스에
   g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw; g.lineCap = 'square';
@@ -54,15 +73,16 @@ function captchaIcon(g, id, cx, cy, s) { // 로봇 확인 그림 6종 (신호등
 }
 function drawPaperTexture(g, E, now) { if (E.T.mech.includes('mirror')) { g.save(); g.translate(PAPER_W, 0); g.scale(-1, 1); drawPaperTexture0(g, E, now); g.restore(); } else drawPaperTexture0(g, E, now); } // 거울 나라: 시험지가 좌우로 뒤집힌다
 function drawPassage(g, E, q, ink, cyan, bg) { // 긴 지문(LEET): 위에는 지문 한 쪽, 아래에는 물음. 스캔은 줄을 훑고 절반에서 쪽을 넘기며, 다 읽은 뒤에는 둘째 쪽에 머문다
-  const F = FONT_BODY, read = !!(E.ai || E.fb || q.pre), s = read ? 1 : Math.max(0, Math.min(1, E.scan || 0)), scanning = !read && s > 0.001;
+  const F = FONT_BODY, read = !!(E.ai || E.fb || q.pre), SF = hudStage(E) === 'stealth' && E.ar && !E.dead ? STEALTH.fill(now) : null, s = read ? 1 : SF ? SF.v : Math.max(0, Math.min(1, E.scan || 0)), done = !!SF && read && SF.a > 0, scanning = !read && s > 0.001 || done; // SF: 스텔스 화면(3단계부터)은 아래 바와 같은 값 · 같은 하늘색으로 칠하고, 다 읽으면 짧게 빠진다
   const pg = s < 0.5 ? 0 : 1, loc = pg ? (s - 0.5) * 2 : s * 2, x0 = 52, top = 206, lh = 28;
   g.textAlign = 'left'; g.font = `600 21px ${F}`;
   const ls = wrapCanvas(g, q.passage[pg], PAPER_W - 170), upto = scanning ? loc * ls.length : 0;
   ls.forEach((ln, i) => { const y = top + i * lh, w = g.measureText(ln).width;
-    if (i < Math.floor(upto)) { g.fillStyle = 'rgba(47,211,221,0.2)'; g.fillRect(x0 - 4, y - 21, w + 8, 27); g.fillStyle = cyan; g.fillRect(x0 - 4, y + 6, w + 8, 2); }
+    if (SF) { const f = Math.max(0, Math.min(1, upto - i)); if (f > 0) { const ww = (w + 8) * f; g.globalAlpha = SF.a; g.globalCompositeOperation = 'multiply'; g.fillStyle = STEALTH.INK.mark; g.fillRect(x0 - 4, y - 21, ww, 27); g.globalCompositeOperation = 'source-over'; if (f < 1) { g.fillStyle = STEALTH.INK.line; g.fillRect(x0 - 4 + ww - 2, y - 24, 4, 33); } g.globalAlpha = 1; } }
+    else if (i < Math.floor(upto)) { g.fillStyle = 'rgba(47,211,221,0.2)'; g.fillRect(x0 - 4, y - 21, w + 8, 27); g.fillStyle = cyan; g.fillRect(x0 - 4, y + 6, w + 8, 2); }
     else if (scanning && i === Math.floor(upto)) { const f = upto - i; g.fillStyle = 'rgba(47,211,221,0.34)'; g.fillRect(x0 - 4, y - 21, (w + 8) * f, 27); g.fillStyle = cyan; g.fillRect(x0 - 4 + (w + 8) * f, y - 23, 3, 31); }
     g.fillStyle = ink; g.fillText(ln, x0, y); });
-  if (scanning) { const notes = pg ? ['반론', '쟁점', '→ 결론'] : ['전제', '근거', '구별']; g.font = `800 19px ${F}`; g.fillStyle = cyan; notes.forEach((nt, j) => { const at = Math.floor((j + 0.6) * ls.length / 3); if (at < upto) { const y = top + at * lh; g.fillText(nt, PAPER_W - 104, y); g.fillRect(PAPER_W - 112, y - 18, 2, 24); } }); }
+  if (scanning) { const notes = pg ? ['반론', '쟁점', '→ 결론'] : ['전제', '근거', '구별']; g.font = `800 19px ${F}`; g.fillStyle = SF ? STEALTH.INK.line : cyan; if (SF) g.globalAlpha = SF.a; notes.forEach((nt, j) => { const at = Math.floor((j + 0.6) * ls.length / 3); if (at < upto) { const y = top + at * lh; g.fillText(nt, PAPER_W - 104, y); g.fillRect(PAPER_W - 112, y - 18, 2, 24); } }); g.globalAlpha = 1; }
   g.textAlign = 'right'; g.fillStyle = '#6c6a80'; g.font = `700 18px ${F}`; g.fillText(`지문 ${pg + 1} / 2`, PAPER_W - 44, 432);
   if (scanning && pg === 1 && loc < 0.14) { const f = loc / 0.14, x = PAPER_W * (1 - f), gr = g.createLinearGradient(x - 90, 0, x + 30, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0.9)'); g.fillStyle = gr; g.fillRect(x - 90, 178, 120, 264); g.fillStyle = bg; g.fillRect(x + 30, 178, PAPER_W, 264); } // 쪽 넘김: 지문 칸만 오른쪽에서 왼쪽으로 넘어간다
   let size = 26; g.textAlign = 'left'; g.fillStyle = ink; g.font = `800 ${size}px ${F}`; const stem = `${E.qi + 1}. ${q.q}`; while (g.measureText(stem).width > PAPER_W - 100 && size > 20) { size -= 1; g.font = `800 ${size}px ${F}`; }
@@ -83,15 +103,12 @@ function drawPaperTexture0(g, E, now) {
   g.fillStyle = ink; if (!tablet) { g.fillRect(40, 164, PAPER_W - 80, 4); g.fillRect(40, 172, PAPER_W - 80, 1); }
   if (E.breakT > 0) { g.textAlign = 'center'; g.fillStyle = '#6c6a80'; g.font = `800 44px ${F}`; g.fillText('쉬는 시간', PAPER_W / 2, 420); return; }
   const long = !!q.passage; if (long) drawPassage(g, E, q, ink, cyan, bg); // 긴 지문: 지문 한 쪽과 물음이 늘 함께 있다. 아래 보기는 다른 시험과 같다
-  // 문제: 길면 글자를 줄여서
+  // 문제
   g.textAlign = 'left'; g.fillStyle = ink;
-  const room = q.kind === 'captcha' ? 70 : q.kind === 'alien' ? 150 : q.kind === 'listen' ? 120 : 260;
-  let size = 50, lines = [];
-  if (!long) for (;;) { g.font = `800 ${size}px ${F}`; lines = wrapCanvas(g, `${E.qi + 1}. ${q.q}`, PAPER_W - 110); if (lines.length * (size + 14) <= room || size <= (q.kind === 'captcha' ? 38 : 28)) break; size -= 4; }
-  if (!long) lines.slice(0, 6).forEach((ln, i) => g.fillText(ln, 56, 236 + i * (size + 14)));
-  const below = 236 + lines.length * (size + 14);
+  const GEO = paperGeo(g, q, E.qi), below = GEO.below; // 줄바꿈 · 글자 크기 · 폭은 paperGeo 한곳에서
+  g.font = `800 ${GEO.size}px ${F}`; if (!long) GEO.lines.slice(0, 6).forEach((ln, i) => g.fillText(ln, 56, GEO.lineY(i)));
   if (q.kind === 'captcha') { // 3x3 칸
-    const cell = 66, x0 = PAPER_W / 2 - cell * 1.5, y0 = Math.max(262, below - 26);
+    const { cell, x0 } = PIC(q), y0 = PIC(q).y0(below);
     for (let i = 0; i < 9; i++) { const cx = x0 + (i % 3) * cell, cy = y0 + Math.floor(i / 3) * cell; g.fillStyle = '#e8ecf2'; g.fillRect(cx + 2, cy + 2, cell - 4, cell - 4); captchaIcon(g, q.grid[i], cx + cell / 2, cy + cell / 2, 50); }
     g.strokeStyle = '#8a92a0'; g.lineWidth = 2; g.strokeRect(x0, y0, cell * 3, cell * 3);
   } else if (q.kind === 'alien') { // 외계어 번역문
@@ -113,10 +130,7 @@ function drawPaperTexture0(g, E, now) {
     return;
   }
   // 보기
-  let cs = 54; g.font = `700 ${cs}px ${F}`;
-  const text = c => (q.kind === 'alien' ? '' : String(c));
-  const widest = Math.max(...q.choices.map(c => g.measureText(text(c)).width));
-  if (widest > PAPER_W - 230) { cs = Math.max(28, Math.floor(cs * (PAPER_W - 230) / widest)); }
+  const cs = GEO.cs, text = c => (q.kind === 'alien' ? '' : String(c));
   q.choices.forEach((t, i) => {
     const y = PAPER_ROW(i), marked = E.answers[E.qi] === i;
     g.lineWidth = 3; g.strokeStyle = ink;
@@ -149,7 +163,7 @@ function drawPaperTexture0(g, E, now) {
   const st = hudStage(E), col = HUD_INK[st] || cyan, row = i => PAPER_ROW(i), tw = i => { g.font = `700 ${cs}px ${F}`; return q.kind === 'alien' ? 300 : g.measureText(text(q.choices[i])).width; };
   const strikes = Math.min(2, q.pre ? 2 : Math.floor(E.scan * 3 + 1e-6)), picked = E.ai && !E.fb, scanning = (E.holding || E.scan > 0) && !E.ai && !E.fb;
   if (st === 'used' && typeof TALK !== 'undefined' && TALK.TAGS) { TALK.tags(g, E, q, picked ? 2 : strikes, picked, cs, F); return; } // [t115] 기본 AI 안경: 보기 줄 표시 대신 '아님'·'정답 N%' 이름표 (talk-ring.js)
-  if (st === 'stealth') { STEALTH.tags(g, E, q, picked ? 2 : strikes, picked, cs, F); return; } // [12-15 스텔스 갈래 3단계부터] 알약 이름표 (stealth-branch.js)
+  if (st === 'stealth') { STEALTH.tags(g, E, q, picked ? 2 : strikes, picked, GEO, now); return; } // [12-15 스텔스 갈래 3단계부터] 알약 이름표 (stealth-branch.js)
   if (st === 'chrono') { /* [12-15 스캔 갈래 3단계부터] 시험지 위 표시(꼬리표·빛줄)는 안경 화면이 그린다 (scan-branch.js) */ } else if (st === 'brain') { // 뇌 임플란트: 표시가 없다. 정답만 환하고 나머지는 흐려진다
     if (picked) for (let i = 0; i < 4; i++) {
       const y = row(i);
