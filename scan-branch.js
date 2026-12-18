@@ -381,6 +381,8 @@ const SCAN = (() => {
       layered(k.b, b => drawTheme(b, E0, t));
     } catch (e) { oops('hud', e); } finally { IK = 0; }
   }
+  function other(b, E0, t) { // [평행우주 EMP] 다른 우주의 크로노 화면 한 장: 값만 바꾼 시험(E0)으로 그리고 내 상태는 되돌린다 (emp-glitch.js)
+    if (!cur()) return; const k = Object.assign({}, S), y = LAB.y; try { Object.assign(S, { lv: 3, hl: 3, streak: 2, pop: null, brk: null, fever: null, enter: null, exit: null, gold: 0, burst: null }); IK = 0; drawTheme(b, E0, t); } finally { Object.assign(S, k); LAB.y = y; } }
   const LAB = { y: 35, w: 60 }; let LANES = false;
   function drawTheme(b, E0, now0) {
     const g = S.gold, fk = frontK(), pk = paperK(), q0 = E0.qs[Math.min(E0.qi, E0.qs.length - 1)];
@@ -395,7 +397,7 @@ const SCAN = (() => {
     bright(() => topLabels(b, E0, g, fk, now0)); // 위 가운데 글씨는 어두운 의자 위라 밝은 시험장에서도 밝은 색 그대로
     LANES = !!(q0 && q0.kind === 'speak' && E0.sq && E0.sq.q === q0 && (typeof IVABC === 'undefined' || IVABC)); // 말하기 면접(A·S·D 블록 세 줄이 오른쪽에 내려옴): 그 자리의 연속 칸 줄·피버 초는 비킨다 (말하기 문제는 스캔을 안 해 연속이 안 바뀐다)
     const NOSC = q0 && (q0.kind === 'essay' || q0.kind === 'speak'); // 스캔이 없는 문제(서술형·말하기)에선 연속 칸 줄을 접는다 (피버가 도는 동안은 둔다)
-    if (!LANES && !(NOSC && !S.fever && !S.exit)) chain(b, g, now0);
+    if (!LANES && !(NOSC && !S.fever && !S.exit)) chain(b, g, now0, EMPG.back(E0));
     if (ab(4)) sideRing(b, E0, g, now0);
     if (S.fever || S.exit || S.enter) feverFx(b, E0, g, fk, now0);
     if (S.fever) specks(b, now0, S.desat);
@@ -541,12 +543,13 @@ const SCAN = (() => {
     T(b, s, 320, y, 11, S.lv >= 5 ? C('txt', 1) : C('txt', fk > 0.5 ? 0 : g), 'center', { hb: 2.5 });
     if (S.burst) burstGauge(b, y);
   }
-  function chain(b, g, t) { // 연속 칸 줄 + 피버 자물쇠 (오른쪽)
+  function chain(b, g, t, RB) { // 연속 칸 줄 + 피버 자물쇠 (오른쪽). RB: 평행우주 EMP 에 맞아 다시 켜지는 정도 0~1 → 같은 줄이 그만큼 왼쪽부터 차고, 글은 '다시 켜는 중' (emp-glitch.js)
     const y = CH.y, n = S.fever ? V.feverN : S.streak, ex = S.exit, en = S.enter ? S.enter.t : 99, lockG = S.lv >= 5 ? 0 : g, cg = S.lv >= 5 ? 0 : g, dots = CH.dots.slice(0, Math.max(1, Math.min(3, V.feverN)));
-    T(b, `연속 ${S.fever ? V.feverN : ex && ex.t < 0.6 ? Math.max(0, ex.n - Math.floor(ex.t / 0.16)) : n}/${V.feverN}`, 522.5, 168, 7.5, WH(), 'center', { hb: 2.5 });
+    T(b, RB != null ? '다시 켜는 중' : `연속 ${S.fever ? V.feverN : ex && ex.t < 0.6 ? Math.max(0, ex.n - Math.floor(ex.t / 0.16)) : n}/${V.feverN}`, 522.5, 168, 7.5, WH(), 'center', { hb: 2.5 });
     ln(b, [[CH.node + 7, y], [CH.lock - 12.5, y]], C('line', cg, 0.55), 0.6); ln(b, [[RG.x + Math.sqrt(IR * IR - (y - RG.y) ** 2), y], [CH.node - 7, y]], C('line', cg, 0.8), 0.6);
     arc(b, CH.node, y, 7, 0, TAU, C('line', cg, 0.9), 0.8, C('glow', cg), 1, 4); dot(b, CH.node, y, 2.8, C('line', cg), C('glow', cg), 1, 6);
-    dots.forEach((dx, i) => { const nn = V.feverN > 3 ? Math.floor(n * 3 / V.feverN) : n; let on = i < nn; if (ex && ex.t < 0.6) on = i < ex.n - Math.floor(ex.t / 0.16);
+    const rx = RB != null ? lerp(CH.node + 7, CH.lock - 12.5, RB) : 0; if (RB != null && rx > CH.node + 7.5) ln(b, [[CH.node + 7, y], [rx, y]], C('main', cg, 0.95), 1.6, 1, C('glow', cg), 5, 'butt');
+    dots.forEach((dx, i) => { const nn = V.feverN > 3 ? Math.floor(n * 3 / V.feverN) : n; let on = RB != null ? rx >= dx + 4.8 : i < nn; if (RB == null && ex && ex.t < 0.6) on = i < ex.n - Math.floor(ex.t / 0.16);
       arc(b, dx, y, 4.8, 0, TAU, C('line', cg, on ? 0.95 : 0.45), 0.7);
       if (on) { const pop = S.pop && S.pop.i === i ? 1 - clamp(S.pop.t / 0.45, 0, 1) : 0; dot(b, dx, y, 3.5, pop > 0.3 ? ic('#ffffff', '#102a36') : C('main', cg, 0.95), C('glow', cg), 1, 7); if (pop > 0) arc(b, dx, y, 4.8 + 7 * (1 - pop), 0, TAU, ic('#ffffff', '#102a36'), 0.8, C('glow', cg), pop); }
       if (ex && ex.t < 0.7 && i < ex.n && !on) { const k = clamp((ex.t - (ex.n - 1 - i) * 0.16) / 0.3, 0, 1); if (k > 0 && k < 1) arc(b, dx, y, 4.8 + 5 * k, 0, TAU, C('line', 1, 0.9), 0.7, null, 1 - k); } });
@@ -651,5 +654,5 @@ const SCAN = (() => {
 
   const state = () => cur() ? { lv: S.lv, streak: S.streak, fever: S.fever && +S.fever.t.toFixed(2), slowK: +S.slowK.toFixed(3), desat: +S.desat.toFixed(2), gold: +S.gold.toFixed(2), gi: +S.gi.toFixed(2), burst: S.burst && { t: +S.burst.t.toFixed(2), qs: S.burst.qs.slice(), read: S.burst.read.slice(), rtOut: +S.burst.rtOut.toFixed(2), alarm: S.burst.alarm, hide: +S.burst.hide.toFixed(2) },
     mir: { has: SW.has, warn: +SW.warn.toFixed(2), pre: +SW.pre.toFixed(2), ew: { ...SW.ew }, ey: { ...SW.ey }, look: SW.look, rects: SW.rects.map(r => ({ i: r.i, cx: +(r.x + r.w / 2).toFixed(1), h: +r.h.toFixed(1) })) }, theme: theme() } : null; // 점검용
-  return { V, scanK, slowK, desat, wallT, done, post, under, drawHud, drawUsed, state, err, feverLeft: () => cur() ? feverLeft() : 0, fever: () => { if (cur() && !S.fever) startFever(); return !!(S.fever); } };
+  return { V, scanK, slowK, desat, wallT, done, post, under, drawHud, drawUsed, other, state, err, feverLeft: () => cur() ? feverLeft() : 0, fever: () => { if (cur() && !S.fever) startFever(); return !!(S.fever); } };
 })();

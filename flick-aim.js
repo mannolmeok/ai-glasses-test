@@ -8,13 +8,15 @@
 //   ④ 원래 시점으로.
 // 조준하는 동안에도 시간은 흐르고 감독관은 움직인다. 튕기는 순간 누가 나를 보고 있으면 적발 (12-05 승민 규칙 그대로).
 // 지우개는 시험 내내 내 책상 오른쪽에 놓여 있다가, 날아간 자리에 남는다 (주우러 온 감독관이 집으면 사라짐).
+//   내 책상 옆에 떨어진 지우개를 주우러 오던 감독관이 딴 일로 빠지면(나를 붙잡아 묻기 · 순간이동 · 새 교시) 바닥에 남지 않게:
+//   묻던 감독관은 묻기를 마치고 그 자리에서 마저 줍고(resume, stealth-branch.js 가 부른다), 그 밖엔 잠시 뒤 손이 빈 감독관이 주우러 온다.
 // 교실형 시험장(책상 줄이 있는 방)에서만 켜진다. 면접·집·보스는 예전처럼 누르면 바로 유인. 숫자는 다 임시값.
 // t116: 기본으로 켬. 상점에서 사서 가방에 넣은 지우개(E.it.has.flick)를 시험에서 쓸 때만 조준한다 — 기본 지급은 없다.
 // 게임 규칙은 items.js(EFFECT.flick·ptrDown·noScan·update·drawHud), 손은 me-carve.js(window.flickHand),
 // 감독관이 바라보는 자리는 world3d.js(staffPlace 의 s.lookP), 입력 막기는 game.js 가 FLK.busy() 로 본다.
 const FLK = (() => {
   const ON = new URLSearchParams(location.search).get('flick') !== 'old'; // t116 기본 켬 (?flick=aim 도 그대로 켬)
-  const T = { dip: 0.3, per: 1.2, weak: 0.25, see: 0.9, back: 0.45, look: [1.5, 4], g: 9, pick: 0.7 };
+  const T = { dip: 0.3, per: 1.2, weak: 0.25, see: 0.9, back: 0.45, look: [1.5, 4], g: 9, pick: 0.7, re: [0.45, 0.4], again: 1.5 }; // re: 묻기를 마친 감독관이 마저 줍기까지 · 주운 뒤 서 있는 초 · again: 줍던 사람이 빠진 뒤 다른 감독관이 오기까지
   const lerp = (a, b, k) => a + (b - a) * k, ease = x => x * x * (3 - 2 * x), out = x => 1 - (1 - x) * (1 - x), cl = (v, a, b) => Math.max(a, Math.min(b, v));
   let S = null;
   function X() { const x = typeof WORLD !== 'undefined' && WORLD.flk ? WORLD.flk() : null; return x && E && x.tier === E.tier ? x : null; }
@@ -78,21 +80,28 @@ const FLK = (() => {
     s.path = plan(x, s); s.si = 0; s.st = 'fly'; s.t = 0; s.used = true; s.lk = null; snd('flick');
     return true;
   }
+  const ok = o => !o.fixed && !o.out && !o.bossCtl && !(o.blink > 0) && o.type !== 'webcam' && !o.check && !o.help && !o.peek && ['stand', 'walk', 'tell', 'watch'].includes(o.phase); // 손이 빈 감독관
+  function call(s) { // 내 자리 옆에 떨어진 지우개: 가장 가까운 감독관이 주우러 온다 (오른쪽 통로 먼저)
+    const my = typeof WORLD !== 'undefined' && WORLD.uwMyU ? WORLD.uwMyU() : 0.45;
+    const c = E.staff.filter(ok).sort((a, b) => (a.side === 'R' ? 0 : 1) - (b.side === 'R' ? 0 : 1) || Math.abs(a.u - my) - Math.abs(b.u - my))[0];
+    if (c) { c.check = { kind: 'eraser', stage: 'go', k: 0, t: 0, u0: c.u, go: cl(Math.abs(c.u - my) * 3.2, 1.2, 2.6) }; c.phase = 'check'; c.t = 0; s.pick = c; }
+  }
+  const lying = s => !!s && s.E === E && s.used && s.weak && !s.gone && !!s.path && s.st !== 'fly'; // 내 책상 옆 바닥에 지우개가 떨어져 있다
+  function resume(o, u0) { // stealth-branch.js: 지우개를 주우러 와 있던(오던) 감독관이 나를 붙잡아 묻기를 마쳤다 → 그 자리에서 마저 줍고 돌아간다. 주울 게 없으면 false
+    if (!ON || !lying(S) || !o) return false;
+    o.check = { kind: 'eraser', stage: 'at', k: 1, t: T.re[0] + T.re[1], pk: T.re[0], u0: u0 != null ? u0 : o.u }; o.phase = 'check'; S.pick = o; return true;
+  }
   function react(s) { // 지우개가 마지막으로 바닥에 닿았다
-    const L = s.path.end, my = typeof WORLD !== 'undefined' && WORLD.uwMyU ? WORLD.uwMyU() : 0.45;
-    const ok = o => !o.fixed && !o.out && !o.bossCtl && !(o.blink > 0) && o.type !== 'webcam' && !o.check && !o.help && !o.peek && ['stand', 'walk', 'tell', 'watch'].includes(o.phase);
-    if (s.weak) { // 내 자리 옆에 떨어졌다: 가장 가까운 감독관이 주우러 온다 (오른쪽 통로 먼저)
-      const c = E.staff.filter(ok).sort((a, b) => (a.side === 'R' ? 0 : 1) - (b.side === 'R' ? 0 : 1) || Math.abs(a.u - my) - Math.abs(b.u - my))[0];
-      if (c) { c.check = { kind: 'eraser', stage: 'go', k: 0, t: 0, u0: c.u, go: cl(Math.abs(c.u - my) * 3.2, 1.2, 2.6) }; c.phase = 'check'; c.t = 0; s.pick = c; }
-      return;
-    }
+    const L = s.path.end;
+    if (s.weak) { call(s); return; }
     const dur = lerp(T.look[0], T.look[1], s.q); // 셀수록 멀리 가서 오래 본다
     for (const o of E.staff) if (ok(o)) { setPhase(o, 'stand', dur); o.away = true; o.lookP = { x: L.x, z: L.z }; }
   }
   function step(dt) { // ITEMS.update 가 매 프레임
     if (!ON || !S || S.E !== E) return;
     const s = S;
-    if (s.pick) { const c = s.pick.check; if (!c || c.kind !== 'eraser') s.pick = null; else if (c.stage === 'at' && !s.gone && tune.check_time - c.t > T.pick) { s.gone = true; snd('pick', 0, s.path && s.path.end.x); } }
+    if (s.pick) { const c = s.pick.check; if (!c || c.kind !== 'eraser') s.pick = null; else if (c.stage === 'at' && !s.gone && (c.pk != null ? (c.pk -= dt) <= 0 : tune.check_time - c.t > T.pick)) { s.gone = true; snd('pick', 0, s.path && s.path.end.x); } } // pk: 묻기 뒤 마저 줍는 감독관
+    if (lying(s) && !s.pick && !s.st && !E.caught && !E.over && !E.intro && !(E.start > 0) && !(E.breakT > 0) && !E.finalQ) { s.lone = (s.lone || 0) + dt; if (s.lone >= T.again) { s.lone = 0; call(s); } } else s.lone = 0; // 줍던 감독관이 딴 일로 빠졌다(순간이동 · 새 교시): 잠시 뒤 손이 빈 감독관이 주우러 온다
     if (!s.st) return;
     if (E.caught || E.over || E.intro || E.start > 0 || E.breakT > 0 || E.finalQ) { s.st = null; return; } // 끊기면 바로 원래 시점 (조준만 했으면 쓴 것으로 안 셈)
     s.t += dt;
@@ -204,5 +213,5 @@ const FLK = (() => {
     return { t: tip, b: U.backR };
   };
 
-  return { ON, on, busy, wait, start, fire, step, draw, dbg: () => S }; // dbg: 점검용
+  return { ON, on, busy, wait, start, fire, step, draw, resume, dbg: () => S }; // dbg: 점검용
 })();

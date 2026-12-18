@@ -10,18 +10,16 @@ const GLASS = (() => {
   const ON = new URLSearchParams(location.search).get('glass') !== 'old';
   const GATES = ['toeic', 'cpa', 'mdeet', 'ielts', 'usmle', 'ibank', 'galaxy', 'multi'];
   const BR = ['eye', 'shadow', 'hand'];
-  const BN = { eye: '눈 · 스캔', shadow: '스텔스 · 필터', hand: '손 · 교란' }, BC = { eye: '#4fd6ff', shadow: '#b48cff', hand: '#ffb23a' };
+  const BN = { eye: '눈 · 스캔', shadow: '스텔스 · 필터', hand: '해킹 · 교란' }, BC = { eye: '#4fd6ff', shadow: '#b48cff', hand: '#ffb23a' };
   const STEP = {
     eye: [['광각 렌즈', '스캔이 15% 빨라져 · 레이저가 시험지를 훑어'], ['연속 가속', '안 들키고 이어 스캔할수록 더 빨라져'], ['피버 타임', '안 들키고 3번 연속 스캔하면 잠깐 감독관·시계가 느려져'], ['사이드미러', '시험지를 보는 동안 작은 창에 내 뒤가 보여'], ['동시 스캔', '스캔 두 번이면 다음 문제 넷을 한꺼번에 읽어']], // [12-15 스캔 갈래 1~5단계 · 승민 12-14 확정] 능력은 scan-branch.js (이름은 임시)
     shadow: [['인식 필터', '감독관이 볼 때 스캔해도 의심이 천천히 올라'], ['0.5초 필터', '감독관이 나를 보기 시작한 첫 0.5초는 의심이 안 올라'], ['맞춤 필터', '무사히 3번 지나간 감독관은 다음 한 번 의심 0'], ['거리 필터', '멀리 있는 감독관은 의심 0 · 가까운 감독관이 돌아볼 걸 미리 알려 줘'], ['알리바이', '들키면 맞는 변명을 골라 넘어가 · 시험마다 1번']], // [12-15 스텔스 갈래 1~5단계] 능력은 stealth-branch.js
-    hand: [['딴청 유도', '감독관이 나를 보는 시간이 15% 짧아져'], ['가짜 낌새', '감독관이 가끔 다른 수험생을 의심해서 그쪽에 머물러'], ['뉴럴링코 신호', '돌아보기 0.5초 전에 알려 주고, 돌아본 시선이 빨리 떠나'], ['유령 수험생', '시험마다 한 번, 감독관 하나가 10초 동안 빈자리를 확인하러 가'], ['제3의 눈', '20초마다 3초씩, 모든 감독관이 동시에 딴 데를 봐']],
+hand: [['고개만 들면 잠김', '고개를 들 때마다 보이는 CCTV·드론 하나를 30초 잠가'], ['휴대폰 울리기', '고개를 들어 감독관 휴대폰을 뚫으면 3초 동안 눈을 돌려'], ['가짜 호출', '같은 감독관 휴대폰을 세 번째 뚫으면 문밖으로 불려 나가 · 시험마다 1번'], ['시험장 입체 지도', '시험지 옆 지도에 곧 돌아볼 사람이 노랗게 떠'], ['안경 소란', '수험생 안경 하나를 뚫어 소란 · 8초 동안 모두 그쪽을 봐 · 시험마다 1번']], // [12-16 해킹 갈래 1~5단계 · 확정 → 12-17 v3 의견: 고개 들어 하나씩 뚫기 · 휴대폰 세 번째 = 가짜 호출 · 소란 탐색] 능력은 hack-branch.js
   };
   const LINES = [ // 관문마다 브로커의 첫마디
     '중고 안경으론 이제 버거울 겁니다. 어느 쪽으로 손봐 드릴까요?', 'CPA 붙으셨네. 이번엔 어디를 만질까요?', '의대 갈 머리는 아니던데. 안경 덕이죠. 다음 작업 고르세요',
     '해외 물건 들어왔어요. 고르세요', 'USMLE까지. 손님 같은 분 처음 봐요. 어디 손볼까요?', '월가 다녀오셨네요. 이 정도면 안경이 아니라 무기죠',
     '은하수능이라니. 우리 물건도 우주까지 가네요', '마지막 작업이 될지도 모릅니다. 신중하게'];
-  const STAFF_HOW = { watch: 1, check: 1, webcam: 1, peek: 1, mole: 1, ear: 1, mind: 1, family: 1, looks: 1 };
-  const myU = () => (typeof WORLD !== 'undefined' && WORLD.uwMyU ? WORLD.uwMyU() : 0.5);
   const ti = id => TIERS.findIndex(t => t.id === id);
 
   // ---- 저장 ----
@@ -45,9 +43,9 @@ const GLASS = (() => {
   // ---- 안경 단계 → 예전 장비 칸 (game.js syncGear 가 부른다) ----
   function sync(g) {
     const cap = id => { const d = gearDef(id); return d && d.at ? d.at.filter(t => G.unlocked - 1 >= t).length : 0; }; // 그 줄의 제품이 지금까지 몇 개 입고됐나 (= 예전에 다 샀을 때의 단계)
-    const L = Math.max(3, cap('lens')), A = cap('aux'), C = cap('cover'), e = lv('eye'), s = lv('shadow'), h = lv('hand');
+    const L = Math.max(3, cap('lens')), A = cap('aux'), C = cap('cover'), e = lv('eye'), s = lv('shadow');
     Object.assign(g, { lens: L, aux: A, cover: C, thirdeye: L >= 8 ? 2 : 0, clone: L >= 9 ? 3 : 0, eyedrop: L >= 6 ? 2 : 0,
-      watch: 0, predict: h >= 3 ? 4 : 0, earbud: A >= 7 ? 4 : A >= 5 ? 3 : A >= 3 ? 1 : 0, candle: A >= 10 ? 2 : A >= 9 ? 1 : 0, floaty: A >= 8 ? 1 : 0,
+      watch: 0, predict: 0, earbud: A >= 7 ? 4 : A >= 5 ? 3 : A >= 3 ? 1 : 0, candle: A >= 10 ? 2 : A >= 9 ? 1 : 0, floaty: A >= 8 ? 1 : 0,
       stealth: 0, autooff: 0, cctvjam: 0, jammer: 0, deepcam: C >= 5 ? 2 : 0, gazefix: C >= 5 ? 2 : 0, glasscase: C >= 6 ? 2 : 0, screenfilm: C >= 6 ? 2 : 0, calccover: C >= 6 ? 2 : 0, humanmod: C >= 8 ? 2 : 0, offbeat: C >= 9 ? 2 : 0,
       bot: 0, coach: 0, wide: 0, autoscan: 0, taste: 0 }); // [12-15] 예전 눈 4단계 '한 번에 두 문제'(wide)는 새 5단계 동시 스캔으로 바뀜
     // 안경 화면 · 모양은 가장 많이 올린 갈래를 따른다 (같으면 나중에 고른 쪽)
@@ -55,7 +53,7 @@ const GLASS = (() => {
     let stage = 'used', shape = 'thick', word = 'AI 안경';
     if (top === 'eye' && tl >= 3) { stage = 'chrono'; shape = 'thick'; word = 'AI 안경'; } // [12-15 스캔 갈래] 3단계부터 안경 화면이 통째로 '광속 크로노' (scan-branch.js) · 1·2단계는 지금 AI 안경 화면 그대로 (예전: 2 시제품 · 3 정찰 렌즈 · 4~5 겹눈 고글)
     else if (top === 'shadow' && tl >= 3) { stage = 'stealth'; shape = 'contact'; word = 'AI 안경'; } // [12-15 스텔스 갈래] 3단계부터 틀 없는 알약 화면 (stealth-branch.js). shape 'contact' = 테를 안 그림. 안경은 쓰고 있다 → 안경을 보는 검사(가오카오 물 검사)는 더는 저절로 통과하지 않는다
-    else if (top === 'hand' && tl >= 3) { stage = 'brain'; shape = null; word = tl >= 5 ? '제3의 눈' : '뉴럴링코'; }
+    else if (top === 'hand' && tl >= 3) { stage = 'hack'; shape = 'contact'; word = 'AI 안경'; } // [12-16 해킹 갈래] 3단계부터 주황색 새 안경 화면 (hack-branch.js). 테는 그 화면이 그린다 · 1·2단계는 지금 초록 화면 그대로 (예전: 뉴럴링코 · 제3의 눈)
     Object.assign(g, { lstage: stage, lshape: shape, lword: word });
   }
   function glassOn(g) { return !g.lstage || !['contact', 'brain'].includes(g.lstage); } // 얼굴에 안경이 있나 (콘택트렌즈 · 뉴럴링코면 없다)
@@ -64,7 +62,7 @@ const GLASS = (() => {
   let X = null; // 이번 시험의 갈래 상태 (저장 안 함)
   function examStart(title) { // 타이틀 뒤에서 도는 시험에는 안 켠다
     if (!ON || title) { X = null; return; }
-    X = { e: lv('eye'), s: lv('shadow'), h: lv('hand'), fakeT: 22, ghost: false, third: 0, thirdOn: 0, eye5: false, q: [] };
+    X = { e: lv('eye'), s: lv('shadow'), h: lv('hand'), q: [] };
   }
   function afterStart(E0) {
     if (!X) return;
@@ -72,30 +70,18 @@ const GLASS = (() => {
     const names = BR.filter(b => X[b[0]] > 0).map(b => `${BN[b].split(' · ')[1]} ${X[b[0]]}`);
     if (names.length) X.q.push([`안경 · ${names.join(' · ')}`, BC[BR.find(b => X[b[0]] > 0)]]);
   }
-  const say = (t, c) => { if (X) X.q.push([t, c]); };
-  const freeStaff = (ok) => E.staff.filter(s => !s.fixed && !s.out && !s.bossCtl && !(s.blink > 0) && s.type !== 'webcam' && !s.help && !s.check && !s.peek && ok.includes(s.phase));
-  function sendAway(s, stay, far) { const T = E.T, my = myU(); let u = clamp(s.u + (rng() < 0.5 ? -1 : 1) * (0.25 + rng() * 0.3), 0.08, 0.92); if (far && Math.abs(u - my) < 0.2) u = clamp(my + (u < my ? -0.3 : 0.3), 0.08, 0.92);
-    s.help = { u0: s.u, u, k: 0, go: Math.max(0.5, Math.abs(u - s.u) / Math.max(0.05, T.speed * tune.proctor_speed * 1.6)), stay }; s.phase = 'help'; s.t = 0; }
   function update(dt) {
     if (!X || !E) return;
     if (X.q.length && typeof flash === 'function') { const [t, c] = X.q.shift(); flash(t, c); }
     const live = !(E.start > 0) && !(E.breakT > 0) && !E.finalQ && !E.caught && !E.over;
     if (!live) return;
     if (E.boss) return;
-    if (X.h >= 2) { X.fakeT -= dt; if (X.fakeT <= 0) { X.fakeT = 18 + rng() * 12; // 가짜 낌새: 감독관 하나가 다른 수험생 쪽으로 가서 머문다
-      if (rng() < 0.6) { const c = freeStaff(['stand', 'walk']); if (c.length) { const s = c[Math.floor(rng() * c.length)]; sendAway(s, 3.5, true); say(`가짜 낌새 · ${s.name}이 다른 수험생을 의심한다`, BC.hand); } } } }
-    if (X.h >= 4 && !X.ghost && E.sus >= 0.5) { const c = freeStaff(['stand', 'walk', 'watch', 'tell']); // 유령 수험생: 의심이 반을 넘는 첫 순간, 감독관 하나가 빈자리를 확인하러 간다 (시험마다 한 번)
-      if (c.length) { const my = myU(), s = c.sort((a, b) => Math.abs(a.u - my) - Math.abs(b.u - my))[0]; sendAway(s, 10, true); s.away = true; X.ghost = true; say(`유령 수험생 · ${s.name}이 빈자리를 확인하러 갔다 (10초)`, BC.hand); } }
-    if (X.h >= 5) { X.third += dt; if (X.thirdOn > 0) X.thirdOn -= dt; // 제3의 눈: 20초마다 3초씩 모두 딴 데를 본다
-      const ok3 = s => !s.fixed && !s.out && !s.bossCtl && s.type !== 'webcam';
-      if (X.third >= 20) { X.third = 0; X.thirdOn = 3; say('제3의 눈 · 3초 동안 모두 딴 데를 본다', BC.hand);
-        for (const s of E.staff) if (ok3(s) && (s.phase === 'stand' || s.phase === 'walk') && s.dur - s.t < 3.3) { s.dur = s.t + 3.3; s.pre = null; } } // 서 있거나 걷던 감독관은 창이 끝날 때까지 그대로
-      if (X.thirdOn > 0) for (const s of E.staff) if (ok3(s) && (s.phase === 'watch' || s.phase === 'tell')) { setPhase(s, 'stand', X.thirdOn + 0.3); s.away = true; } } // 보던 감독관은 딴 데로 (창 안에 다시 돌아보려 해도)
+    if (X.h >= 1 && typeof HACK !== 'undefined') HACK.update(dt); // [12-16 해킹 갈래] 예전 손 능력(가짜 낌새 · 유령 수험생 · 제3의 눈)은 뺐다
   }
-  function onPhase(s, ph) { if (X && X.s >= 1 && typeof STEALTH !== 'undefined') STEALTH.onPhase(s, ph); if (!X || ph !== 'watch' || s.fixed || s.bossCtl) return; let k = 1; if (X.h >= 1) k *= 0.85; if (X.h >= 3) k *= 0.8; if (k < 1) s.dur *= k; } // 딴청 유도 · 뉴럴링코 신호: 나를 보는 시간이 짧아진다
+  function onPhase(s, ph) { if (X && X.s >= 1 && typeof STEALTH !== 'undefined') STEALTH.onPhase(s, ph); } // [12-16] 예전 딴청 유도 · 뉴럴링코 신호(보는 시간 줄이기)는 뺐다
   function k(how, by) { // 의심이 오르는 몫 (game.js threat 의 add)
-    if (!X) return 1; let m = 1; const staff = !!by && STAFF_HOW[how];
-    if (X.h >= 5 && X.thirdOn > 0 && staff) return 0;
+    if (!X) return 1; let m = 1;
+    if (X.h >= 1 && typeof HACK !== 'undefined') m *= HACK.k(how, by); // [12-16 해킹 갈래] 뚫린 CCTV · 드론, 소란 동안의 눈은 0
     if (X.s >= 1 && typeof STEALTH !== 'undefined') m *= STEALTH.k(how, by); // [12-15 스텔스 갈래] 감독관 눈으로 오르는 의심만. 예전 그림자 능력(25%↓ · 처음 1초 · CCTV·드론·전파)은 뺐다
     return m;
   }
@@ -108,11 +94,9 @@ const GLASS = (() => {
   function paperMin() { return 1; }
   function scanFloor() { return 0; }
   function shadowLv() { return X ? X.s : 0; } // 이번 시험에서 켜진 스텔스 갈래 단계
+  function handLv() { return X ? X.h : 0; } // 이번 시험에서 켜진 해킹 갈래 단계
   function eyeLv() { return X ? X.e : 0; } // 이번 시험에서 켜진 눈 갈래 단계 (타이틀 뒤 시험은 0)
-  function drawHud(k2, L, E0, now) {
-    if (!X || !E0 || E0.caught) return;
-    if (X.h >= 5 && X.thirdOn > 0) { const t = `제3의 눈 · 모두 딴 데 보는 중 ${X.thirdOn.toFixed(1)}초`, w = k2.TW(t, 10, 800) + 12; k2.b.globalAlpha = 0.86; k2.R(L.W / 2 - w / 2, 66, w, 16, '#8a5a10'); k2.b.globalAlpha = 1; k2.T(t, L.W / 2, 74, 10, '#ffffff', 'center', 800); } // items.js 칩과 같은 모양
-  }
+  function drawHud() { } // [12-16] 예전 '제3의 눈' 칩은 뺐다 (해킹 갈래 화면은 hack-branch.js)
 
   // ---- 텔레그램: 브로커 (hub-ui.js drawTg 가 부른다) ----
   function drawTg(k2, api) { // api: { bubble(text, mine), btn(x, y, w, h, label, key, o), LW, LH, now } → 그렸으면 true
@@ -185,5 +169,5 @@ const GLASS = (() => {
     const S = st(); if (picks) { S.picks = String(picks).split(',').filter(b => BR.includes(b)); SG = null; st(); }
     if (met) { S.met = true; G.flags.camBuy = true; } syncGear(); }
 
-  return { checkSet, ON, GATES, BR, BN, BC, STEP, st, lv, pending, badge, desk, meetDue, canPick, sync, glassOn, examStart, afterStart, update, onPhase, k, adj, pulseK, cctvOff, scanK, longK, paperMin, scanFloor, eyeLv, shadowLv, drawHud, drawTg, key, onPass, drawTab };
+  return { checkSet, ON, GATES, BR, BN, BC, STEP, st, lv, pending, badge, desk, meetDue, canPick, sync, glassOn, examStart, afterStart, update, onPhase, k, adj, pulseK, cctvOff, scanK, longK, paperMin, scanFloor, eyeLv, shadowLv, handLv, drawHud, drawTg, key, onPass, drawTab };
 })();

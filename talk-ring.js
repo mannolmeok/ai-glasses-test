@@ -80,7 +80,7 @@ const TALK = (() => {
     if (!E || !E.T) return undefined;
     if (name === 'Ω' && E.T.id === 'hle') return Object.assign(at(328, 92, 42, 34), { mint: 46 }); // 인류의 마지막 시험: 왕관 쓴 거상 옆
     if (name === 'AI 면접관') return E.T.id === 'aiiv2' ? at(321, 145, 57, 36) : { off: 1, x: W / 2, y: -60, chin: -50 }; // AI 대면 면접: 홀로그램 흉상 옆
-    const i = (E.staff || []).findIndex(s => s && s.name === name); // 그 이름의 첫 감독관 = 말한 사람 (시작·쉬는 시간·끝 말은 늘 0번)
+    const i0 = (E.staff || []).findIndex(s => s && s.name === name), i1 = i0 >= 0 && typeof HACK !== 'undefined' && HACK.called(E.staff[i0]) ? E.staff.findIndex(s => s.name === name && !HACK.called(s)) : -1, i = i1 >= 0 ? i1 : i0; /* [12-17 해킹 3단계] 같은 이름이 불려 나가 있으면 방에 있는 쪽 */ // 그 이름의 첫 감독관 = 말한 사람 (시작·쉬는 시간·끝 말은 늘 0번)
     if (i < 0) return (E.T.staff || []).some(s => s.name === name) ? { off: 1, x: W / 2, y: -60, chin: -50 } : undefined;
     const h = typeof WORLD !== 'undefined' && WORLD.staffHead ? WORLD.staffHead(i) : null;
     return h || { off: 1, x: W / 2, y: -60, chin: -50 }; // 이름은 있는데 화면에 안 보임 = 앞쪽(화면 밖)

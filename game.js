@@ -404,7 +404,7 @@ function toBuf(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX
 canvas.addEventListener('pointerdown', e => {
   startAudio(); if (!params.get('touch')) STATE.touchUI = e.pointerType !== 'mouse';
   if (scene === 'rankin' && STATE.rin && STATE.rin.phase === 'type') { try { document.getElementById('nameIn').focus({ preventScroll: true }); } catch (_) { } } /* 휴대폰 자판은 누른 순간에만 띄울 수 있다 */
-  const [x, y] = toBuf(e), W = EXAM_LAYOUT.W, z = EXAM_LAYOUT.zone, it = scene === 'play' && E && !STEALTH.busy() ? ITEMS.ptrDown(x, y) : null; // [새 틀 3단계] 장비 버튼 ([t108] 왼쪽 끝)
+  const [x, y] = toBuf(e), W = EXAM_LAYOUT.W, z = EXAM_LAYOUT.zone, it = scene === 'play' && E && !STEALTH.busy() ? ITEMS.ptrDown(x, y) || HACK.ptrDown(x, y) : null; /* HACK: [12-16 해킹 5단계] 소란 동그라미 */ // [새 틀 3단계] 장비 버튼 ([t108] 왼쪽 끝)
   if (!it) ptr.taps.push([x, y]);
   ptrs.set(e.pointerId, { x, y, t0: performance.now() / 1000, moved: 0, item: it, zone: it ? 'I' : x < W * z ? 'L' : x > W * (1 - z) ? 'R' : y < EXAM_LAYOUT.H * 0.2 ? 'T' : 'C' });
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
@@ -449,7 +449,8 @@ function viewInput(taps) { // 화면 왼쪽·오른쪽·위를 누르고 있는 
   const front = E.layout === 'room' ? 'front' : 'paper'; let z = null;
   for (const p of ptrs.values()) if (p.zone === 'L' || p.zone === 'R' || p.zone === 'T') z = p.zone;
   const mir = E.T.mech.includes('mirror'), wantL = z === 'L' || down.has('ArrowLeft') || down.has('KeyA'), wantR = z === 'R' || down.has('ArrowRight') || down.has('KeyD');
-  setView((mir ? wantR : wantL) ? 'left' : (mir ? wantL : wantR) ? 'right' : z === 'T' || down.has('ArrowUp') || down.has('KeyW') ? front : 'paper');
+  const v = (mir ? wantR : wantL) ? 'left' : (mir ? wantL : wantR) ? 'right' : z === 'T' || down.has('ArrowUp') || down.has('KeyW') ? front : 'paper';
+  setView(HACK.look(v)); // [12-17 해킹 5단계 v3] 시험지를 보다가 소란을 누르면 터지고 조금 뒤까지 고개를 든 채로 (누르고 있는 방향이 있으면 그쪽)
 }
 function scanPointer() { // 시험장: 가운데를 꾹. 면접: 화면 왼쪽(AI 답변이 뜨는 쪽)을 꾹
   if (E) E.ptrLate = 0;
@@ -607,19 +608,19 @@ function beginPart(p, firstEver) { // 교시·모듈·블록 하나를 시작
   E.timeLeft = E.timeTotal; E.partOver = false;
   if (p > 0) {
     E.sus *= tune.session_keep; E.breakT = tune.break_time;
-    resetWatch(T); // 종이 울리면 쳐다보던 감독관·앞자리 비밀 감독관도 고개를 돌리고, 다음 교시는 처음 상태로 (아래 교시별 연출이 그 위에 덮는다)
+    HACK.bell(T, p); resetWatch(T); // 종이 울리면 쳐다보던 감독관·앞자리 비밀 감독관도 고개를 돌리고, 다음 교시는 처음 상태로 (아래 교시별 연출이 그 위에 덮는다)
     if (E.T.id === 'leet' && p === 1 && CONFIG.eggs.stairs) E.stairs = { phase: 'intro', t: 0, steps: 0, last: null, left: tune.stairs_time, stumble: 0, result: null }; // 쉬는 시간: 계단 앞에 서 있다
     if (T.id === 'bar' && p === 1) { const T2 = E.T = Object.assign({}, T, { stand: T.stand.map(v => v * 0.75), walk: T.walk.map(v => v * 0.8), speed: T.speed * 1.3 }); E.staff.push(newStaff({ type: 'dean', name: '추가 감독관' }, E.staff.length, T2)); E.evict = { t: 0 }; E.breakT = 9;
       E.staff.forEach((s, i) => { s.u = 0.94 - (i === 2 ? 0.1 : 0); s.dir = -1; s.out = false; s.help = s.check = s.peek = null; setPhase(s, 'walk', procDur(T2.walk)); }); } // 쉬는 시간에 감독관 둘이 앞자리를 데리고 나가고 셋이 돌아온다(그림은 world3d). 끝나면 셋 다 앞쪽에서 걸어 들어온 자리에서 이어 간다 // 2교시: 감독관 한 명 더, 순찰이 빨라진다
-    if (T.id === 'bar' && p === 2) { E.emp = { phase: 'draw', t: tune.emp_first, k: 0, jamT: 0, n: 0, hit: false }; const rb = E.staff.find(x => x.type === 'robot' && !x.fixed); if (rb) { rb.u = 0.74; rb.out = false; rb.help = rb.check = rb.peek = null; setPhase(rb, 'emp', 99); } } // 3교시: AI 감독관이 EMP 총을 들고 순찰하다가 가끔 쏜다. 맞은 몇 초 동안만 스캔이 느려진다 (예전의 내내 60% 느려지던 방해 전파·짧아지던 전파 간격은 뺐다)
+    if (T.id === 'bar' && p === 2) { E.emp = { phase: 'draw', t: tune.emp_first, k: 0, jamT: 0, n: 0, hit: false }; const rb = E.staff.find(x => x.type === 'robot' && !x.fixed); if (rb && !HACK.toGun(rb)) { rb.u = 0.74; rb.out = false; rb.help = rb.check = rb.peek = null; setPhase(rb, 'emp', 99); } } // 3교시: AI 감독관이 EMP 총을 들고 순찰하다가 가끔 쏜다. 맞은 몇 초 동안만 스캔이 느려진다 (예전의 내내 60% 느려지던 방해 전파·짧아지던 전파 간격은 뺐다)
     if (T.swap && T.swap[p]) { E.staff = T.swap[p].map((type, i) => newStaff({ type, name: PROCTOR_NAME[type] }, i, T)); flash('감독관 교대', PAL.hud); } // 블록마다 새 감독관
     if (E.boss && BOSS[E.boss].part) BOSS[E.boss].part(p); // 보스전: 단계 사이 연출
   }
 }
 function resetWatch(T) { // 새 교시: 감독관은 그 자리에서 처음 상태(서 있기)로, 비밀 감독관·탐지 전파·책상 밑·순회 타이머도 처음부터. 자리는 그대로 둔다 (순간이동하면 화면에서 튄다)
-  E.staff.forEach((s, i) => { if (s.bossCtl || s.out) return; setPhase(s, 'stand', procDur(T.stand) + i * 0.7); s.help = s.check = s.peek = null; s.blink = 0; });
+  E.staff.forEach((s, i) => { if (s.bossCtl || s.out || s.hk) return; setPhase(s, 'stand', procDur(T.stand) + i * 0.7); s.help = s.check = s.peek = null; s.blink = 0; });
   if (E.mole) E.mole = { phase: 'idle', t: between(7, 12), k: 0 };
-  if (E.pulse) Object.assign(E.pulse, { next: 3 + rng() * 3, warn: 0, active: 0 });
+  if (E.pulse) Object.assign(E.pulse, { next: 3 + rng() * 3, warn: 0, active: 0 }); E.empHit = null;
   if (T.mech.includes('peek')) E.peekT = between(tune.peek_gap_min, tune.peek_gap_max);
   if (T.mech.includes('crowd')) E.crowdT = between(tune.crowd_gap_min, tune.crowd_gap_max) * 0.6;
   if (T.mech.includes('idcheck')) E.checkT = between(tune.check_gap_min, tune.check_gap_max) * 0.6;
@@ -709,7 +710,7 @@ function startExam(ti) {
   E.pulseCut = T.pulse === 'screen' ? gearCut(g.screenfilm) : jamFactor(g.jammer, 3);
   if (T.mech.includes('eyeline')) { E.eye = 1; E.ivLook = 0; E.ivEv = { ph: 'idle', t: 0, next: between(3, 4.5), dur: tune.iv_scan }; } // [AI 대면 면접] 시선 게이지(1 = 다 비었음 아님: 남은 눈 맞춤) · 고개가 대본 쪽으로 돈 정도
   E.ms = msNew(ti); E.msToast = null; // [새 틀 2단계] 이 시험의 미션 둘을 잰다
-  E.stickerSlow = 1; E.dead = null; E.deadNext = null; E.intro = null; E.wetT = 0; // 단추 스티커는 이제 느려지는 게 아니라 아예 가려진다 (E.dead)
+  E.stickerSlow = 1; E.dead = null; E.empHit = null; E.deadNext = null; E.intro = null; E.wetT = 0; // 단추 스티커는 이제 느려지는 게 아니라 아예 가려진다 (E.dead)
   // 입실 검사: 시작부터 의심을 안고 들어간다
   const stealth = Math.pow(1 - tune.stealth_cut, g.stealth), N = E.startNotes;
   if (ti === 0 && !(G.stats.exams > 0)) { for (const k of ['scan', 'pick', 'front', 'look', 'end', 'desk', 'back', 'tell']) delete G.hints[k]; } // 첫 시험 조작 안내는 늘 처음부터
@@ -775,6 +776,7 @@ const WIDE_PATHS = new URLSearchParams(location.search).get('room') === 'wide';
 const aisleMates = s => E.staff.filter(o => o !== s && !o.fixed && !o.out && !o.bossCtl && o.blink <= 0);
 const aisleBusy = (s, side) => aisleMates(s).some(o => o.side === side || (o.phase === 'cross' && o.from && o.from !== side));
 function stepStaff(s, T, dt) {
+  if (s.hk && HACK.stepStaff(s, T, dt)) return; // [12-16 해킹 갈래] 휴대폰 · 가짜 호출 · 소란에 붙들린 감독관
   if (ITEMS.stepStaff(s, T, dt)) return; // [새 틀 3단계] 정지 손목시계 · 커피 쿠폰으로 자리 비움
   if (E.evict && E.evict.arrive && E.evict.t < E.evict.arrive[E.staff.indexOf(s)]) return; // 앞자리를 데리고 나갔다가 걸어 들어오는 중: 자리에 닿을 때까지는 아무것도 보지 않는다
   if (s.blink > 0) { s.blink -= dt; return; }
@@ -888,7 +890,7 @@ function stepReshuffle(dt) {
 function stepCctv(c, dt) {
   const was = c.on;
   c.ph += dt * Math.PI * 2 / tune.cctv_period; c.a = Math.sin(c.ph); c.on = Math.abs(c.a) < 0.28;
-  if (c.on && !was && G.gear.cctvjam < 3) sfx.cctv();
+  if (c.on && !was && G.gear.cctvjam < 3 && !HACK.mute('cctv')) sfx.cctv();
 }
 function ringPhone() { // 재난문자: 교실 어딘가에서 다른 수험생 폰이 울린다. 멀면 감독관이 다 그쪽으로 가서 틈이 생기고, 내 근처면 감독관이 바로 옆에 와서 둘러본다
   const ru = 0.08 + rng() * 0.84, nearMe = Math.abs(ru - 0.5) < 0.2, T = E.T; let n = 0;
@@ -896,19 +898,19 @@ function ringPhone() { // 재난문자: 교실 어딘가에서 다른 수험생 
     const u = clamp(ru + (n++ ? 0.06 : 0), 0.05, 0.95); s.help = { u0: s.u, u, k: 0, go: Math.max(0.4, Math.abs(u - s.u) / Math.max(0.05, T.speed * tune.proctor_speed * 2.2)), stay: nearMe ? 0.8 : 3.2, look: nearMe ? 2.4 : 0 }; s.phase = 'help'; s.t = 0; }
   sfx.beep(); if (QUIET) { for (let i = 0; i < 4; i++) toneAt(1320 + (i % 2) * 340, 0.09, 'square', nearMe ? 0.07 : 0.03, 0.12 + i * 0.13); } else say(nearMe ? '바로 옆자리 폰이 울린다! 감독관이 이쪽으로 온다' : '저쪽에서 폰이 울린다. 감독관이 그쪽으로 간다', nearMe ? PAL.bad : PAL.good); // QUIET: 글씨 대신 벨소리 (가까우면 크게) + 감독관이 그쪽으로 걷는 모습
 }
-function stepPulse(p, dt) {
+function stepPulse(p, dt, held) {
   if (p.active > 0) { p.active -= dt; return; }
   if (p.warn > 0) {
     const before = Math.ceil(p.warn); p.warn -= dt;
     if (p.warn <= 0) { p.warn = 0; p.active = 0.6; sfx.pulse();
-      if (E.T.pulse === 'emp' && G.gear.jammer < 3 && !E.dead) { E.dead = 'emp'; E.scan = 0; E.ai = false; sfx.warp(); } // EMP: 대비한 장비가 아니면 전자기기가 전부 먹통
+      if (E.T.pulse === 'emp' && held && E.holding && G.gear.jammer < 3 && !E.dead) EMPG.hit(); // [평행우주] EMP: 터지는 순간 손으로 누르고 스캔하던 중일 때만 맞는다. 자동 스캔 칩이 혼자 읽던 중이면 안 맞는다 (emp-glitch.js)
       if (E.T.pulse === 'alert') ringPhone();
     }
     else if (Math.ceil(p.warn) !== before) sfx.beep();
     return;
   }
   p.next -= dt;
-  if (p.next <= 0) { p.warn = 1.6; p.next = tune.pulse_gap * (E.pulseFast || 1) * (0.7 + rng() * 0.6); sfx.beep(); if (E.T.pulse === 'alert' && !QUIET) say('재난문자가 온다… 누군가의 폰이 울릴 것 같다', PAL.warn); else if (E.T.pulse === 'emp') flash('EMP 충전 중! 손 떼기', PAL.warn); }
+  if (p.next <= 0) { p.warn = p.dur = E.T.pulse === 'emp' ? tune.multi_emp_warn : 1.6; p.next = tune.pulse_gap * (E.pulseFast || 1) * (0.7 + rng() * 0.6); sfx.beep(); if (E.T.pulse === 'alert' && !QUIET) say('재난문자가 온다… 누군가의 폰이 울릴 것 같다', PAL.warn); } // [평행우주] EMP 예고는 글 없이 화면으로만 (emp-glitch.js sky)
 }
 function empBot() { return E.staff.find(s => s.type === 'robot' && !s.fixed); }
 function stepEmp(dt) { // [변호사시험 3교시] AI 감독관의 EMP 총: 순찰 → 멈춰 서서 겨누고 충전 → 발사 → 파동이 내 자리에 닿으면 몇 초 동안만 스캔이 느려진다 (글로 알리지 않고 화면 연출로만)
@@ -933,7 +935,7 @@ function stepEvents(T, dt) { // 시험마다 다른 사건: 손 드는 수험생
   if (T.mech.includes('drone')) { // 순찰 드론: 교실 안을 제멋대로 돌아다닌다. 내 자리 위에 오면 내려다본다
     const d = E.drone || (E.drone = { u: 0.05, v: 0.05, tu: rng(), tv: rng(), near: false, close: false }), du = d.tu - d.u, dv = d.tv - d.v, m = Math.hypot(du, dv), sp = 0.1 * dt;
     if (m < 0.02) { d.tu = rng(); d.tv = rng(); } else { d.u += du / m * sp; d.v += dv / m * sp; }
-    const [su, sv] = WORLD.seat ? WORLD.seat() : [0.5, 0.6], dist = Math.hypot(d.u - su, d.v - sv), was = d.near; d.near = dist < 0.13; d.close = dist < 0.3; if (d.near && !was) sfx.cctv();
+    const [su, sv] = WORLD.seat ? WORLD.seat() : [0.5, 0.6], dist = Math.hypot(d.u - su, d.v - sv), was = d.near; d.near = dist < 0.13; d.close = dist < 0.3; if (d.near && !was && !HACK.mute('drone')) sfx.cctv();
   }
   if (T.mech.includes('family')) { // 홈에디션: 시험 중에 가족이 방문을 연다. 웹캠에 다른 사람이 잡히면 의심이 오른다. 문 쪽(왼쪽)을 눌러 내보낸다
     const f = E.family || (E.family = { phase: 'idle', t: between(9, 14), shoo: 0, n: 0 }); f.t -= dt;
@@ -1033,7 +1035,7 @@ function threat() { // 지금 스캔하면 초당 오르는 의심도와, 스캔
   if (E.hz && E.hz.kind === 'watch' && E.hz.phase === 'on') add(base * 1.3, E.T.id === 'dream' ? 'watch' : 'mirror', E.T.id === 'dream' ? E.staff[0] : null); // [거울 나라] 거울에 비친 감독관도 본다
   if (E.cctv && E.cctv.on && !GLASS.cctvOff()) add(base * tune.cctv_rate * (tgHas('cctvmap') ? 0.5 : 1) * jamFactor(g.cctvjam, 3), 'cctv', null);
   r *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1); idle *= Math.pow(1 - tune.stealth_cut, g.stealth) * (E.edgeSus || 1);
-  if (E.pulse && E.pulse.active > 0 && T.pulse !== 'alert') { const v = tune.pulse_rate * E.pulseCut * ITEMS.pulseK() * GLASS.pulseK(); r += v; if (v > 0) kinds[T.pulse || 'pulse'] = 1; if (v > 0 && (!src || v > src.v)) src = { v, how: T.pulse || 'pulse', by: null }; }
+  if (E.pulse && E.pulse.active > 0 && T.pulse !== 'alert' && T.pulse !== 'emp') { const v = tune.pulse_rate * E.pulseCut * ITEMS.pulseK() * GLASS.pulseK(); r += v; if (v > 0) kinds[T.pulse || 'pulse'] = 1; if (v > 0 && (!src || v > src.v)) src = { v, how: T.pulse || 'pulse', by: null }; }
   { const m2 = ITEMS.adj(r, idle); r = m2[0]; idle = m2[1]; const m3 = GLASS.adj(r, idle); r = m3[0]; idle = m3[1]; } // 반장 배지 · 청심환 · 정지 손목시계 · 화장실
   return { r, idle, src, kinds, ik };
 }
@@ -1175,7 +1177,7 @@ function ruleOnce(key, text, dur = 5) {
   return (E.clockT || 0) - R[k] < dur ? text : null;
 }
 const DEAD_RULE = { water: '…안경이 물을 먹었다. 이번 시험은 직접 풀어야 한다.', sticker: '…단추 카메라가 가려졌다. 이번 시험은 직접 풀어야 한다.', storm: '…모래폭풍에 안경이 꺼졌다. 다시 켜질 때까지 기다리자.',
-  bolt: '…번개에 안경이 꺼졌다. 천둥이 울리면 곧 번개다.', emp: '…장비가 전부 꺼졌다. 이번엔 직접 풀어야 한다.' };
+  bolt: '…번개에 안경이 꺼졌다. 천둥이 울리면 곧 번개다.', emp: '…EMP에 화면이 깨졌다. 돌아올 때까지 기다리자.' };
 function examRule(T) { // 그 시험을 처음 볼 때 시작하자마자 한 줄 (사건 글씨를 뺀 시험들)
   const M = T.mech || [], touch = STATE.touchUI;
   if (M.includes('helmet')) return '…숨 쉴 때마다 헬멧에 김이 서린다. 짧게 끊어 읽자.';
@@ -1189,13 +1191,12 @@ function examRule(T) { // 그 시험을 처음 볼 때 시작하자마자 한 �
   if (T.id === 'aicourt') return '…빨간 스캔 막이 지나갈 때는 손을 떼자.';
   if (T.id === 'gods' && typeof VEN !== 'undefined' && VEN.medusaOn && VEN.medusaOn()) return '…메두사가 돌아다닌다. 쉭쉭 소리가 가까우면 고개를 들지 말자.';
   if (T.pulse === 'alert') return '…재난문자 폰이 울리면 감독관들이 그쪽으로 간다.';
-  if (T.pulse === 'emp') return '…천장이 푸르게 달아오르면 곧 EMP다. 손을 떼자.';
   return null;
 }
 function examHint() { // 첫 시험(모의평가)에서만, 한 번에 하나
   E.guide = null;
   if (E.dead && QUIET) return ruleOnce('dead_' + (DEAD_RULE[E.dead] ? E.dead : 'emp'), DEAD_RULE[E.dead] || DEAD_RULE.emp);
-  if (E.dead) return E.dead === 'water' ? '안경이 물을 먹어 켜지지 않는다 · 직접 풀기' : E.dead === 'sticker' ? '단추 카메라가 가려졌다 · 직접 풀기' : E.dead === 'storm' ? '모래폭풍에 전원이 끊겼다 · 다시 켜질 때까지 기다리기' : E.dead === 'bolt' ? '번개에 안경이 꺼졌다 · 다시 켜질 때까지 기다리기' : 'EMP에 장비가 전부 꺼졌다 · 직접 풀기';
+  if (E.dead) return E.dead === 'water' ? '안경이 물을 먹어 켜지지 않는다 · 직접 풀기' : E.dead === 'sticker' ? '단추 카메라가 가려졌다 · 직접 풀기' : E.dead === 'storm' ? '모래폭풍에 전원이 끊겼다 · 다시 켜질 때까지 기다리기' : E.dead === 'bolt' ? '번개에 안경이 꺼졌다 · 다시 켜질 때까지 기다리기' : 'EMP에 화면이 깨졌다 · 돌아올 때까지 기다리기';
   const q0 = E.qs[E.qi]; if (E.rising && !BOON.warnOff() && !QUIET && (E.layout === 'table' || (q0 && q0.kind === 'essay'))) return '보고 있어요! 손 떼기'; // QUIET: 사건 알림이라 뺌 (붉은 가장자리·의심 게이지로 안다)
   { const gh = gmkHint(q0); if (gh) { if (!QUIET) return gh; const t = /녹음/.test(gh) ? ruleOnce('listen', '…방송이 나오는 동안 꾹 눌러서 녹음하자. 감독관이 볼 땐 떼고.') : /튄다/.test(gh) ? ruleOnce('wet', '…답이 둘 사이에서 튄다. 손을 뗐다가 다시 꾹 누르면 한 번 더 읽는다.') : ruleOnce('gmk_' + gh.length, gh); if (t) return t; } } // [새 틀 5단계 ①] 듣기 녹음 · 스티커 · 젖은 안경
   if (q0 && q0.kind === 'essay' && !G.hints.essay) { if (!QUIET) return '서술형: 꾹 눌러 읽고 옮겨 쓰기 · 손을 떼면 지워진다 · 볼 때는 멈추기'; const t = ruleOnce('essay', '…서술형은 꾹 눌러 읽고 옮겨 쓰자. 손을 떼면 지워진다.'); if (t) return t; }
@@ -1259,12 +1260,12 @@ function updateExam(dt) {
   msFrame(); // [새 틀 2단계] 미션 재기 (보스전도)
   ITEMS.update(dt); GLASS.update(dt); gmkStep(dt); // [새 틀 3단계] 가방에 담아 온 장비 · [4단계] 안경 갈래
   if (E.boss && BOSS[E.boss].step(dt, taps)) return; // 보스전: 해외는 규칙을 통째로, 외계는 연출·패턴만 맡고 나머지는 아래 규칙을 그대로 쓴다
-  if (E.emp && E.emp.phase === 'draw') { const m = E.emp, k0 = m.k; m.k += dt; // [변호사시험 3교시 시작] 쉬는 시간에 정면을 보는 동안, 앞쪽의 AI 감독관이 EMP 총을 꺼내 들어 보인다
+  if (E.emp && E.emp.phase === 'draw' && !E.emp.wait) { const m = E.emp, k0 = m.k; m.k += dt; // [변호사시험 3교시 시작] 쉬는 시간에 정면을 보는 동안, 앞쪽의 AI 감독관이 EMP 총을 꺼내 들어 보인다
     if (k0 < 0.45 && m.k >= 0.45) sfx.empCharge(1.1); if (k0 < 1.6 && m.k >= 1.6) sfx.empCock();
     if (m.k >= tune.emp_draw) { m.phase = 'idle'; m.k = 0; const s = empBot(); if (s && s.phase === 'emp') { setPhase(s, 'walk', procDur(E.T.walk)); s.dir = -1; } } }
   if (E.wetT > 0) E.wetT -= dt;
   // 고개 돌리기 (돌아보는 것만으로는 의심받지 않는다)
-  if (E.start > 0 || E.breakT > 0) { const want = E.evict && E.evict.end && E.evict.t < E.evict.end && EXV('evict') ? 'evict' : E.emp && E.emp.phase === 'draw' && EXV('empdraw') ? 'empdraw' : 'front'; if (E.layout === 'room' && E.view !== want && !FORCE_VIEW) setView(want); } else if (!VEN.frozen()) { if (!(typeof FLK !== 'undefined' && FLK.busy())) viewInput(taps); else if (E.view !== 'paper') setView('paper'); } // [t111 시안] 지우개를 조준·튕기는 동안은 고개(카메라)를 flick-aim.js 가 맡는다 // [5단계 ③] 굳은 동안은 고개도 못 돌린다
+  if (E.start > 0 || E.breakT > 0) { const want = E.evict && E.evict.end && E.evict.t < E.evict.end && EXV('evict') ? 'evict' : E.emp && E.emp.phase === 'draw' && !E.emp.wait && EXV('empdraw') ? 'empdraw' : 'front'; if (E.layout === 'room' && E.view !== want && !FORCE_VIEW) setView(want); } else if (!VEN.frozen()) { if (!(typeof FLK !== 'undefined' && FLK.busy())) viewInput(taps); else if (E.view !== 'paper') setView('paper'); } // [t111 시안] 지우개를 조준·튕기는 동안은 고개(카메라)를 flick-aim.js 가 맡는다 // [5단계 ③] 굳은 동안은 고개도 못 돌린다
   const held = E.start <= 0 && !(E.breakT > 0) && E.view === 'paper' && E.viewT >= 1 && scanHeld() && !VEN.frozen(); // [5단계 ③] 메두사에게 굳은 동안은 스캔 못 함 // 책상을 보는 채로 꾹 눌러야 스캔
   E.viewT = Math.min(1, E.viewT + dt / tune.look_time);
   const onPaper = E.view === 'paper' && E.viewT >= GLASS.paperMin(); // [4단계] 군용 정찰 렌즈: 고개를 조금만 숙여도 스캔
@@ -1272,6 +1273,7 @@ function updateExam(dt) {
   for (const [x, y] of rel) { const i = pickAt(x, y); if (i >= 0) markAnswer(i, 'tap'); }
   for (let i = 0; i < 4; i++) if (pressed('Digit' + (i + 1)) || pressed('Numpad' + (i + 1))) markAnswer(i, 'key'); } }
   if (E.caught) return;
+  if (E.start > 0 || E.breakT > 0) HACK.rest(dt); // [12-17 해킹 갈래] 쉬는 시간: 불려 나갔거나 소란에서 돌아오는 감독관만 걸음을 잇는다
   if (E.start > 0) { E.start -= dt; E.holding = false; E.hint = null; if (E.start <= 0 && E.qs[0].kind === 'listen') sfx.radio(); return; }
   if (E.breakT > 0) { E.breakT -= dt; E.holding = false; E.sus = Math.max(0, E.sus - tune.sus_decay * dt); if (E.breakT <= 0) E.start = 1.0; return; }
   if (E.finalQ) { // 마지막 문제: 아무도 보지 않는다. 스캔하면 모든 보기에 100%
@@ -1294,14 +1296,14 @@ function updateExam(dt) {
   if (M_.includes('dream') && !E.fb) { if (E.dreamT == null) E.dreamT = between(3, 4.5); E.dreamT -= dt;
     if (E.dreamT <= 0) { E.dreamT = between(2.6, 4.4); const q0 = E.qs[E.qi]; if (q0 && q0.choices && q0.kind !== 'essay' && q0.kind !== 'speak' && !q0.final) { const pm = [1, 2, 3, 0].map(i => (i + Math.floor(rng() * 3)) % 4), perm = [0, 1, 2, 3].sort((a, b) => pm[a] - pm[b] || a - b); const sh = perm[0] === 0 && perm[1] === 1 && perm[2] === 2 ? [1, 2, 3, 0] : perm, inv = []; sh.forEach((from, to) => inv[from] = to);
         q0.choices = sh.map(i => q0.choices[i]); if (q0.answer >= 0) q0.answer = inv[q0.answer]; if (q0.aiPick != null) q0.aiPick = inv[q0.aiPick]; if (q0.elim) q0.elim = q0.elim.map(i => inv[i]); E.scan = 0; E.ai = false; E.earbudT = 0; E.labSay = { text: '(…보기 순서가 바뀌었다.)', t: 0 }; sfx.warp(); } } }
-  if (M_.includes('omega') && !E.finalQ && !E.boss) { const down = E.part; if (down !== (E.omegaDown || 0)) { E.omegaDown = down; const order = ['brain', 'contact', 'mil', 'proto', 'used'], cur = order.indexOf(GLASS.ON && g.lstage ? (g.lstage === 'chrono' ? 'mil' : g.lstage === 'stealth' ? 'contact' : g.lstage) /* [12-15] 스캔 갈래 크로노 화면은 예전 정찰 렌즈 자리에서 내려간다 */ : g.lens >= 7 ? 'brain' : g.lens >= 6 ? 'contact' : g.lens >= 5 ? 'mil' : g.lens >= 4 ? 'proto' : 'used'); /* [새 틀 4단계] 지금 쓰는 안경 화면에서 한 단계씩 내려간다 */ E.stageForce = order[Math.min(order.length - 1, cur + down)]; E.labSay = { text: [`Ω: "그 장비는 이미 배웠습니다."`, `Ω: "당신의 버릇도 배웠습니다."`, `Ω: "이제 당신보다 먼저 압니다."`][Math.min(2, down - 1)] + ` (안경 ${down}단계 하락)`, t: -1.5 }; sfx.omega(); } }
+  if (M_.includes('omega') && !E.finalQ && !E.boss) { const down = E.part; if (down !== (E.omegaDown || 0)) { E.omegaDown = down; const order = ['brain', 'contact', 'mil', 'proto', 'used'], cur = order.indexOf(GLASS.ON && g.lstage ? (g.lstage === 'chrono' ? 'mil' : g.lstage === 'stealth' || g.lstage === 'hack' ? 'contact' : g.lstage) /* [12-15] 스캔 갈래 크로노 화면은 예전 정찰 렌즈 자리에서 내려간다 */ : g.lens >= 7 ? 'brain' : g.lens >= 6 ? 'contact' : g.lens >= 5 ? 'mil' : g.lens >= 4 ? 'proto' : 'used'); /* [새 틀 4단계] 지금 쓰는 안경 화면에서 한 단계씩 내려간다 */ E.stageForce = order[Math.min(order.length - 1, cur + down)]; E.labSay = { text: [`Ω: "그 장비는 이미 배웠습니다."`, `Ω: "당신의 버릇도 배웠습니다."`, `Ω: "이제 당신보다 먼저 압니다."`][Math.min(2, down - 1)] + ` (안경 ${down}단계 하락)`, t: -1.5 }; sfx.omega(); } }
   if (M_.includes('bolt')) { if (E.boltT == null) E.boltT = between(6, 9); E.boltT -= dt; if (E.boltFlash > 0) E.boltFlash -= dt; if (E.boltOff > 0) { E.boltOff -= dt; if (E.boltOff <= 0) E.dead = null; }
     if (E.boltT <= 0) { E.boltT = between(7, 11); E.boltOff = 2.4; E.boltFlash = 0.5; E.dead = 'bolt'; if (!E.ai) E.scan = 0; sfx.thunder(); } else if (E.boltT < 0.9 && !E.boltRumble) { E.boltRumble = true; sfx.rumble(); } if (E.boltT > 1) E.boltRumble = false; }
   stepHazard(T, dt); // [외계] 시험별 방해 요소
   if (M_.includes('telepathy')) { if (E.noise == null) E.noise = 0; if (E.noiseT > 0) E.noiseT -= dt; }
   if (M_.includes('reshuffle')) stepReshuffle(dt); // [블랙홀] 시공간 요동: 보기 순서가 섞인다
   if (E.cctv) stepCctv(E.cctv, dt);
-  if (E.pulse) stepPulse(E.pulse, dt);
+  EMPG.step(dt); if (E.pulse) stepPulse(E.pulse, dt, held);
   if (E.emp) stepEmp(dt); // [변호사시험 3교시] EMP 총
   stepEvents(T, dt);
   if (T.id === 'afterlife') { stepUnderworld(T, dt); if (E.caught) return; } // [저승] 세 번 부르기 · 물방울 망자
@@ -1320,7 +1322,7 @@ function updateExam(dt) {
   }
   if (E.hz && E.hz.kind === 'lift') { const h = E.hz; if (h.phase === 'on' && manual && !E.hzWas) { h.phase = 'grab'; h.t = 0.5; sfx.hand(); } E.hzWas = manual; } // [은하수능] 떠오른 시험지는 손을 뗐다가 다시 눌러야 잡힌다
   gmkRescan(q, manual); // [새 틀 5단계 ①] 젖은 안경: 떼었다가 다시 꾹 = 한 번 더 읽기
-  const hold = gmkPeel((manual || autoHold) && !E.ai && !E.fb && !E.dead && !(E.gasp > 0) && !E.breathing && !(E.hz && E.hz.block) && !ITEMS.noScan(), dt); // 장비가 먹통이면 아무리 눌러도 스캔되지 않는다 · [t104] 감정평가사: 단추 스티커를 다 들춰야 스캔된다 (exam-gimmick.js)
+  const hold = gmkPeel((manual || autoHold) && !E.ai && !E.fb && !E.dead && !E.empHit && !(E.gasp > 0) && !E.breathing && !(E.hz && E.hz.block) && !ITEMS.noScan(), dt); if (E.empHit) E.empHit.press = manual && !E.ai && !E.fb; // 장비가 먹통이면 아무리 눌러도 스캔되지 않는다 · [t104] 감정평가사: 단추 스티커를 다 들춰야 스캔된다 (exam-gimmick.js)
   E.tryHold = !!E.dead && manual;
   const late = hold && !E.wasHold && manual && E.ptrLate > 0 ? E.ptrLate : 0; // 손가락·마우스로 꾹 누른 스캔이 막 시작됐다: 톡인지 기다린 시간만큼 스캔과 의심도를 한꺼번에 반영
   const essay = q.kind === 'essay', table = E.layout === 'table', blind = table && E.staff.some(s => s.fixed && s.phase === 'watch'); // 면접관이 보는 동안은 읽히지 않는다
@@ -1568,6 +1570,7 @@ function unlockNews(ti) { // 처음 합격: 신상 입고, 새 AI 모델, 다음
   return out;
 }
 function finishExam() {
+  HACK.end(); // [12-16 해킹 갈래] 붙들던 감독관 · 바꿔 둔 수험생을 되돌린다
   STEALTH.end(); // [12-15 스텔스 5단계] 바꿔 둔 감독관 손 · 꺼 둔 그림자를 되돌린다
   const T = E.T, passMark = tune.pass_mark + BOON.passAdd(), pass = Math.round(passMark * 100); // [5단계 ②] 벼락치기 모드: 합격선 70
   if (E.caught && E.done.length < E.parts * T.qn) { closePart(); while (E.done.length < E.parts * T.qn) E.done.push({ r: '-' }); }
@@ -1640,7 +1643,8 @@ function leaveTitle(T0) { if (!CHECKED && netOn()) runPending(1); /* 첫 시험�
   E = T0; E.stageForce = null; E.ar = E.titleKeep.ar; E.start = E.titleKeep.start; E.ai = false; E.scan = 0; E.prevView = 'paper'; E.view = E.layout === 'room' ? 'front' : 'paper'; E.viewT = 0; E.showZones = !G.hints.look;
   if (!G.run.done) G.run.started = true; ptrs.clear(); releases = []; STATE.titleOut = 0.9; scene = 'play'; events.push({ type: 'exam', tier: 0, fee: 0 });
 }
-function goHub(view) { syncGear(); scene = 'hub'; const hv = STATE.hv; hv.view = 'room'; hv.target = 'room'; hv.zoom = 0; hv.bpage = null; if (view) enterView(view, true); }
+function goHub(view) { syncGear(); scene = 'hub'; HUB_LBL = []; // 지난번 방의 이름표 자리는 버린다
+  const hv = STATE.hv; hv.view = 'room'; hv.target = 'room'; hv.zoom = 0; hv.bpage = null; if (view) enterView(view, true); }
 function tgHas(id) { return !!(G.tg && G.tg[id]); }
 function helperCost(h) { return 0; } // [새 틀 2단계] 조력자 물건은 공짜로 받는다 (비자·번역 팩은 이야기로, 나머지는 3단계 상점으로 옮길 때까지)
 function helperOpen() { return CONFIG.helper.filter(h => G.unlocked - 1 >= h.tier && (!h.when || (MOLE2 && G.flags[h.when]))); } // 그 시험이 일정표에 열리면 연락이 온다 (when: 어떤 일을 겪은 뒤에만, 시안)
@@ -1773,10 +1777,10 @@ function updateHub(dt) { soundHub(dt); updateTgDl(dt); { const hp = helperPendin
   }
   if (G.flags.tip && hv.view === 'room') { hv.tip = { t: 0 }; enterView('phone'); sfx.news(); return; }
   if (hv.view === 'room') {
-    for (const [x, y] of taps) { hubAction(WORLD.pickHub(x, y) || (y < 30 ? 'tv' : null)); if (scene !== 'hub') return; } // 화면 맨 위를 누르면 선반 위 TV를 올려다본다
+    for (const [x, y] of taps) { hubAction(hubLabelAt(x, y) || WORLD.pickHub(x, y) || (y < 30 ? 'tv' : null)); if (scene !== 'hub') return; } // 이름표 글자를 누르면 그 물건, 아니면 손가락 밑 물건. 화면 맨 위를 누르면 선반 위 TV를 올려다본다
     if (pressed('Enter')) hubAction('go');
     else if (pressed('Digit1')) hubAction('exams'); else if (pressed('Digit2')) hubAction('gear'); else if (pressed('Digit3')) hubAction('log'); else if (pressed('Digit4')) hubAction('bag');
-    STATE.hoverAct = STATE.hover ? WORLD.pickHub(STATE.hover[0], STATE.hover[1]) : null;
+    STATE.hoverAct = STATE.hover ? hubLabelAt(STATE.hover[0], STATE.hover[1]) || WORLD.pickHub(STATE.hover[0], STATE.hover[1]) : null;
     if (STATE.hoverAct === 'parcel' && !(hv.parcel && hv.parcel.phase === 'wait')) STATE.hoverAct = null;
     if (STATE.hoverAct === 'mail' && !G.mail && !G.audit) STATE.hoverAct = null;
   } else {
@@ -1804,7 +1808,8 @@ function updateHub(dt) { soundHub(dt); updateTgDl(dt); { const hp = helperPendin
 }
 
 // ---- Scenes ------------------------------------------------------------------------------
-let BTNS = [], HUB_RECT = null, LAPKIT = null;
+let BTNS = [], HUB_RECT = null, LAPKIT = null, HUB_LBL = []; // HUB_LBL: 방 화면에 지금 그려진 이름표 네모 (그린 차례)
+function hubLabelAt(x, y) { for (let i = HUB_LBL.length - 1; i >= 0; i--) { const b = HUB_LBL[i]; if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return b.a; } return null; } // 이름표 글자를 누르면 그 이름표의 물건 (겹치면 나중에 그린 위쪽 이름표)
 const surfDim = v => v === 'laptop' ? [HUBUI.LW, HUBUI.LH] : v === 'board' ? [HUBUI.BW, HUBUI.BH] : v === 'phone' ? [HUBUI.PW, HUBUI.PH] : v === 'notebook' ? [HUBUI.NW, HUBUI.NH] : null; // 3D 표면에 그리는 화면들
 const KITS = {};
 function lapPoint(p) { const v = STATE.hv.view, d = surfDim(v), uv = d && p && WORLD.hubUV(p[0], p[1], v); return uv ? [uv[0] * d[0], uv[1] * d[1]] : null; }
@@ -1840,6 +1845,7 @@ function hubLabel(action) {
   if (action === 'bag') return ITEMS.bagLabel();
   if (action === 'gear') return ITEMS.fresh() ? { text: 'AI마켓 · 새 진열', hot: true } : n ? { text: `AI마켓 · 신상 ${n}`, hot: true } : { text: 'AI마켓 (노트북)', hot: !G.hints.shop && G.stats.exams > 0 };
   if (action === 'log') return u ? { text: `폰 · 알림 ${u}`, hot: true } : { text: '폰' };
+  if (action === 'go' && window.HUB_CARVE && HUB_CARVE.paper) return { text: '시험 보러 가기' }; // 목각 고시원 문: 시험 이름은 문 종이에 있다
   if (action === 'go') { const ti = nextTierIndex(), t = TIERS[ti], st = G.stars[ti] || 0; return { text: `시험 보러 가기: ${t.name} ${[1, 2, 4].map(b => st & b ? '★' : '☆').join('')}` }; }
   if (action === 'mail') return G.mail ? { text: '우편: 성적 통지표', hot: true } : G.audit ? { text: '우편: 재시험 출석 통보', hot: true } : null;
   if (action === 'notebook') return G.noteNew ? { text: '감독관 노트 · 새 쪽', hot: true } : { text: '감독관 노트' };
@@ -1851,7 +1857,7 @@ function drawHubHud(B) { // 고시원 방: 물건 이름표, 돈, 타임어택 �
   const k = B.k, L = B.L, H = hudSet(), hv = STATE.hv, hover = STATE.hoverAct;
   if (params.get('hud') === '0') return; // check only
   if (!surfDim(hv.view)) BTNS = []; // 노트북·일정표·폰의 버튼은 drawLaptop이 채운 것을 그대로 쓴다
-  HUB_RECT = null;
+  HUB_RECT = null; HUB_LBL = [];
   if (hv.view === 'room') {
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches; // 터치 기기는 마우스를 올릴 수 없으니 이름표를 계속 보여 준다
     for (const l of WORLD.hubLabels()) {
@@ -1860,6 +1866,7 @@ function drawHubHud(B) { // 고시원 방: 물건 이름표, 돈, 타임어택 �
       const bob = info.hot ? Math.round(Math.sin(now * 5) * 2) : 0, w = k.TW(info.text, 10, 800) + 14;
       const x = Math.round(clamp(l.x, w / 2 + 4, L.W - w / 2 - 4)), y = Math.round(clamp(l.y, 14, L.H - 12)) + bob;
       const dw = info.hot ? 9 : 0; k.b.globalAlpha = hot ? 0.78 : 0.6; k.R(x - w / 2 - dw / 2, y - 9, w + dw, 18, '#0a0a0e'); k.b.globalAlpha = 1; // 이름표: 반투명 검정에 흰 글씨, 알릴 게 있으면 빨간 점
+      HUB_LBL.push({ a: l.action, x0: x - w / 2 - dw / 2 - 2, x1: x + w / 2 + dw / 2 + 2, y0: y - bob - (info.hot ? 13 : 11), y1: y - bob + (info.hot ? 13 : 11) }); // 누르는 자리: 이름표 네모 + 둘레 2 (알림 이름표는 위아래로 2씩 오르내리는 폭까지)
       if (info.hot) k.disc(x - w / 2 + 4, y, 2.5, '#ff5a4d');
       k.T(info.text, x + dw / 2, y, 10, PAL.white, 'center', 700);
     }
@@ -1935,7 +1942,7 @@ const scenes = {
   },
   play: {
     update(dt) { state.t += dt; if (STATE.titleOut > 0) STATE.titleOut = Math.max(0, STATE.titleOut - dt); updateExam(dt); },
-    draw(B) { if (E.intro && params.get('hud') !== '0') { WORLD.renderExam(E, now); if (!E.stkCut) drawExamHud(B.k, B.L, E, now, hudSet()); drawIntro(B.k, B.L, E, now); return; } /* [t107] 단추 스티커 컷(감독관 시점) 동안은 안경 화면을 안 그린다 (exam-gimmick.js STK3D) */ if (E.stairs) { WORLD.renderStairs(E.stairs, now); drawStairsHud(B.k, B.L, E, now); return; } WORLD.renderExam(E, now); if (params.get('hud') !== '0') { drawExamHud(B.k, B.L, E, now, hudSet()); ITEMS.drawHud(B.k, B.L, E, now); GLASS.drawHud(B.k, B.L, E, now); } if (STATE.titleOut > 0) drawTitleOut(B.k, B.L, now, STATE.titleOut / 0.9); },
+    draw(B) { if (E.intro && params.get('hud') !== '0') { WORLD.renderExam(E, now); if (!E.stkCut) drawExamHud(B.k, B.L, E, now, hudSet()); drawIntro(B.k, B.L, E, now); return; } /* [t107] 단추 스티커 컷(감독관 시점) 동안은 안경 화면을 안 그린다 (exam-gimmick.js STK3D) */ if (E.stairs) { WORLD.renderStairs(E.stairs, now); drawStairsHud(B.k, B.L, E, now); return; } WORLD.renderExam(E, now); if (params.get('hud') !== '0') { drawExamHud(B.k, B.L, E, now, hudSet()); EMPG.begin(B.k); ITEMS.drawHud(B.k, B.L, E, now); GLASS.drawHud(B.k, B.L, E, now); EMPG.end(B.k, now); } if (STATE.titleOut > 0) drawTitleOut(B.k, B.L, now, STATE.titleOut / 0.9); },
   },
   pause: {
     update() {

@@ -51,6 +51,20 @@
   tool: "npm pack pretendard@1.3.9 → dist/web/static/woff2-subset. 자막(넷플릭스 모양) 글꼴. 저작권·사용 허락 글은 assets/fonts/Pretendard-LICENSE.txt"
   date: 2026-11-24
   ships: true
+- path: assets/fonts/MemoSerif.woff
+  origin: licensed
+  source: {vendor: "NHN Corporation", product: "Nanum Myeongjo ExtraBold (시험 42개 이름과 '다음 시험'에 쓰는 158글자만 남기고 이름을 MemoSerif 로 바꿈)", url: https://github.com/google/fonts/tree/main/ofl/nanummyeongjo}
+  licence: {id: OFL-1.1}
+  tool: "고시원 문에 붙인 다음 시험 종이 글꼴(world3d.js drawSign). 없는 글자는 게임 글꼴로 나온다. 저작권·사용 허락 글은 assets/fonts/NanumMyeongjo-LICENSE.txt"
+  date: 2026-12-16
+  ships: true
+- path: assets/fonts/MemoSans.woff
+  origin: licensed
+  source: {vendor: "NHN Corporation", product: "Nanum Gothic ExtraBold (시험 42개 이름과 '다음 시험'에 쓰는 158글자만 남기고 이름을 MemoSans 로 바꿈)", url: https://github.com/google/fonts/tree/main/ofl/nanumgothic}
+  licence: {id: OFL-1.1}
+  tool: "고시원 문에 붙인 다음 시험 종이 글꼴(world3d.js drawSign). 없는 글자는 게임 글꼴로 나온다. 저작권·사용 허락 글은 assets/fonts/NanumGothic-LICENSE.txt"
+  date: 2026-12-16
+  ships: true
 - path: assets/gen/proctor-rig.bin
   origin: ai-generated
   source: {vendor: "Meshy", product: "Image to 3D (meshy-t2.5 smart topology, 2,766면) + 자동 리깅 + 걷기·서 있기 동작"}

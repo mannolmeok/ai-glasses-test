@@ -123,7 +123,7 @@ const PATROL = (() => {
     pulse: ['AI 탐지 전파', '경고음이 울리고 나서 전파가 지나간다. 그 순간 스캔하면 잡힌다.'],
     wave: ['드론 전파 감시', '경고음이 울리고 나서 드론 전파가 지나간다. 그 순간 스캔하면 잡힌다.'],
     screen: ['화면 검사', '경고음이 울리고 나서 화면 검사가 지나간다. 그 순간 스캔하면 잡힌다.'],
-    emp: ['EMP', '윙 하고 차오르다 EMP가 터진다. 장비가 꺼지고, 스캔 중이면 잡힌다.'],
+    emp: ['EMP', '윙 하고 차오르다 EMP가 터진다. 그때 스캔하면 안경 화면이 깨진다.'],
     drone: ['순찰 드론', '제멋대로 날아다니다 내 머리 위에 오면 내려다본다. 그때 스캔하면 찍힌다.'],
     peek: ['책상 밑', '감독관이 통로에서 사라졌다가 책상 밑에서 올려다본다. 그때 스캔하면 끝이다.'],
     mole: ['숨은 감독관', '앞자리 수험생이 사실 감독관이다. 의자가 들썩이고 잠시 뒤 돌아본다.'],
@@ -238,7 +238,11 @@ const PATROL = (() => {
       P.line([[u, v], p1], { w: 0.6, dash: 1.5, col: o.red ? RED : INK }); P.line([[u, v], p2], { w: 0.6, dash: 1.5, col: o.red ? RED : INK }); if (o.red) P.fill([[u, v], p1, p2], RED, 0.12); };
     P.drone = (u, v, sc = 1) => { const d = 0.07 * sc; P.line([[u - d, v - d * w / h], [u + d, v + d * w / h]], { w: 0.9 }); P.line([[u - d, v + d * w / h], [u + d, v - d * w / h]], { w: 0.9 }); for (const [a2, b2] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) P.circ(u + a2 * d, v + b2 * d * w / h, 0.04 * sc, { w: 0.6 }); P.circ(u, v, 0.025 * sc, { w: 0.7, fill: 0.8 }); };
     P.waves = (u, v, rs, o = {}) => { for (const r of rs) { const pts = []; for (let i = 0; i <= 10; i++) { const t = (o.a0 || 0.15) * Math.PI + i / 10 * (o.span || 0.7) * Math.PI; pts.push([u + Math.cos(t) * r, v + Math.sin(t) * r * w / h]); } P.line(pts, { w: 0.75, col: o.col, a: 0.85 }); } };
-    P.glasses = (u, v, sc = 1, o = {}) => { const r = 0.085 * sc, q = r * S / w, qv = r * S / h; P.circ(u - q * 1.15, v, r, { w: 1 }); P.circ(u + q * 1.15, v, r, { w: 1 }); P.line([[u - q * 0.25, v - qv * 0.2], [u + q * 0.25, v - qv * 0.2]], { w: 0.8 }); P.line([[u - q * 2.15, v - qv * 0.3], [u - q * 2.7, v - qv * 0.6]], { w: 0.8 }); P.line([[u + q * 2.15, v - qv * 0.3], [u + q * 2.7, v - qv * 0.6]], { w: 0.8 });
+    P.glasses = (u, v, sc = 1, o = {}) => { const r = 0.085 * sc, q = r * S / w, qv = r * S / h;
+      if (o.torn) { // 깨진 안경 화면: 위아래가 가로로 찢겨 어긋나고, 찢긴 자리는 빨간 지그재그
+        const d = q * 0.8, half = (cx, up) => P.line(Array.from({ length: 9 }, (_, i) => { const t = Math.PI * (i / 8) * (up ? -1 : 1); return [cx + Math.cos(t) * q + (up ? -d : d) / 2, v + Math.sin(t) * qv + (up ? -1 : 1) * qv * 0.22]; }), { w: 1 }); for (const k of [-1, 1]) { half(u + k * q * 1.15, true); half(u + k * q * 1.15, false); P.line([[u + k * q * 2.15 - d / 2, v - qv * 0.3], [u + k * q * 2.7 - d / 2, v - qv * 0.6]], { w: 0.8 }); }
+        P.line([[u - q * 0.25 - d / 2, v - qv * 0.3], [u + q * 0.25 - d / 2, v - qv * 0.3]], { w: 0.8 }); P.line(Array.from({ length: 8 }, (_, i) => [u + (i / 3.5 - 1) * q * 2.9, v + (i % 2 ? 0.2 : -0.2) * qv]), { w: 0.8, col: RED }); return; }
+      P.circ(u - q * 1.15, v, r, { w: 1 }); P.circ(u + q * 1.15, v, r, { w: 1 }); P.line([[u - q * 0.25, v - qv * 0.2], [u + q * 0.25, v - qv * 0.2]], { w: 0.8 }); P.line([[u - q * 2.15, v - qv * 0.3], [u - q * 2.7, v - qv * 0.6]], { w: 0.8 }); P.line([[u + q * 2.15, v - qv * 0.3], [u + q * 2.7, v - qv * 0.6]], { w: 0.8 });
       if (o.off) { P.line([[u - q * 1.9, v - qv * 1.2], [u - q * 0.6, v + qv * 1.1]], { w: 0.9, col: RED }); P.line([[u + q * 0.4, v - qv * 1.2], [u + q * 1.9, v + qv * 1.1]], { w: 0.9, col: RED }); } };
     P.bolt = (u, v, sc = 1) => P.line([[u + 0.06 * sc, v - 0.2 * sc], [u - 0.03 * sc, v - 0.02 * sc], [u + 0.04 * sc, v - 0.02 * sc], [u - 0.06 * sc, v + 0.2 * sc]], { w: 1.2 });
     P.clock = (u, v, r, hand) => { P.circ(u, v, r, { w: 0.9 }); P.line([[u, v], [u, v - r * 0.75 * S / h]], { w: 0.8 }); P.line([[u, v], [u + Math.cos(hand) * r * 0.6 * S / w, v + Math.sin(hand) * r * 0.6 * S / h]], { w: 0.8 }); };
@@ -296,7 +300,7 @@ const PATROL = (() => {
     pulse: [p => { p.room(); p.beep(0.74, 0.22); }, p => { p.room(); p.waves(0.5, -0.25, [0.66, 0.84, 1.02], { a0: 0.3, span: 0.4, col: RED }); p.bang(0.62, 0.5); }],
     wave: [p => { p.room(); p.drone(0.8, 0.22, 0.8); p.beep(0.56, 0.22, 0.8); }, p => { p.room(); p.drone(0.8, 0.22, 0.8); p.waves(0.8, 0.22, [0.3, 0.45, 0.6], { a0: 0.5, span: 0.55, col: RED }); p.bang(0.62, 0.5); }],
     screen: [p => { p.room(); p.beep(0.74, 0.22); }, p => { p.room(); p.line([[0.06, 0.58], [0.94, 0.58]], { w: 1.6, col: RED, a: 0.7 }); p.arrow([[0.8, 0.4], [0.8, 0.52]], { w: 0.7, col: RED }); p.bang(0.62, 0.48); }],
-    emp: [p => { p.room(); p.bolt(0.5, 0.33, 0.5); p.circ(0.5, 0.33, 0.13, { w: 0.7, dash: 1.3 }); for (const x of [0.3, 0.7]) p.arrow([[x, 0.42], [x, 0.24]], { w: 0.6, head: 0.05 }); }, p => { p.room(); p.waves(0.5, 0.5, [0.14, 0.26, 0.38], { a0: 0, span: 2, col: RED }); p.glasses(0.5, 0.85, 0.55, { off: 1 }); }],
+    emp: [p => { p.room(); p.bolt(0.5, 0.33, 0.5); p.circ(0.5, 0.33, 0.13, { w: 0.7, dash: 1.3 }); for (const x of [0.3, 0.7]) p.arrow([[x, 0.42], [x, 0.24]], { w: 0.6, head: 0.05 }); }, p => { p.room(); p.waves(0.5, 0.42, [0.12, 0.21, 0.3], { a0: 0, span: 2, col: RED }); p.glasses(0.5, 0.83, 0.95, { torn: 1 }); }],
     drone: [p => { p.room(); p.line([[0.12, 0.85], [0.3, 0.5], [0.15, 0.3], [0.5, 0.2], [0.82, 0.4], [0.7, 0.8]], { dash: 1.5, w: 0.6 }); p.drone(0.7, 0.8, 0.9); }, p => { p.room(); p.drone(MX, MY - 0.07, 1); p.circ(MX, MY, 0.12, { w: 0.7, col: RED, dash: 1.3 }); }],
     peek: [p => { p.room(); p.who(AL, 0.5, { dim: 1 }); p.line([[AL, 0.55], [0.42, 0.72], [MX, MY + 0.04]], { dash: 1.4, w: 0.7 }); p.arrow([[0.42, 0.72], [MX - 0.02, MY + 0.05]], { w: 0.6, head: 0.05 }); }, p => { scene(p); p.desk(0.5, 0.32, 1.25); p.eye(0.42, 0.72, true, true); p.eye(0.58, 0.72, true, true); }],
     mole: [p => { p.room(); p.who(MX, 0.45, {}); for (const k of [-1, 1]) { p.line([[MX + k * 0.12, 0.4], [MX + k * 0.15, 0.45], [MX + k * 0.12, 0.5]], { w: 0.6 }); } }, p => { p.room(); p.who(MX, 0.45, { look: 1, at: [MX, MY - 0.02], red: 1 }); }],

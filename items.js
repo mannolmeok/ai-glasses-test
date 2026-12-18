@@ -718,7 +718,7 @@ const ITEMS = (() => {
     for (const d of pas) if (gone(d.id) && !R.ppS[d.id]) { R.ppS[d.id] = 1; R.pp[d.id] = 2.6; }
     if (R.has.ring && R.buzz > 0) R.pp.ring = Math.max(R.pp.ring || 0, 0.7);
     if (R.has.inject && R.injT > 0) R.pp.inject = Math.max(R.pp.inject || 0, 0.3);
-    let py = n ? y0 + h + 10 : BUB.cy - 12;
+    let py = (n ? y0 + h + 10 : BUB.cy - 12) + (typeof HACK !== 'undefined' ? HACK.btnPush() : 0); // [12-16 해킹 5단계] 소란 동그라미가 줄 밑에 있으면 그 아래로
     for (const d of pas) { if (!(R.pp[d.id] > 0)) continue; const s = 24, pr = s / 2, a = Math.min(1, R.pp[d.id] / 0.35), pcx = x + r + (d.id === 'ring' && R.buzz > 0 ? Math.sin(t * 90) * 1.5 : 0), pcy = py + pr;
       const red = gone(d.id) || (d.id === 'inject' && R.injT > 0 && Math.floor(t * 8) % 2);
       b.save(); b.globalAlpha = a; b.beginPath(); b.arc(pcx, pcy, pr, 0, 7); b.fillStyle = d.id === 'inject' && red ? 'rgba(232,69,62,0.55)' : 'rgba(8,12,10,0.42)'; b.fill(); b.strokeStyle = red ? '#e8453e' : 'rgba(255,255,255,0.42)'; b.lineWidth = red ? 1.1 : 0.8; b.stroke(); b.restore();

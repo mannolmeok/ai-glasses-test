@@ -323,7 +323,7 @@ const HUBUI = (() => {
     sea: { art: 'sea', tag: '날씨', cap: '용궁 앞바다 · 내일', h: '용궁 앞바다 내일 물살 거세', s: '"깊은 물속이라 숨이 짧다… 신호도 자주 끊겨"', tk: ['용궁 과거시험은 예정대로', '물속이라 휴대폰 먹통', '파고 2~3m'] },
     afterlife: { art: 'ghost', tag: '사회', cap: '저승 · 시험장', h: '저승 입학시험장 망자 출몰 잦아', s: '"시험지에 물이 떨어지면 고개 들지 말 것"', tk: ['저승사자 순간이동 순찰', '염라대왕 직접 감독', '저승 내일 안개'] },
     dream: { art: 'eye', tag: '사회', cap: '꿈속 시험장', h: '꿈속 시험 "담임 선생님" 출몰 주의', s: '"등 뒤가 서늘하면 이미 옆에 서 있다"', tk: ['또 한 명의 담임도 목격', '꿈 날씨 흐리고 몽롱', '알람은 안 울린다'] },
-    multi: { art: 'emp', tag: '날씨', cap: '평행우주 · 내일', h: '평행우주 시험장 EMP 주의보', s: '"전자기기가 한꺼번에 꺼질 수 있다"', tk: ['다른 우주의 감독관 점점 늘어나', '순찰 드론 투입', '차원 날씨 흐림'] },
+    multi: { art: 'emp', tag: '날씨', cap: '평행우주 · 내일', h: '평행우주 시험장 EMP 주의보', s: '"파동이 칠 때 켜 둔 화면은 깨질 수 있다"', tk: ['다른 우주의 감독관 점점 늘어나', '순찰 드론 투입', '차원 날씨 흐림'] },
     mirror: { art: 'mirror', tag: '사회', cap: '거울 나라 · 시험장', h: '거울 나라 시험 "거울 속 감독관" 주의', s: '"거울에 얼굴이 비칠 땐 들킨다"', tk: ['시험지는 좌우가 뒤집혀 나온다', '거울 나라 내일 맑음', '감독관 2명 배치'] },
     telepathy: { art: 'mind', tag: '사회', cap: '텔레파시 학교 · 입시', h: '텔레파시 학교 입시 "생각 읽기" 감독', s: '"감독관이 바라볼 땐 머릿속까지 들린다"', tk: ['독심 감독관 3명 배치', '전파 탐지기도 함께', '내일 맑음'] },
     aicourt: { art: 'sweep', tag: '사회', cap: 'AI 재판소 · 배심 시험', h: 'AI 재판소 "붉은 스캔" 주기적 가동', s: '"붉은 빛이 법정 전체를 훑고 지나간다"', tk: ['AI 판사 직접 감독', '순찰 드론 투입', '배심 후보 1,000명'] },
@@ -351,10 +351,10 @@ const HUBUI = (() => {
       P([[px + 128, py + 62], [px + 108, py + 100], [px + 124, py + 100], [px + 110, py + 136], [px + 150, py + 88], [px + 132, py + 88], [px + 146, py + 62]], fl ? '#fff7c0' : '#f0c53a');
       P([[px + 190, py + 96], [px + 232, py + 96], [px + 211, py + 82]], '#d9d3c2'); g.fillStyle = '#d9d3c2'; for (let i = 0; i < 4; i++) g.fillRect(px + 193 + i * 10, py + 98, 5, 26); g.fillRect(px + 188, py + 124, 46, 5);
       if (fl) { g.fillStyle = 'rgba(255,255,230,0.2)'; g.fillRect(px, py, pw, ph); }
-    } else if (a === 'emp') { // 평행우주 EMP: 퍼지는 파동과 꺼진 칩
+    } else if (a === 'emp') { // 평행우주 EMP: 퍼지는 파동과 깨진 칩
       bg('#10224a', '#050a18'); const t = (now * 0.8) % 1; for (let i = 0; i < 4; i++) { const r = ((i / 4 + t) % 1) * 92; g.strokeStyle = `rgba(90,200,255,${Math.max(0, 1 - r / 92)})`; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
-      g.fillStyle = '#2a3346'; g.fillRect(cx - 18, cy - 18, 36, 36); g.strokeStyle = '#9fb6d8'; g.lineWidth = 2; g.beginPath(); for (let i = -1; i <= 1; i++) { g.moveTo(cx - 26, cy + i * 10); g.lineTo(cx - 18, cy + i * 10); g.moveTo(cx + 18, cy + i * 10); g.lineTo(cx + 26, cy + i * 10); g.moveTo(cx + i * 10, cy - 26); g.lineTo(cx + i * 10, cy - 18); g.moveTo(cx + i * 10, cy + 18); g.lineTo(cx + i * 10, cy + 26); } g.stroke();
-      g.strokeStyle = '#ff4a4a'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx - 30, cy - 30); g.lineTo(cx + 30, cy + 30); g.stroke();
+      const chip = () => { g.fillStyle = '#2a3346'; g.fillRect(cx - 18, cy - 18, 36, 36); g.strokeStyle = '#9fb6d8'; g.lineWidth = 2; g.beginPath(); for (let i = -1; i <= 1; i++) { g.moveTo(cx - 26, cy + i * 10); g.lineTo(cx - 18, cy + i * 10); g.moveTo(cx + 18, cy + i * 10); g.lineTo(cx + 26, cy + i * 10); g.moveTo(cx + i * 10, cy - 26); g.lineTo(cx + i * 10, cy - 18); g.moveTo(cx + i * 10, cy + 18); g.lineTo(cx + i * 10, cy + 26); } g.stroke(); };
+      for (const [y0, y1, dx] of [[-30, -9, 0], [-9, 4, -11], [4, 13, 8], [13, 30, 0]]) { const x = dx ? cx + dx + Math.round(Math.sin(now * 9 + y0) * 2) : cx; for (const [ox, c] of dx ? [[-4, '#ff3d62'], [4, '#38d2ff']] : []) { g.fillStyle = c; g.fillRect(x - 18 + ox, cy + y0, 36, y1 - y0); } g.save(); g.beginPath(); g.rect(0, cy + y0, cx * 2, y1 - y0); g.clip(); g.translate(x - cx, 0); chip(); g.restore(); } // 꺼진 게 아니라 깨진 화면: 가로로 찢겨 어긋나고 빨강·하늘이 갈라진다
     } else if (a === 'alert') { // 재난문자: 울리는 휴대폰
       bg('#3a4a5c', '#1c2430'); g.fillStyle = '#111317'; g.fillRect(cx - 26, cy - 46, 52, 94); g.fillStyle = '#e9edf2'; g.fillRect(cx - 21, cy - 38, 42, 74); g.fillStyle = '#d6202a'; g.fillRect(cx - 21, cy - 32, 42, 18); warnTri(cx, cy - 6);
       g.strokeStyle = blink ? '#ff5a5a' : 'rgba(255,90,90,0.35)'; g.lineWidth = 3; for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(cx, cy, 34 + i * 12, -0.5, 0.5); g.stroke(); g.beginPath(); g.arc(cx, cy, 34 + i * 12, Math.PI - 0.5, Math.PI + 0.5); g.stroke(); }

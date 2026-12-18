@@ -48,24 +48,30 @@ const WORLD = (() => {
       rt.depthTexture = new THREE.DepthTexture(DW, DH); // 픽셀 그림 모드의 외곽선용
       post = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       postMat = new THREE.ShaderMaterial({
-        uniforms: { tex: { value: rt.texture }, dep: { value: rt.depthTexture }, res: { value: new THREE.Vector2(DW, DH) }, time: { value: 0 }, vig: { value: 1 }, pix: { value: LOOK_PIXEL ? 1 : 0 }, grain: { value: new URLSearchParams(location.search).get('grain') === '0' ? 0 : 1 }, nf: { value: new THREE.Vector2(0.05, 30) }, real: { value: REAL ? 1 : 0 }, fovT: { value: new THREE.Vector2(0.5, 0.3) }, dsat: { value: 0 } },
+        uniforms: { tex: { value: rt.texture }, dep: { value: rt.depthTexture }, res: { value: new THREE.Vector2(DW, DH) }, time: { value: 0 }, vig: { value: 1 }, pix: { value: LOOK_PIXEL ? 1 : 0 }, grain: { value: new URLSearchParams(location.search).get('grain') === '0' ? 0 : 1 }, nf: { value: new THREE.Vector2(0.05, 30) }, real: { value: REAL ? 1 : 0 }, fovT: { value: new THREE.Vector2(0.5, 0.3) }, dsat: { value: 0 }, emp: { value: new THREE.Vector4(0, 0, 0, 0) }, empL: { value: new THREE.Vector3(0, 1, 0) } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: `uniform sampler2D tex; uniform sampler2D dep; uniform vec2 res; uniform vec2 nf; uniform float time; uniform float vig; uniform float pix; uniform float grain; uniform float real; uniform vec2 fovT; uniform float dsat; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D tex; uniform sampler2D dep; uniform vec2 res; uniform vec2 nf; uniform float time; uniform float vig; uniform float pix; uniform float grain; uniform float real; uniform vec2 fovT; uniform float dsat; uniform vec4 emp; uniform vec3 empL; varying vec2 vUv;
           const int PN = 36;
           float lin(vec2 uv){ float d = texture2D(dep, uv).x * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)); }
           vec3 nearestPal(vec3 c){ vec3 P[PN]; P[0]=vec3(0.090,0.082,0.110); P[1]=vec3(0.114,0.106,0.137); P[2]=vec3(0.141,0.133,0.169); P[3]=vec3(0.169,0.165,0.200); P[4]=vec3(0.204,0.192,0.235); P[5]=vec3(0.243,0.239,0.278); P[6]=vec3(0.298,0.290,0.337); P[7]=vec3(0.361,0.349,0.400); P[8]=vec3(0.435,0.420,0.471); P[9]=vec3(0.518,0.498,0.545); P[10]=vec3(0.608,0.584,0.631); P[11]=vec3(0.706,0.678,0.722); P[12]=vec3(0.812,0.784,0.820); P[13]=vec3(0.902,0.875,0.847); P[14]=vec3(0.957,0.933,0.902); P[15]=vec3(0.180,0.122,0.137); P[16]=vec3(0.329,0.086,0.141); P[17]=vec3(0.478,0.122,0.180); P[18]=vec3(0.659,0.188,0.247); P[19]=vec3(0.227,0.173,0.173); P[20]=vec3(0.310,0.239,0.227); P[21]=vec3(0.400,0.314,0.282); P[22]=vec3(0.502,0.400,0.353); P[23]=vec3(0.604,0.502,0.439); P[24]=vec3(0.490,0.373,0.376); P[25]=vec3(0.659,0.522,0.498); P[26]=vec3(0.788,0.655,0.612); P[27]=vec3(0.149,0.188,0.184); P[28]=vec3(0.200,0.259,0.239); P[29]=vec3(0.267,0.341,0.310); P[30]=vec3(0.145,0.165,0.239); P[31]=vec3(0.204,0.235,0.337); P[32]=vec3(0.286,0.329,0.478); P[33]=vec3(0.165,0.435,0.478); P[34]=vec3(0.247,0.722,0.769); P[35]=vec3(0.549,0.478,0.227);
             vec3 best = P[0]; float bd = 9.0; for (int i = 0; i < PN; i++) { vec3 d = (c - P[i]) * vec3(0.9, 1.1, 0.8); float e = dot(d, d); if (e < bd) { bd = e; best = P[i]; } } return best; }
           float b2(vec2 p){ return mod(2.0 * p.x + 3.0 * p.y, 4.0); }
           float bayer4(vec2 p){ vec2 q = mod(p, 4.0); return (4.0 * b2(mod(q, 2.0)) + b2(floor(q / 2.0))) / 16.0; }
+          vec3 empSky(vec3 c, float up){ // [평행우주 EMP 예고] 천장에서 푸른 빛이 번져 내려온다 (emp-glitch.js sky). emp = 빛 끝의 높이 · 세기 · 흐르는 물결 · 천장에 모인 빛, up: 위를 보는 면일수록 1
+            float x = vUv.x - 0.5, y = 1.0 - vUv.y, fy = emp.x * 1.22 - 0.3 * x * x;
+            float m = 1.0 - smoothstep(fy - 0.22, fy, y), rip = 0.5 + 0.5 * sin(6.2832 * (y * 2.2 - emp.z));
+            float a = clamp(emp.y * m * (0.72 + 0.28 * rip) * mix(0.55, 1.0, up) * mix(1.0, 0.8, y), 0.0, 1.0);
+            float l = dot(c, vec3(0.3, 0.59, 0.11)); vec3 blue = mix(c * vec3(0.55, 0.74, 1.02), vec3(0.58, 0.76, 1.10) * l, 0.6) + vec3(0.13, 0.18, 0.28) * (1.0 - 0.45 * l);
+            return mix(c, blue, a); }
           vec3 vpos(vec2 uv, float d){ return vec3((uv * 2.0 - 1.0) * fovT * d, -d); }
           vec3 realLook(){
-            vec2 uv = vUv, e = 1.0 / res; vec3 col = texture2D(tex, uv).rgb; float d0 = lin(uv);
-            if (d0 < nf.y * 0.6) {
+            vec2 uv = vUv, e = 1.0 / res; vec4 c4 = texture2D(tex, uv); vec3 col = c4.rgb; float d0 = lin(uv), up = 0.6;
+            if (d0 < nf.y * 0.6 && abs(c4.a - 0.25) > 0.06) { // 알파 0.25 = 창밖 먼 풍경(고시원·기숙사 창 유리, hub-carve.js farView): 구석 그늘을 얹지 않는다
               float dr = lin(uv + vec2(e.x, 0.0)), dl = lin(uv - vec2(e.x, 0.0)), du = lin(uv + vec2(0.0, e.y)), dd = lin(uv - vec2(0.0, e.y));
               vec3 P = vpos(uv, d0);
               vec3 dx = abs(dr - d0) < abs(dl - d0) ? vpos(uv + vec2(e.x, 0.0), dr) - P : P - vpos(uv - vec2(e.x, 0.0), dl);
               vec3 dy = abs(du - d0) < abs(dd - d0) ? vpos(uv + vec2(0.0, e.y), du) - P : P - vpos(uv - vec2(0.0, e.y), dd);
-              vec3 N = normalize(cross(dx, dy));
+              vec3 N = normalize(cross(dx, dy)); up = smoothstep(0.05, 0.9, dot(N, empL));
               float R = 0.34 * clamp((d0 - 0.3) / 2.2, 0.12, 1.0); vec2 ruv = min(vec2(0.06), R / (2.0 * d0 * fovT)); // 가까운 책상 위는 그늘 반경을 줄인다
               float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), occ = 0.0;
               for (int i = 0; i < 16; i++) {
@@ -81,6 +87,7 @@ const WORLD = (() => {
             col *= mix(1.0 - 0.28 * vig, 1.0, v);
             col = col * 1.03;
             col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.94); // 채도는 살짝 낮춰 덜 장난감처럼
+            if (emp.y > 0.001) col = empSky(col, up);
             return col;
           }
           vec3 desat(vec3 c){ float l = dot(c, vec3(0.3, 0.59, 0.11)) * 0.93; l = (l - 0.5) * 1.06 + 0.5; return mix(c, vec3(l) + vec3(-0.022, 0.006, 0.026), dsat); } // [12-15 스캔 갈래 3단계 피버] 교실 색이 빠진다: 흑백 + 차가운 회청색 (시안의 흑백 덮개를 3D 뒤처리로)
@@ -102,6 +109,7 @@ const WORLD = (() => {
             }
             float v = smoothstep(0.95, 0.25, length((vUv - 0.5) * vec2(1.25, 1.0)));
             c *= mix(1.0 - 0.5 * vig, 1.0, v);
+            if (emp.y > 0.001) c = empSky(c, 0.8);
             float n = fract(sin(dot(px + floor(time * 12.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5453);
             c += (n - 0.5) * 0.035 * grain;
             if (dsat > 0.0001) c = desat(c);
@@ -261,6 +269,20 @@ const WORLD = (() => {
   function ownMat(color, extra) { return psx(new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true }, extra || {}))); }
   const glowMat = color => new THREE.MeshBasicMaterial({ color, fog: false });
   let LAMPM = null;
+  // ---------- [평행우주 EMP 예고] 천장 등: 먼저 푸르게 물들고, 등마다 빛기둥이 아래로 자란다 (앞·옆을 볼 때 '천장에서 온다'가 읽히게). 세기는 emp-glitch.js sky ----------
+  let EMPL = null;
+  function empLamps(sc, at, HY, m) { // at: 등 자리 [x, z] 목록, m: 이 방 등만 쓰는 재질
+    const top = HY - 0.07, len = Math.max(0.6, top - 1.5), pos = [], v = [], idx = []; // 기둥 끝은 앉은 눈높이보다 위: 시험지를 볼 때는 화면에 안 들어온다
+    for (const [x, z] of at) { const b = pos.length / 3; for (const [k, y, t] of [[1, top, 0], [2.1, top - len, 1]]) for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x + sx * 0.25 * k, y, z + sz * 0.6 * (1 + (k - 1) * 0.45)); v.push(t); }
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; idx.push(b + i, b + j, b + 4 + i, b + j, b + 4 + j, b + 4 + i); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('t', new THREE.Float32BufferAttribute(v, 1)); g.setIndex(idx);
+    const sm = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, f: { value: 0 } }, vertexShader: 'attribute float t; varying float vT; void main(){ vT = t; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float k; uniform float f; varying float vT; void main(){ float a = k * pow(1.0 - vT, 1.4) * (1.0 - smoothstep(f - 0.4, f, vT)); gl_FragColor = vec4(vec3(0.42, 0.68, 1.0) * a, 1.0); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const o = new THREE.Mesh(g, sm); o.visible = false; o.frustumCulled = false; sc.add(o); EMPL = { sc, o, sm, m, base: m.color.clone(), blue: new THREE.Color(0.64, 0.86, 1.0) };
+  }
+  function empLight(s) { // s: 지금 예고 (없으면 원래대로)
+    const L = EMPL; if (!L || L.sc !== EX.scene) return; const k = s ? s.top : 0; L.m.color.copy(L.base).lerp(L.blue, Math.min(1, k * 2.2)); L.o.visible = k > 0.01; L.sm.uniforms.k.value = 0.62 * k; L.sm.uniforms.f.value = s ? 0.35 + 1.05 * s.f * (1 - 0.75 * s.g) : 0;
+  }
   const UNIT = new THREE.BoxGeometry(1, 1, 1), UNI = UNIT.clone().toNonIndexed();
   function bx(parent, w, h, d, color, x, y, z, m) { const o = new THREE.Mesh(UNIT, m || mat(color)); o.scale.set(w, h, d); o.position.set(x, y, z); parent.add(o); return o; }
   const MOLE2 = !!new URLSearchParams(location.search).get('mole2'); // 시안: 앞자리 비밀 감독관 새 연출 (글씨 없이 의자째 떨다가 돌아본다)
@@ -300,7 +322,7 @@ const WORLD = (() => {
   function disposeScene(sc) {
     if (!sc) return;
     sc.traverse(o => {
-      if (o.geometry && o.geometry !== UNIT) o.geometry.dispose();
+      if (o.geometry && o.geometry !== UNIT) o.geometry.dispose(); if (o.isInstancedMesh || o.isLight) o.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); // [12-17] 묶음 물건의 자리 자료 · 조명의 그림자 그림 · 뼈 자료도 같이 비운다 (안 비우면 시험마다 쌓인다)
       const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
       for (const m of ms) { if ([...MATS.values()].includes(m)) continue; if (m.map) m.map.dispose(); m.dispose(); }
     });
@@ -383,22 +405,63 @@ const WORLD = (() => {
     const cone = gazeCone(); cone.position.set(0, 0.02, 0.11); head.add(cone);
     return { root, body, legs, arms, props, head, cone, look: o, yaw: Math.PI, headYaw: 0, headPitch: 0, last: 0 };
   }
-  function makeRobot() {
-    const root = new THREE.Group(), M = 0x9aa3b8, M2 = 0x6c7590;
-    const glow = glowMat(0xff3048);
-    const base = pivot(root, 0, 0.18, 0);
-    bx(base, 0.36, 0.1, 0.36, M2, 0, 0, 0); bx(base, 0.26, 0.03, 0.26, 0, 0, -0.06, 0, glow);
-    const body = pivot(root, 0, 0, 0);
-    bx(body, 0.46, 0.62, 0.3, M, 0, 0.62, 0); bx(body, 0.44, 0.06, 0.28, 0xc9d0e0, 0, 0.9, 0);
-    bx(body, 0.16, 0.12, 0.02, 0x1a2133, 0, 0.7, 0.155); bx(body, 0.1, 0.03, 0.022, 0, 0, 0.7, 0.16, glow);
-    const arms = [];
-    for (const s of [-1, 1]) { const p = pivot(body, s * 0.3, 0.88, 0); bx(p, 0.1, 0.5, 0.12, M2, 0, -0.25, 0); bx(p, 0.12, 0.08, 0.12, M, 0, -0.52, 0); arms.push(p); }
-    bx(body, 0.1, 0.08, 0.1, M2, 0, 0.98, 0);
-    const head = pivot(body, 0, 1.12, 0);
-    bx(head, 0.32, 0.24, 0.28, M, 0, 0, 0); bx(head, 0.3, 0.04, 0.26, 0xc9d0e0, 0, 0.12, 0);
-    const visorMat = glowMat(0x7a1f2c);
-    bx(head, 0.26, 0.07, 0.02, 0, 0, 0.0, 0.145, visorMat);
-    bx(head, 0.02, 0.16, 0.02, M2, 0.08, 0.2, 0); bx(head, 0.04, 0.04, 0.04, 0, 0.08, 0.29, 0, glow);
+  function makeRobot() { // 목각 로봇 (12-16 고른 모양): 떠 있는 받침, 법복처럼 겹친 옷깃, 가운데 렌즈와 옆머리까지 감아 도는 눈 유리. 머리·팔 축과 시선 자리는 예전 상자 로봇 그대로
+    const root = new THREE.Group(), body = pivot(root, 0, 0, 0), head = pivot(body, 0, 1.12, 0), arms = [-1, 1].map(s => pivot(body, 0.3 * s, 0.88, 0));
+    const paint = (PXD ? psxDetail : REAL ? realDetail : psx)(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x060404 })), visorMat = glowMat(0x7a1f2c), glow = glowMat(0xff3048);
+    const bone = 0xf5dec2, rim = 0xffedcf, slate = 0x454761, ink = 0x171822, brass = 0xe49953, oak = 0x824832;
+    const lots = new Map(); // 붙일 축 → 재질 → 삼각형 (mm). 축·재질마다 한 덩어리로 묶는다
+    function tri(part, m, color, a, b, d) {
+      if (!lots.has(part)) lots.set(part, new Map()); const lot = lots.get(part); if (!lot.has(m)) lot.set(m, { p: [], c: [] });
+      const o = lot.get(m), c = new THREE.Color(color).multiplyScalar(0.98 + 0.085 * Math.sin(o.p.length * 1.4)); for (const v of [a, b, d]) { o.p.push(...v); o.c.push(c.r, c.g, c.b); } // 면마다 밝기를 조금씩 달리한다
+    }
+    // 물레로 깎듯 단면을 쌓는다. rows: [높이, 가로 반지름, 앞뒤 반지름, 색, 옆으로, 앞으로, 앞쪽 기울임] · n 모서리 수 · curve 1 이면 둥글고 작을수록 네모 · lie: 높이 대신 앞뒤(z)로 쌓는다
+    function mill(part, rows, n = 10, m = paint, curve = 0.72, lie = 0) {
+      let prev; const pow = x => Math.sign(x) * Math.pow(Math.abs(x), curve);
+      for (const [y, w, h, color, x = 0, z = 0, tilt = 0] of rows) {
+        const ring = Array.from({ length: n }, (_, j) => { const a = (j + 0.5) * 2 * Math.PI / n, u = pow(Math.sin(a)), v = pow(Math.cos(a)); return lie ? [x + w * u, z + h * v, y + tilt * v] : [x + w * u, y + tilt * v, z + h * v]; });
+        const face = (a, b, d) => lie ? tri(part, m, color, a, d, b) : tri(part, m, color, a, b, d);
+        for (let j = 0; j < n; j++) { const k = (j + 1) % n; if (prev) { face(prev[j], prev[k], ring[k]); face(prev[j], ring[k], ring[j]); } else if (j > 0 && j < n - 1) face(ring[0], ring[k], ring[j]); }
+        prev = ring; if (y === rows.at(-1)[0]) for (let j = 1; j < n - 1; j++) face(ring[0], ring[j], ring[j + 1]);
+      }
+    }
+    const disc = (part, y, rows, m = paint, n = 10) => mill(part, rows.map(([z, r, c]) => [z, r, r, c, 0, y]), n, m, 1, 1); // 앞을 보는 둥근 판 (렌즈)
+    // 받침과 밑의 빛, 몸통, 앞뒤 껍데기, 목
+    mill(body, [[114, 112, 100, ink], [154, 175, 153, slate], [183, 182, 162, brass], [223, 150, 133, slate], [248, 96, 80, ink], [347, 96, 74, ink]]);
+    mill(body, [[109, 103, 95, ink], [137, 147, 140, ink]], 12, glow);
+    mill(body, [[310, 176, 125, ink], [336, 205, 138, brass], [412, 187, 129, slate], [575, 151, 98, slate], [772, 181, 121, slate], [885, 180, 110, ink], [931, 147, 94, slate], [1000, 67, 62, ink]]);
+    mill(body, [[524, 150, 135, oak, 0, 12, -38], [647, 194, 171, bone, 0, 10, -40], [820, 211, 183, bone, 0, 9, -15], [893, 192, 147, rim], [921, 135, 103, bone]]);
+    mill(body, [[912, 112, 80, ink], [945, 126, 100, brass], [971, 92, 81, slate]]);
+    for (const s of [-1, 1]) { // 겹친 옷깃: 따뜻한 테두리 둘과 어두운 목
+      const a = [0, 617, 198], b = [s * 146, 889, 136], c = [s * 68, 918, 127], d = [0, 892, 181], mid = [s * 94, 807, 199], end = [s * 111, 804, 194], patch = (u, v, w, color) => s > 0 ? tri(body, paint, color, u, v, w) : tri(body, paint, color, w, v, u);
+      patch(a, mid, d, slate); patch(d, mid, b, ink); patch(b, c, d, slate); patch(a, end, mid, brass); patch(mid, end, b, brass);
+    }
+    disc(body, 755, [[168, 71, oak], [207, 57, brass], [215, 46, ink]], paint, 8); disc(body, 755, [[216, 26, ink], [222, 19, ink]], glow, 8); // 가슴의 등
+    for (const [i, a] of arms.entries()) { const s = 2 * i - 1; // 팔: 손끝부터 어깨까지, 그 위에 아래팔·어깨 껍데기와 팔꿈치 띠
+      mill(a, [[-547, 43, 54, ink], [-493, 62, 64, slate], [-449, 54, 54, ink], [-405, 43, 44, ink], [-290, 48, 55, oak], [-190, 52, 58, ink], [-95, 62, 64, slate], [24, 52, 54, ink, -30 * s]], 8);
+      mill(a, [[-453, 61, 65, oak], [-426, 72, 82, brass], [-316, 72, 80, bone], [-274, 55, 62, rim]], 8);
+      mill(a, [[-155, 65, 82, oak], [-128, 80, 96, brass], [-45, 80, 108, bone], [24, 65, 92, bone, -15 * s], [46, 30, 54, rim, -27 * s]], 8);
+      mill(a, [[-241, 55, 56, ink], [-223, 62, 65, brass], [-207, 56, 62, oak]], 8);
+    }
+    // 머리, 챙, 안테나와 끝의 빛
+    mill(head, [[-113, 78, 80, ink], [-84, 131, 109, oak], [-54, 149, 131, bone], [38, 159, 142, ink], [101, 134, 118, oak]], 12);
+    mill(head, [[29, 176, 168, ink, 0, 5, -7], [48, 184, 167, brass, 0, 6, -8], [104, 172, 143, bone], [141, 124, 103, rim], [146, 67, 65, bone]], 12);
+    mill(head, [[126, 14, 14, ink, 80], [269, 9, 10, brass, 80, -18]], 6); mill(head, [[269, 15, 15, ink, 80, -18], [287, 25, 23, ink, 80, -18], [311, 12, 12, ink, 80, -18]], 8, glow);
+    // 눈: 앞 유리, 양옆으로 감아 도는 유리(옆에서도 보인다)와 그 앞쪽의 작은 빛
+    mill(head, [[106, 142, 35, ink, 0, -13], [141, 129, 23, ink, 0, -13]], 10, visorMat, 0.55, 1);
+    for (const s of [-1, 1]) {
+      const edge = [[100, 144, 22], [136, 135, 27], [158, 110, 21], [177, 80, 26], [183, 42, 20]]; // [옆, 앞, 유리 반높이] 앞모서리에서 귀 쪽으로
+      for (let j = 1; j < edge.length; j++) {
+        const [x, z, r] = edge[j - 1], [u, v, w] = edge[j], a = [x * s, -10 - r, z], b = [u * s, -10 - w, v], c = [u * s, -10 + w, v], d = [x * s, -10 + r, z], pane = (e, f, g) => tri(head, visorMat, ink, e, s > 0 ? f : g, s > 0 ? g : f);
+        pane(a, b, c); pane(c, d, a);
+      }
+      const spark = glowMat(0xffac63); spark.side = THREE.DoubleSide; const q = [[180, -11, 98], [188, 3, 79], [190, -11, 57], [188, -25, 79]].map(([x, y, z]) => [x * s, y, z]);
+      for (const [e, f, g] of [[0, 1, 2], [0, 2, 3]]) tri(head, spark, ink, q[e], q[s > 0 ? f : g], q[s > 0 ? g : f]);
+    }
+    disc(head, -9, [[130, 58, ink], [154, 52, brass], [165, 45, ink]]); disc(head, -9, [[166, 38, ink], [179, 30, ink]], visorMat); disc(head, -9, [[178, 16, ink], [181, 12, ink]], glowMat(0xffc190)); // 가운데 렌즈
+    disc(head, 79, [[138, 42, brass], [164, 37, brass], [171, 26, oak]], paint, 8); // 이마 단추
+    for (const s of [-1, 1]) mill(head, [[-60, 23, 46, oak, s * 145], [-18, 29, 62, brass, s * 149], [28, 28, 66, bone, s * 150]], 8); // 귀
+    for (let j = 0; j < 3; j++) mill(body, [[-177 - j * 2, 86, 9, ink, 0, 680 + j * 38], [-142, 106, 13, ink, 0, 680 + j * 38]], 8, paint, 0.5, 1); // 등 통풍구
+    for (const [part, lot] of lots) for (const [m, o] of lot) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); g.scale(0.001, 0.001, 0.001); g.computeVertexNormals(); part.add(new THREE.Mesh(g, m)); }
     const cone = gazeCone(); cone.position.set(0, 0, 0.15); head.add(cone);
     return { root, body, legs: [], arms, head, cone, robot: true, visorMat, yaw: Math.PI, headYaw: 0, headPitch: 0, last: 0 };
   }
@@ -797,7 +860,7 @@ const WORLD = (() => {
       const g = pivot(sc, X1 - 1.4, 2.0, Z0 + 0.16); bx(g, 0.36, 0.26, 0.14, tier.pulse === 'screen' ? 0x2a3a5a : 0x3a3f4a, 0, 0, 0);
       const led = glowMat(0x5a2a2a); bx(g, 0.06, 0.06, 0.02, 0, -0.1, 0.04, 0.08, led);
       bx(g, 0.02, 0.3, 0.02, 0x2a2a30, 0.1, 0.28, 0); bx(g, 0.05, 0.05, 0.05, 0, 0.1, 0.44, 0, glowMat(0xff3048));
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.0, 48), new THREE.MeshBasicMaterial({ color: tier.pulse === 'screen' ? 0x45e5ee : 0xff3048, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.0, 48), new THREE.MeshBasicMaterial({ color: tier.pulse === 'screen' ? 0x45e5ee : tier.pulse === 'emp' ? 0x7fb4ff : 0xff3048, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(X1 - 1.4, 1.6, Z0 + 0.4); ring.visible = false; sc.add(ring);
       pulse = { led, ring };
     }
@@ -863,12 +926,14 @@ const WORLD = (() => {
         plane(sc, Z1 - Z0, HY, wm((Z1 - Z0) / 3), X0 + 0.004, HY / 2, (Z0 + Z1) / 2, 0, Math.PI / 2); plane(sc, Z1 - Z0, HY, wm((Z1 - Z0) / 3), X1 - 0.004, HY / 2, (Z0 + Z1) / 2, 0, -Math.PI / 2);
       }
       const genProp = GENW; // 생성 시험장: 벽·천장에 붙는 소품도 생성 모델로 세운다
+      const EL = tier.pulse === 'emp' ? [] : null; let ELM = null; // [평행우주] EMP 예고 때 물드는 천장 등
       if (!R.candles) for (let i = 0; i * 3 < Z1 - Z0 - 1; i++) for (let x = X0 + 2.2; x < X1 - 1; x += 2.4) {
         const lm = genProp && modelInst('light'); // 천장 형광등
         if (lm) { lm.scale.set(0.34, 0.12, 1.25); lm.position.set(x, HY - 0.085, Z0 + 2 + i * 3); sc.add(lm); }
-        else if (REAL) { BW.box(0.62, 0.05, 1.32, 0xd8dade, x, HY - 0.03, Z0 + 2 + i * 3); const lt = bx(sc, 0.5, 0.012, 1.2, 0, x, HY - 0.06, Z0 + 2 + i * 3, LAMPM || (LAMPM = glowMat(R.sky === 'glitch' ? 0xe8c8ff : 0xfffcf2))); lt.userData.noCast = true; } // 리얼: 형광등 판은 스스로 빛난다
+        else if (REAL) { BW.box(0.62, 0.05, 1.32, 0xd8dade, x, HY - 0.03, Z0 + 2 + i * 3); const lt = bx(sc, 0.5, 0.012, 1.2, 0, x, HY - 0.06, Z0 + 2 + i * 3, LAMPM || (LAMPM = glowMat(R.sky === 'glitch' ? 0xe8c8ff : 0xfffcf2))); lt.userData.noCast = true; if (EL) { lt.material = ELM || (ELM = LAMPM.clone()); EL.push([x, Z0 + 2 + i * 3]); } } // 리얼: 형광등 판은 스스로 빛난다
         else B.box(0.5, 0.04, 1.2, R.sky === 'glitch' ? 0xd8a8ff : 0xfafaf4, x, HY - 0.03, Z0 + 2 + i * 3);
       }
+      if (EL && EL.length) empLamps(sc, EL, HY, ELM);
       // 창문 (왼쪽 벽)
       const skyMat = new THREE.MeshBasicMaterial({ map: skyTex(R.sky), fog: false });
       const shine = new THREE.MeshBasicMaterial({ color: R.sky === 'dusk' ? 0xff9a50 : 0xffeab0, transparent: true, opacity: ['night', 'space', 'hell', 'glitch', 'void'].includes(R.sky) ? 0 : 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
@@ -933,7 +998,7 @@ const WORLD = (() => {
     const HAIRS = [0x1f1a1c, 0x2b211c, 0x3a2a20, 0x161214, 0x4a3226];
     const GENR = GEN_ROOM && !R.candles && R.sky !== 'space' && !vd; // 사람이 치는 보통 시험장만 생성 모델로
     const put = (name, x, y, z, sx, sy, sz, ry) => { const m = modelInst(name); if (m) { m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry || 0; sc.add(m); } return m; };
-    const desks = [], PXS = PXD && !R.candles && R.sky !== 'space'; // 사람 수험생만 그림으로 바꾼다
+    const desks = [], walls = [], PXS = PXD && !R.candles && R.sky !== 'space'; // walls: 시선을 가리는 칸막이 선분 (hack-branch.js 5단계 대상 고르기가 씀, 12-18) // 사람 수험생만 그림으로 바꾼다
     const SCSET = R.sky === 'space' ? 'alien' : R.candles ? 'dead' : null; // 12-06: 우주 방은 목각 외계 수험생, 저승은 목각 망자 (stu-carve.js SETS, 없으면 예전처럼 상자 수험생)
     const SCB = WD && window.STU_CARVE && (!SCSET || window.STU_CARVE.sets) && !vd && !GENR && !PXS ? window.STU_CARVE.begin(SCSET) : null; // 시안 ?stu3d=1: 목각 수험생·책상·의자 (stu-carve.js)
     const FRONTZ = Math.max(...ROWS.filter(r => r < MY.z - 0.01), -99), MOLET = tier.mech.includes('mole'), BART = tier.id === 'bar';
@@ -964,7 +1029,7 @@ const WORLD = (() => {
         B.box(0.4, 0.03, 0.38, SEAT, x, 0.44, z + 0.42 + cb); B.box(0.4, 0.26, 0.03, SEAT, x, 0.72, z + 0.62 + cb);
         B.box(0.03, 0.44, 0.36, METAL, x - 0.18, 0.22, z + 0.42 + cb); B.box(0.03, 0.44, 0.36, METAL, x + 0.18, 0.22, z + 0.42 + cb);
       }
-      if (R.partitions) { const py = S3 && !mine ? S3.top - 0.74 : 0, dz = S3 && !mine ? S3.deskZ : z - 0.02; B.box(0.02, 0.5, 0.5, 0xb8c0c8, x - 0.33, 0.98 + py, dz); if (!(mine && (tier.mech.includes('mole') || tier.id === 'bar'))) B.box(0.62, 0.5, 0.02, 0xb8c0c8, x, 0.98 + py, dz - 0.24); /* 앞자리에 암행 감독관이 있는 시험은 내 책상 앞 가림막이 없다 (가리면 안 보인다) */ if (!mine) { B.box(0.3, 0.2, 0.02, 0x1a1c22, x, 0.9 + py, dz - 0.15); } }
+      if (R.partitions) { const py = S3 && !mine ? S3.top - 0.74 : 0, dz = S3 && !mine ? S3.deskZ : z - 0.02; B.box(0.02, 0.5, 0.5, 0xb8c0c8, x - 0.33, 0.98 + py, dz); walls.push({ a: [x - 0.33, dz - 0.25], b: [x - 0.33, dz + 0.25], y0: 0.73 + py, y1: 1.23 + py }); if (!(mine && (tier.mech.includes('mole') || tier.id === 'bar'))) { B.box(0.62, 0.5, 0.02, 0xb8c0c8, x, 0.98 + py, dz - 0.24); walls.push({ a: [x - 0.31, dz - 0.24], b: [x + 0.31, dz - 0.24], y0: 0.73 + py, y1: 1.23 + py }); } /* 앞자리에 암행 감독관이 있는 시험은 내 책상 앞 가림막이 없다 (가리면 안 보인다) */ if (!mine) { B.box(0.3, 0.2, 0.02, 0x1a1c22, x, 0.9 + py, dz - 0.15); } }
       if (PXS) plane(sc, 0.62, 0.44, PXDESK || (PXDESK = new THREE.MeshLambertMaterial({ map: pxTex(PXD.tex.desk, 1, 1) })), x, 0.7412 + fy, dz, -Math.PI / 2);
       if (mine) return;
       desks.push({ x, z });
@@ -1020,7 +1085,7 @@ const WORLD = (() => {
     const cam = new THREE.PerspectiveCamera(40, RW / RH, 0.03, 80); cam.rotation.order = 'YXZ';
     const eye = new THREE.Vector3(MY.x, 1.2, MY.z + 0.42); cam.position.copy(eye);
     Object.assign(EX, { scene: sc, tier: ti, paper: D.paper, paperTex: D.paperTex, paperSig: '', staff, ...dev, cam, eye, watch: D.watch, pen: D.pen, gadget: D.gadget, clock: clockKeep, clockSec: -1,
-      AL: MY.x - AIS, AR: MY.x + AIS, zFront: ROWS[0] - (WD ? 0.9 : 0.75), zBack: ROWS[ROWS.length - 1] + (WD ? 0.9 : 0.75), my: MY, desks, raise, candle, lamps: glowLamps, views: vd ? VIEWS_VOID : VIEWS_ROOM,
+      AL: MY.x - AIS, AR: MY.x + AIS, zFront: ROWS[0] - (WD ? 0.9 : 0.75), zBack: ROWS[ROWS.length - 1] + (WD ? 0.9 : 0.75), my: MY, desks, walls, raise, candle, lamps: glowLamps, views: vd ? VIEWS_VOID : VIEWS_ROOM,
       layout: 'room', floaty: !!R.floaty, glasses: null, X0, X1, frontZ: ROWS[0], door: { x: X1 - 0.4, z: Z0 + 1.4 } });
   }
   function buildTable(ti, tier, R) { // 마주 앉는 방: 면접관·심사위원이 테이블 건너편에
@@ -1144,7 +1209,7 @@ const WORLD = (() => {
     const B = V.back[i]; if (t < B.e) return { x: B.f.x, z: B.f.z, yaw: 0, moving: false, hiddenNow: true };
     if (t >= B.a) return null; const q = evAt(B.R, EV_BACK * (t - B.e)); return { x: q.x, z: q.z, yaw: q.yaw, moving: true, headPitch: 0, walk: t };
   }
-  function staffPlace(s, i, E) { const ev = E.evict && E.evict.plan && E.evict.t < E.evict.plan.endAll ? evStaff(i, E.evict.t, E) : null, p = ev || staffPlace0(s, i, E); return E.boss && window.BOSS && BOSS[E.boss].place ? BOSS[E.boss].place(s, i, E, p) || p : p; } // 보스전은 자세를 덧입힌다
+  function staffPlace(s, i, E) { const ev = E.evict && E.evict.plan && E.evict.t < E.evict.plan.endAll ? evStaff(i, E.evict.t, E) : null, p = ev || (s.hk && typeof HACK !== 'undefined' ? HACK.place(s, i, E, staffPlace0(s, i, E)) : staffPlace0(s, i, E)); /* [12-16 해킹 갈래] 휴대폰 · 가짜 호출 · 소란으로 걷는 감독관 */ return E.boss && window.BOSS && BOSS[E.boss].place ? BOSS[E.boss].place(s, i, E, p) || p : p; } // 보스전은 자세를 덧입힌다
   function staffPlace0(s, i, E) { // 게임 규칙의 위치(왼쪽·오른쪽 통로, 앞뒤 u, 자리)를 방 좌표로
     const T = E.T;
     if (s.fixed) {
@@ -1337,7 +1402,7 @@ const WORLD = (() => {
     }
     if (EX.pulse && E.pulse) {
       const p = EX.pulse, warn = E.pulse.warn > 0 && Math.floor(now * 8) % 2 === 0;
-      p.led.color.setHex(warn || E.pulse.active > 0 ? 0xff3048 : 0x5a2a2a);
+      p.led.color.setHex(E.T.pulse === 'emp' ? (E.pulse.warn > 0 || E.pulse.active > 0 ? 0x9fd0ff : 0x5a2a2a) : warn || E.pulse.active > 0 ? 0xff3048 : 0x5a2a2a); // [평행우주] EMP 는 깜빡이지 않고 푸르게
       p.ring.visible = E.pulse.active > 0 && E.T.pulse !== 'drone';
       if (p.ring.visible) { const kk = 1 - E.pulse.active / 0.6; p.ring.scale.setScalar(0.3 + kk * 16); p.ring.material.opacity = 0.6 * (1 - kk) + 0.1; }
       if (EX.drone && E.T.pulse === 'drone') { const on = E.pulse.warn > 0 || E.pulse.active > 0; EX.drone.visible = on; if (on) { const kk = E.pulse.active > 0 ? 1 - E.pulse.active / 0.6 * 0.3 : 1 - E.pulse.warn / 1.6; EX.drone.position.set(EX.X0 - 0.9, 2.2 + Math.sin(now * 6) * 0.05, lerp(EX.zBack, EX.zFront, clamp(kk, 0, 1))); } }
@@ -1392,9 +1457,11 @@ const WORLD = (() => {
     if (typeof VEN !== 'undefined' && VEN.ON) VEN.world(E, now, bossApi()); // [새 틀 5단계 ③ → t104] 메두사 뱀 머리·탐지견 (exam-venue.js)
     if (E.boss && window.BOSS && BOSS[E.boss].world) BOSS[E.boss].world(E, now, bossApi()); // 보스전 연출: 카메라·시세판·눈·거울 속 나
     if (NOCONE || (typeof BOON !== 'undefined' && BOON.warnOff())) for (const m of EX.staff) if (m && m.cone) m.cone.visible = false; // [5단계 ②] 뉴럴링코 베타: 시선 뿔(경고)도 끈다
+    if (typeof HACK !== 'undefined') HACK.world(E, now, bossApi()); // [12-16 해킹 갈래] 뚫린 CCTV·드론 · 무전기 · 문 · 발자국 · 수험생 안경 · 홀로그램 (hack-branch.js, 갈래 0 이면 아무것도 안 한다)
     if (window.EXAM_HOOKS) for (const f of window.EXAM_HOOKS) f(E, now, EX, cam); // 시안 모듈(내 목각 몸 등)
     const ds = Math.max(typeof SCAN !== 'undefined' ? SCAN.desat() : 0, typeof STEALTH !== 'undefined' ? STEALTH.desat() : 0); postMat.uniforms.dsat.value = ds; // [12-15 스캔 3단계] 피버: 3D 색 빼기 (평소 0 = 예전 그대로)
-    draw(EX.scene, cam, now, E.stkCut ? 0 : 1); postMat.uniforms.dsat.value = 0; // [t107] 단추 스티커 컷(감독관 시점)은 렌즈 가장자리 그늘도 뺀다 (exam-gimmick.js STK3D)
+    const sk = E.T.pulse === 'emp' && typeof EMPG !== 'undefined' ? EMPG.sky() : null; if (sk) { postMat.uniforms.emp.value.set(sk.y, sk.a, sk.ph % 1, sk.top); cam.updateMatrixWorld(); postMat.uniforms.empL.value.set(0, 0.94, -0.34).transformDirection(cam.matrixWorldInverse); } empLight(sk); // [평행우주 EMP 예고] 위에서 내려오는 푸른 빛 (emp-glitch.js)
+    draw(EX.scene, cam, now, E.stkCut ? 0 : 1); postMat.uniforms.dsat.value = 0; if (sk) postMat.uniforms.emp.value.set(0, 0, 0, 0); // [t107] 단추 스티커 컷(감독관 시점)은 렌즈 가장자리 그늘도 뺀다 (exam-gimmick.js STK3D)
   }
   let BAPI = null;
   function bossApi() { return BAPI || (BAPI = { THREE, EX, bx, pivot, plane, glowMat, mat, ownMat, makeHuman, makeStaff, poseModel, canvasTex, batch, psx, RW, RH, clamp, lerp, ease, angTo, renderer: () => renderer, snap: REAL ? null : SNAP }); } // 보스 연출이 쓰는 3D 도구
@@ -1461,7 +1528,7 @@ const WORLD = (() => {
   const HUB_KEEP = {}; // 방을 새로 지어도(이사) 그대로 쓰는 화면 캔버스들
   function buildHub() {
     if (HUB.scene) return;
-    const sc = new THREE.Scene(), B = batch(), hubAct = CONFIG.tiers[typeof nextTierIndex === 'function' ? nextTierIndex(G) : 0].act, THN = new URLSearchParams(location.search).get('hub') || CONFIG.hub_by_act[hubAct - 1], TH = HUB_THEMES[THN] || HUB_THEMES.gosi; HUB.themed = TH !== HUB_THEMES.gosi; HUB.builtAct = hubAct;
+    const sc = new THREE.Scene(), B = batch(), hubAct = CONFIG.tiers[typeof nextTierIndex === 'function' ? nextTierIndex(G) : 0].act, THN = new URLSearchParams(location.search).get('hub') || CONFIG.hub_by_act[hubAct - 1], TH = HUB_THEMES[THN] || HUB_THEMES.gosi; HUB.themed = TH !== HUB_THEMES.gosi; HUB.room = HUB_THEMES[THN] ? THN : 'gosi'; HUB.builtAct = hubAct;
     sc.background = new THREE.Color(TH.bg); sc.fog = new THREE.Fog(TH.bg, 3, 7);
     sc.add(new THREE.AmbientLight(TH.amb[0], TH.amb[1])); sc.add(new THREE.HemisphereLight(TH.hemi, 0x1c1620, 0.8));
     const lamp = new THREE.PointLight(TH.lamp, 1.1, 2.4, 2); lamp.position.set(-0.85, 0.98, -0.3); sc.add(lamp);
@@ -1521,7 +1588,7 @@ const WORLD = (() => {
     const heldT = HUB_KEEP.heldT || (HUB_KEEP.heldT = canvasTex(504, 810, true)), heldFace = plane(held, 0.092, 0.148, new THREE.MeshBasicMaterial({ map: heldT.t, fog: false }), 0, 0, 0.0056);
     const door = pivot(sc, 0.84, 1.03, Z0 + 0.03);
     bx(door, 0.82, 2.06, 0.05, 0, 0, 0, 0, genProps ? hm('go', 0xffffff, { map: genTex('door', 1, 1), flatShading: false }) : hm('go', TH.door || 0x7a5a3c)); bx(door, 0.06, 0.06, 0.08, 0, -0.3, -0.02, 0.05, hm('go', 0xd4b25a));
-    const sign = canvasTex(128, 96, false); plane(door, 0.36, 0.27, hm('go', 0xffffff, { map: sign.t }), 0.05, 0.35, 0.03);
+    const sign = canvasTex(512, 384, true); plane(door, 0.36, 0.27, hm('go', 0xffffff, { map: sign.t }), 0.05, 0.35, 0.03);
     if (typeof ITEMS !== 'undefined') { // [새 틀 3단계] 문고리에 건 가방 (12-05 상점·가방 해 보기 시안의 목각 가방 모델). 누르면 다가가 열린 가방 안에 장비를 담는다
       // 모델 불러오기: 목각 수험생과 같은 형식 (assets/gear/*.json + jpg). 가장 긴 변 1, 바닥 y=0
       const GP = {}, GW = [], gb64 = s2 => { const t = atob(s2), a2 = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a2[i] = t.charCodeAt(i); return a2.buffer; };
@@ -1655,8 +1722,7 @@ const WORLD = (() => {
     HUB.pickables.push(mail, tv, choco, book);
     if (HUB.bagHang) { HUB.anchors.push(['bag', new THREE.Vector3(0.56, 0.9, Z0 + 0.3)]); HUB.pickables.push(HUB.bagHang); }
     HUB.poses = { bag: { pos: new THREE.Vector3(0.556, 0.97, -0.09), look: new THREE.Vector3(0.556, 0.38, -0.345) }, tv: (() => { const p = poseAt(tvFace, 0.36, 0); p.pos.y -= 0.075; p.look.y -= 0.022; return p; })(), mail: { pos: new THREE.Vector3(-0.56, 1.1, 0.26), look: new THREE.Vector3(-0.62, 0.76, -0.02) }, laptop: poseAt(shopFace, 0.24, 0.0), board: (() => { const p = poseAt(corkFace, 0.5, 0.0); return { pos: new THREE.Vector3(p.look.x + 0.07, p.look.y + 0.015, p.look.z + 0.52), look: p.look }; })(), phone: { pos: new THREE.Vector3(0.0, 1.12, 0.22), look: new THREE.Vector3(0.05, 0.77, -0.2) }, notebook: { pos: new THREE.Vector3(-0.15, 1.12, 0.24), look: new THREE.Vector3(-0.17, 0.77, -0.08) } };
-    if (window.HUB_CARVE) window.HUB_CARVE.build(HUB, sc, { X0, X1, Z0, Z1, HY, ROOM_POSE, poseAt }); // 시안 ?hubcarve=1: 고시원 방 물건을 목각 모델로 (hub-carve.js)
-    if (HUB.carve && HUB.bagKnob) HUB.bagKnob(0.687, 1.0, Z0 + 0.16); // 목각 문의 둥근 손잡이 (door.json 손잡이: x 0.62~0.76 · y 0.95~1.10 · z 벽+0.14~0.23)
+    if (window.HUB_CARVE) window.HUB_CARVE.build(HUB, sc, { X0, X1, Z0, Z1, HY, ROOM_POSE, poseAt, lamp }); // 시안 ?hubcarve=1: 고시원 방 물건을 목각 모델로 (hub-carve.js)
   }
   function drawCork(G) { // 방에서 보이는 일정표: 이번 막에서 합격한 시험과 다음 시험만
     const g = HUB.cork.g, nt = nextTierIndex(G), act = CONFIG.tiers[nt].act;
@@ -1692,18 +1758,65 @@ const WORLD = (() => {
     g.fillStyle = '#2a2f3c'; for (let i = 0; i < 3; i++) g.fillRect(8, 76 + i * 12, 48, 8);
     HUB.phoneT.t.needsUpdate = true;
   }
-  function drawSign(G) {
-    const g = HUB.sign.g, t = CONFIG.tiers[nextTierIndex(G)];
-    g.fillStyle = '#fbf9f1'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#2b5f8a'; g.fillRect(0, 0, 128, 16);
-    g.fillStyle = '#ffffff'; g.font = `800 11px ${FONT}`; g.textAlign = 'center'; g.fillText('다음 시험', 64, 12);
-    g.fillStyle = '#2a2838'; g.font = `800 12px ${FONT}`;
-    const nm = t.name.length > 9 ? [t.name.slice(0, 9), t.name.slice(9)] : [t.name]; nm.forEach((s, i) => g.fillText(s, 64, 40 + i * 15));
-    { const st = (G.stars && G.stars[nextTierIndex(G)]) || 0; if (typeof drawStars === 'function') drawStars(g, 46, 80, 6, st, st, 18); } // [새 틀 2단계] 응시료 대신 그 시험의 별 셋
+  // ---------- 문에 붙인 '다음 시험' 안내문 (12-16 고른 '다'): 인쇄한 종이에 빨간 펜으로 시험 이름만 동그라미. 별은 일정표에만 ----------
+  //  글꼴 둘은 시험 이름에 쓰는 글자만 남긴 것이다(assets/fonts/Memo*.woff). 없는 글자가 생기거나 글꼴을 못 받으면 그 글자는 게임 글꼴(FONT)로 나온다.
+  //  줄 나눔·글씨 크기·동그라미는 글꼴을 재지 않고 글자 폭 표로 정한다: 글꼴이 늦게 와도 글씨 모양만 바뀌고 자리는 안 움직인다.
+  const SIGN_W = { I: 0.242, ' ': 0.28, '·': 0.29, '(': 0.363, ')': 0.363, '-': 0.363, J: 0.363, L: 0.484, F: 0.503, S: 0.545, T: 0.545, E: 0.576, R: 0.622, C: 0.672, A: 0.727, D: 0.727, N: 0.727, U: 0.727, O: 0.787, G: 0.797, M: 0.969 };
+  const signW = s => [...s].reduce((w, c) => w + (SIGN_W[c] || (c < '\u0100' ? 0.606 : 0.94)), 0); // 글씨 크기가 1 일 때의 폭 (숫자 0.606, 한글 0.94)
+  let signFonts = 0; // 글꼴이 다 오면 1: 종이를 한 번 다시 그린다 (updateHub)
+  if (typeof FontFace === 'function' && document.fonts) Promise.all(['MemoSerif', 'MemoSans'].map(n => new FontFace(n, `url(assets/fonts/${n}.woff)`, { weight: '800' }).load().catch(() => null)))
+    .then(a => { const ok = a.filter(Boolean); ok.forEach(f => document.fonts.add(f)); if (ok.length) signFonts = 1; });
+  function signRows(name) { // 길면 두 줄로, 되도록 낱말 사이에서 나눈다. 둘째 줄의 긴 괄호 영문은 셋째 줄로 (의·치의학교육입문검사(MDEET))
+    if (signW(name) <= 6.1) return [name];
+    let best = [name], low = Infinity;
+    for (let i = 1; i < name.length; i++) {
+      const a = name.slice(0, i).trim(), b = name.slice(i).trim();
+      if (!a || !b || (/[A-Za-z0-9(·-]$/.test(a) && /^[A-Za-z0-9)·-]/.test(b)) || /^[·)-]/.test(b) || /[·(-]$/.test(a)) continue;
+      const cost = Math.max(signW(a), signW(b)) + (b.startsWith('비행사') ? 4 : 0) + (name[i] === ' ' || name[i] === '(' || b.startsWith('입문검사') ? 0 : 1.45); // '우주비행사'는 안 쪼개고, '교육 | 입문검사'는 낱말 사이로 친다
+      if (cost < low) { low = cost; best = [a, b]; }
+    }
+    const p = best.length > 1 && signW(best[1]) > 7 ? best[1].indexOf('(') : -1;
+    return p > 0 ? [best[0], best[1].slice(0, p), best[1].slice(p)] : best;
+  }
+  function drawSign(G) { // 자리는 128×96 눈금으로 적고 네 배로 크게 그린다
+    const g = HUB.sign.g, rows = signRows(CONFIG.tiers[nextTierIndex(G)].name), three = rows.length > 2, multi = rows.length > 1, ink = '#141c29', blue = '#214364', white = '#fffdf3', cy = 58.6;
+    const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const line = (c, w, ...p) => { g.beginPath(); p.forEach(q => g.lineTo(...q)); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+    const print = (text, font, size, x, y, color, w, stroke) => { // 가운데가 (x, y), 폭이 w 인 인쇄 글씨. 잉크가 종이에 스민 가장자리까지
+      g.save(); g.translate(x, y); g.font = `800 ${size}px ${font},${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+      const m = g.measureText(text), k = w / m.width, dy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      if (Math.abs(k - 1) > 0.01) g.scale(k, 1); g.fillStyle = g.strokeStyle = color; g.lineWidth = stroke; g.shadowColor = '#28374b90'; g.shadowBlur = 1.9; g.shadowOffsetY = 0.35;
+      g.strokeText(text, 0, dy); g.fillText(text, 0, dy); g.restore();
+    };
+    g.setTransform(4, 0, 0, 4, 0, 0);
+    // 종이 결, 파란 띠와 철 구멍 두 개
+    rect(0, 0, 128, 96, white); let s = 153; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 5400; i++) rect(128 * rnd(), 96 * rnd(), 0.18 + 0.58 * rnd(), 0.28, rnd() < 0.5 ? '#92612b12' : '#fff9df42');
+    rect(0, 0, 128, 21, blue); rect(0, 21.8, 128, 0.85, blue); for (const x of [6, 9]) rect(x, 5, 1.2, 11, '#ffebc8');
+    print('다음 시험', 'MemoSerif', 13, 44, 10.7, white, 53, 0.25);
+    // 접힌 자국: 글씨보다 먼저 깔아 검은 글자를 끊지 않게 한다
+    const fold = g.createLinearGradient(42, 0, 71, 0); for (const [x, c] of [[0, '#764b2300'], [0.45, '#794e2011'], [0.48, '#69431a29'], [0.515, '#ffffff39'], [1, '#ffffff00']]) fold.addColorStop(x, c);
+    rect(0, 0, 128, 96, fold); rect(0, 94.8, 128, 1.2, '#77492744');
+    line('#74471738', 0.4, [0, 68], [58, 69], [127, 68.5]); line('#ffffff88', 0.65, [0, 68.8], [58, 69.7], [127, 69.1]);
+    // 시험 이름: 띠 아래 가운데에 한 줄에서 세 줄
+    const size = three ? 15.9 : Math.max(16, Math.min(110 / Math.max(...rows.map(signW)), multi ? 19.6 : 26.6)), gap = three ? 17.95 : size + 3.6, wide = rows.map(t => Math.min(three ? 93 : 100, signW(t) * size));
+    rows.forEach((t, i) => print(t, 'MemoSans', size, 64, cy + (i - (rows.length - 1) / 2) * gap, ink, wide[i], 0.17));
+    // 빨간 펜: 두 번 돌린 동그라미와 밑줄. 줄이 많을수록 네모에 가깝게 돌아 첫 글자와 끝 글자를 안 지난다
+    const rx = Math.min(59, Math.max(...wide) * 0.5 + 12.1), ry = three ? 30.85 : multi ? 29.2 : 24.9, bow = (v, p) => Math.sign(v) * Math.abs(v) ** p;
+    g.save(); g.translate(63.15, cy); g.rotate(-0.017); g.lineCap = 'round'; g.strokeStyle = '#c22e1acb';
+    for (const [from, to, p, off, w] of [[-1.32, 5.58, three ? 0.42 : multi ? 0.55 : 0.78, 0.25, 1.62], [3.45, 5.73, three ? 0.45 : multi ? 0.58 : 0.81, -0.85, 0.74]]) {
+      g.beginPath(); g.lineWidth = w;
+      for (let a = from; a < to; a += 0.032) { const q = three && Math.sin(a) > 0 ? 0.64 : p; // 세 줄일 때 아래쪽은 일찍 굽혀 말린 귀에 안 가린다
+        g.lineTo(rx * bow(Math.cos(a), q) + 0.65 * Math.sin(3 * a) + off + 1.15 * Math.cos(2 * a), ry * bow(Math.sin(a), q) + 0.55 * Math.cos(4 * a) + off - 0.7 * a / 6); }
+      g.stroke();
+    }
+    g.beginPath(); g.moveTo(-rx * 0.68, ry - 4.5); g.quadraticCurveTo(-rx * 0.2, ry + 4.9, rx * 0.68, ry - (three ? 3.3 : 4)); g.lineWidth = 0.89; g.stroke(); g.restore();
     HUB.sign.t.needsUpdate = true;
   }
   function updateHub(G, now, hover, hv) {
     const sigs = HUB.sigs, examSig = G.unlocked + '|' + G.cleared.join() + '|' + nextTierIndex(G) + '|' + (G.stars || []).join();
-    if (sigs.cork !== examSig) { sigs.cork = examSig; drawCork(G); drawSign(G); }
+    if (sigs.cork !== examSig) { sigs.cork = examSig; drawCork(G); }
+    const signSig = nextTierIndex(G) + '|' + signFonts; if (sigs.sign !== signSig) { sigs.sign = signSig; drawSign(G); }
     const shopSig = shopNewCount(); if (sigs.shop !== shopSig) { sigs.shop = shopSig; drawShop(G); }
     if (now - (sigs.phoneT || -9) > 0.25) { sigs.phoneT = now; drawPhone(G); }
     const act = CONFIG.tiers[nextTierIndex(G)].act;

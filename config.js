@@ -190,6 +190,8 @@ window.CONFIG = {
   medusa_stay_max: { value: 3.6, min: 0.5, max: 8, step: 0.1 },   // [신들의 수능] 같은 시간 최대(초)
 
   sticker_slow: { value: 1.4, min: 1, max: 3, step: 0.05 },        // 단추 스티커: 단추 카메라(안경 전 단계)면 스캔 시간 배율
+  multi_emp_warn: { value: 1, min: 0.6, max: 3, step: 0.1 },       // [평행우주 변호사시험] EMP 예고(천장에서 푸른 빛이 번져 내려옴)가 시작되고 터지기까지(초) · 연출도 이 길이에 맞춰 늘고 준다
+  multi_emp_off: { value: 8, min: 4, max: 15, step: 0.5 },          // [평행우주 변호사시험] EMP에 맞으면 안경 화면이 깨져 스캔이 안 되는 시간(초) · 임시값
   emp_wipe: { value: 1, min: 0, max: 1, step: 0.1 },                // EMP가 터지면 진행 중인 스캔이 날아가는 비율
   emp_first: { value: 6, min: 1, max: 20, step: 0.5 },              // [변호사시험 3교시] 교시가 시작되고 AI 감독관이 처음 EMP 총을 쏘기까지(초)
   emp_gap_min: { value: 9, min: 3, max: 30, step: 0.5 },            // EMP 총을 쏘는 간격(초) 최소

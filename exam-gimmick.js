@@ -102,7 +102,7 @@ function gmkLcHud(k, L, E, now, q, lc) { // 듣기: 방송 길이만큼의 띠(�
     return;
   }
   if (lc.res === 'one') return; // 답 하나: 보통 스캔처럼 시험지에 AI 답
-  const bw = 138, bh = lc.res === 'two' ? 46 : 34, bx = W - 174, by = 154; // 오른쪽, 시계 아래 (시험지를 가리지 않게)
+  const bw = 138, bh = lc.res === 'two' ? 46 : 34, bx = W - 174, by = 154 + Math.round(42 * (typeof HACK !== 'undefined' ? HACK.mapOn() : 0)); /* [12-17] 해킹 4단계 지도가 떠 있으면 그 아래로 */ // 오른쪽, 시계 아래 (시험지를 가리지 않게)
   hudDraw(k, c => { c.fillStyle = 'rgba(6,20,12,0.62)'; c.fillRect(bx, by, bw, bh); c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1); c.fillStyle = INK; c.fillRect(bx, by, 2, bh); });
   k.M(`듣기 녹음 ${Math.round(lc.rec * 100)}%`, bx + 8, by + 8, 7.5, INK, 'left', 700);
   if (lc.res === 'two') { const pr = [lc.pair[0] === q.aiPick ? lc.pa : 100 - lc.pa, 0]; pr[1] = 100 - pr[0]; // 진짜 답 쪽이 꼭 높지는 않다
